@@ -110,19 +110,12 @@ function DateTimeLine({ value, onChange, error }) {
 }
 
 /**
- * The form's "More details" card, always open:
- *   (card)  Payment method *        UPI ›    tap: UPI / Cash / Card / Other icons
- *   (bank)  Bank account     BOI ••1111 ›    tap: None + your accounts + "+ New"
- *   (cal)   Date & time   [1 Nov] [3:05 PM]  each opens Android's picker
- *   (#)     UPI reference          Optional
- *   (msg)   Source                 Optional, filled in for a detected payment
- *   (note)  Notes                  Optional
- * values: { paymentMethod, accountId, occurredAt, reference, sourceText, notes }.
- * onChange(field, value) updates one of them. errors: { paymentMethod, occurredAt }.
- * onCreateAccount(name) saves a new account and returns it (or throws with a
- * message); it is then selected.
+ * Payment method and Bank account, each a line you tap to show its choices.
+ * Shared by the form and the repeating entry setup.
+ * values: { paymentMethod, accountId }; onChange(field, value); errors: { paymentMethod }.
+ * onCreateAccount(name) saves a new account and returns it; it is then selected.
  */
-export function MoreDetailsCard({ values, onChange, accounts = [], onCreateAccount, errors = {} }) {
+export function PaymentLines({ values, onChange, accounts = [], onCreateAccount, errors = {} }) {
   // Which line shows its choices: 'method', 'account' or null.
   const [openLine, setOpenLine] = useState(null);
   const [addingAccount, setAddingAccount] = useState(false);
@@ -145,7 +138,7 @@ export function MoreDetailsCard({ values, onChange, accounts = [], onCreateAccou
   }
 
   return (
-    <Card title="More details">
+    <>
       <ChoiceLine
         icon="card"
         label="Payment method"
@@ -206,7 +199,33 @@ export function MoreDetailsCard({ values, onChange, accounts = [], onCreateAccou
           <IconChoice label="New" dashed draw={ICONS.plus} onPress={() => setAddingAccount(true)} />
         ) : null}
       </ChoiceLine>
+    </>
+  );
+}
 
+/**
+ * The form's "More details" card, always open:
+ *   (card)  Payment method *        UPI ›    tap: UPI / Cash / Card / Other icons
+ *   (bank)  Bank account     BOI ••1111 ›    tap: None + your accounts + "+ New"
+ *   (cal)   Date & time   [1 Nov] [3:05 PM]  each opens Android's picker
+ *   (#)     UPI reference          Optional
+ *   (msg)   Source                 Optional, filled in for a detected payment
+ *   (note)  Notes                  Optional
+ * values: { paymentMethod, accountId, occurredAt, reference, sourceText, notes }.
+ * onChange(field, value) updates one of them. errors: { paymentMethod, occurredAt }.
+ * onCreateAccount(name) saves a new account and returns it (or throws with a
+ * message); it is then selected.
+ */
+export function MoreDetailsCard({ values, onChange, accounts = [], onCreateAccount, errors = {} }) {
+  return (
+    <Card title="More details">
+      <PaymentLines
+        values={values}
+        onChange={onChange}
+        accounts={accounts}
+        onCreateAccount={onCreateAccount}
+        errors={errors}
+      />
       <DateTimeLine
         value={values.occurredAt}
         onChange={(value) => onChange('occurredAt', value)}

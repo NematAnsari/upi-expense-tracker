@@ -190,6 +190,8 @@ export async function updateTransaction(db, id, values) {
 /**
  * Deletes entries together. A payment that came from a bank SMS goes back to
  * Review, so it is not later mistaken for a duplicate of something deleted.
+ * A repeating entry's month added with it shows as due again: the foreign key
+ * on repeating_months.transaction_id removes that row (ON DELETE CASCADE).
  */
 export async function deleteTransactions(db, ids) {
   if (ids.length === 0) {

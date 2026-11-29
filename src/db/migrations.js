@@ -216,6 +216,53 @@ export const MIGRATIONS = [
       ]);
     }
   },
+
+  // Version 9: monthly budgets and repeating entries (rent, recharge, subscriptions).
+  async (db) => {
+    await db.execAsync(`
+      -- A monthly limit per category. The row with no category is the limit for all spending.
+      CREATE TABLE budgets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        category_id INTEGER UNIQUE REFERENCES categories (id) ON DELETE CASCADE,
+        limit_paise INTEGER NOT NULL CHECK (limit_paise > 0),
+        updated_at INTEGER NOT NULL
+      );
+
+      -- A fixed expense that comes back every month on the same day.
+      CREATE TABLE repeating_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+        category_id INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+        payment_method TEXT NOT NULL CHECK (payment_method IN ('UPI', 'Cash', 'Card', 'Other')),
+        account_id INTEGER REFERENCES accounts (id) ON DELETE SET NULL,
+        day_of_month INTEGER NOT NULL CHECK (day_of_month BETWEEN 1 AND 31),
+        created_at INTEGER NOT NULL
+      );
+
+      -- What happened to a repeating entry in one month ('YYYY-MM'): added or skipped.
+      -- Deleting the added entry removes the row, so the month shows as due again.
+      CREATE TABLE repeating_months (
+        repeating_id INTEGER NOT NULL REFERENCES repeating_entries (id) ON DELETE CASCADE,
+        month_key TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('added', 'skipped')),
+        transaction_id INTEGER REFERENCES transactions (id) ON DELETE CASCADE,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (repeating_id, month_key)
+      );
+      CREATE INDEX idx_repeating_months_transaction ON repeating_months (transaction_id);
+    `);
+  },
+
+  // Version 10: categories can be hidden from the pickers (their entries keep
+  // them), and a bank payment you said is "Not the same" as an entry you saved
+  // stops asking.
+  async (db) => {
+    await db.execAsync(`
+      ALTER TABLE categories ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE detected_payments ADD COLUMN match_dismissed INTEGER NOT NULL DEFAULT 0;
+    `);
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS.length;

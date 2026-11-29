@@ -1,3 +1,5 @@
+import { validateTemplateName } from '../domain/validation.js';
+
 const SELECT_TEMPLATE = `
   SELECT
     tp.id,
@@ -50,6 +52,33 @@ export async function saveTemplate(db, template) {
 
 export async function markTemplateUsed(db, id) {
   await db.runAsync('UPDATE templates SET use_count = use_count + 1, last_used_at = ? WHERE id = ?', [Date.now(), id]);
+}
+
+/**
+ * Changes a template's name, amount (null: typed each time) and category, from
+ * More > Categories & templates. The name is cleaned and must not match
+ * another template, ignoring case. Returns the saved template.
+ */
+export async function updateTemplate(db, id, { name: rawName, amountPaise, categoryId }) {
+  const { name, error } = validateTemplateName(rawName);
+  if (error) {
+    throw new Error(error);
+  }
+  if (amountPaise != null && !(Number.isInteger(amountPaise) && amountPaise > 0)) {
+    throw new Error('Enter an amount more than ₹0, or leave it empty.');
+  }
+  // The name column ignores case, so "tea" finds "Tea".
+  const clash = await db.getFirstAsync('SELECT id FROM templates WHERE name = ? AND id <> ?', [name, id]);
+  if (clash) {
+    throw new Error(`A template called "${name}" already exists.`);
+  }
+  await db.runAsync('UPDATE templates SET name = ?, amount_paise = ?, category_id = ? WHERE id = ?', [
+    name,
+    amountPaise ?? null,
+    categoryId,
+    id,
+  ]);
+  return getTemplate(db, id);
 }
 
 export async function deleteTemplate(db, id) {

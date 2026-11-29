@@ -72,6 +72,17 @@ export const ICONS = {
   pencil: (c, w) => <Path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" {...line(c, w)} />,
   back: (c, w) => <Path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" {...line(c, w)} />,
   clock: (c, w) => <Path d="M12 7v5l3 2M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z" {...line(c, w)} />,
+  // A ring partly filled, for monthly budgets.
+  budget: (c, w) => (
+    <>
+      <Circle cx={12} cy={12} r={9} {...line(c, w)} />
+      <Path d="M12 3a9 9 0 0 1 9 9h-9z" {...line(c, w)} />
+    </>
+  ),
+  // Two arrows going round, for repeating entries.
+  repeat: (c, w) => (
+    <Path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4" {...line(c, w)} />
+  ),
   tick: (c) => <Path d="M5 12.5l4.5 4.5L19 7.5" {...line(c, 2.6)} />,
 };
 

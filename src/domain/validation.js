@@ -9,6 +9,7 @@ const FUTURE_TOLERANCE_MS = 60 * 1000;
 
 export const MAX_CATEGORY_NAME_LENGTH = 30;
 export const MAX_ACCOUNT_NAME_LENGTH = 40;
+export const MAX_TEMPLATE_NAME_LENGTH = 40;
 
 // 'debit' = money paid (an expense). 'credit' = money received (income).
 const DIRECTIONS = ['debit', 'credit'];
@@ -127,6 +128,18 @@ export function validateTemplateForm(form) {
       paymentMethod: PAYMENT_METHODS.includes(form.paymentMethod) ? form.paymentMethod : PAYMENT_METHODS[0],
     },
   };
+}
+
+/** A template's name: one space between words, not empty, unique is checked when saving. */
+export function validateTemplateName(rawName) {
+  const name = cleanName(rawName);
+  if (name === '') {
+    return { error: 'Enter a template name.' };
+  }
+  if (name.length > MAX_TEMPLATE_NAME_LENGTH) {
+    return { error: `Keep it under ${MAX_TEMPLATE_NAME_LENGTH} characters.` };
+  }
+  return { name };
 }
 
 export function validateCategoryName(rawName) {

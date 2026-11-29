@@ -19,6 +19,9 @@ const BACKUP_TABLES = [
   'transactions',
   'name_memory',
   'settings',
+  'budgets',
+  'repeating_entries',
+  'repeating_months',
 ];
 
 const LAST_BACKUP_KEY = 'last_backup_at';

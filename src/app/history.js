@@ -4,6 +4,8 @@
 // months, then category, payment method and bank account as icons.
 // Amounts: red paid, green received.
 // Money given and taken is not listed here; each person's page has its history.
+// The one exception is a day opened from Reports ("Showing Mon, 3 Nov"), which
+// lists every kind of entry of that day until its chip is tapped.
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -33,7 +35,7 @@ import { groupRepeats } from '../domain/repeats';
 import { pickableCategories } from '../domain/transactionForm';
 import { useDeleteTransaction } from '../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../hooks/useFocusQuery';
-import { getMonthKey, getMonthRange } from '../utils/dates';
+import { formatWeekdayDate, getDayRange, getMonthKey, getMonthRange } from '../utils/dates';
 import { plural } from '../utils/text';
 
 // The main chips (see listTransactions `kind`). All three leave money given and taken out.
@@ -65,13 +67,22 @@ export default function HistoryScreen() {
   const [paymentFilters, setPaymentFilters] = useState(NO_FILTERS);
   const [sort, setSort] = useState('desc');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Start of the one day being shown, or null for the normal month view.
+  const [dayStart, setDayStart] = useState(null);
 
-  // Links from Expenses (missing purpose) and Reports (a category) open this page with filter params.
+  // Links from Expenses (missing purpose, a budget ring) and Reports (a category or a day) set filters.
   // Applied while rendering, not in an effect, so the old list never flashes.
   const [appliedLinkAt, setAppliedLinkAt] = useState(null);
   if (params.filter && params.at !== appliedLinkAt) {
     setAppliedLinkAt(params.at);
-    setKind(params.filter === 'category' ? 'paid' : 'regular');
+    const linkedDay = params.filter === 'day' ? getDayRange(new Date(Number(params.dayStart))).startMs : null;
+    setDayStart(linkedDay);
+    if (linkedDay != null) {
+      setMonthKey(getMonthKey(new Date(linkedDay)));
+      setAllMonths(false);
+    }
+    // A category or a budget's "All" ring shows money paid only.
+    setKind(params.filter === 'category' || params.filter === 'spending' ? 'paid' : 'regular');
     setPaymentFilters(
       params.filter === 'category' ? { ...NO_FILTERS, categoryId: Number(params.categoryId) } : NO_FILTERS,
     );
@@ -84,14 +95,20 @@ export default function HistoryScreen() {
   }
 
   const loader = useCallback(async () => {
-    const range = allMonths ? {} : getMonthRange(monthKey);
+    let range = allMonths ? {} : getMonthRange(monthKey);
+    let listKind = kind;
+    if (dayStart != null) {
+      range = getDayRange(new Date(dayStart));
+      // "All" on a day means every kind, so money given and taken shows too.
+      listKind = kind === 'regular' ? undefined : kind;
+    }
     const [transactions, categories, accounts] = await Promise.all([
-      listTransactions(db, { ...range, kind, search, missingPurpose, sort, ...paymentFilters }),
+      listTransactions(db, { ...range, kind: listKind, search, missingPurpose, sort, ...paymentFilters }),
       listCategories(db),
       listAccounts(db),
     ]);
     return { transactions, categories: pickableCategories(categories), accounts };
-  }, [db, monthKey, allMonths, kind, search, missingPurpose, sort, paymentFilters]);
+  }, [db, monthKey, allMonths, dayStart, kind, search, missingPurpose, sort, paymentFilters]);
   const { data, error, reload } = useFocusQuery(loader);
 
   // Regrouped only when new data loads, not on every render.
@@ -100,7 +117,13 @@ export default function HistoryScreen() {
   const paymentFilterCount = countFilters(paymentFilters);
   // Everything set inside the sheet (shown on the Filters button).
   const sheetFilterCount = [missingPurpose, allMonths, sort === 'asc'].filter(Boolean).length + paymentFilterCount;
-  const hasFilters = Boolean(search.trim()) || kind !== 'regular' || missingPurpose || paymentFilterCount > 0;
+  const hasFilters =
+    Boolean(search.trim()) || kind !== 'regular' || missingPurpose || paymentFilterCount > 0 || dayStart != null;
+  // Spent and Received count expenses and income only, as on the Reports calendar.
+  const spendingEntries = useMemo(
+    () => (data ? data.transactions.filter((entry) => !entry.loanType && entry.shopEntry !== 'payment') : []),
+    [data],
+  );
 
   const deleteWithConfirm = useDeleteTransaction(reload);
   // Kept the same between renders, so rows that did not change are not redrawn.
@@ -117,6 +140,18 @@ export default function HistoryScreen() {
     setKind('regular');
     setMissingPurpose(false);
     setPaymentFilters(NO_FILTERS);
+    setDayStart(null);
+  }
+
+  // Picking another month or all months leaves the one-day view.
+  function changeMonth(nextMonthKey) {
+    setMonthKey(nextMonthKey);
+    setDayStart(null);
+  }
+
+  function toggleAllMonths() {
+    setAllMonths(!allMonths);
+    setDayStart(null);
   }
 
   function clearSheet() {
@@ -169,11 +204,14 @@ export default function HistoryScreen() {
           accessibilityLabel="Search by name, shop or purpose"
         />
 
-        {allMonths ? null : <MonthSelector monthKey={monthKey} onChange={setMonthKey} />}
+        {allMonths ? null : <MonthSelector monthKey={monthKey} onChange={changeMonth} />}
 
         <View style={styles.chipsLine}>
           <View style={styles.flex}>
             <SideScrollRow>
+              {dayStart != null ? (
+                <Chip label={`Showing ${formatWeekdayDate(dayStart)}`} selected onPress={() => setDayStart(null)} />
+              ) : null}
               {KIND_FILTERS.map((option) => (
                 <Chip
                   key={option.label}
@@ -202,7 +240,7 @@ export default function HistoryScreen() {
               selected={missingPurpose}
               onPress={() => setMissingPurpose(!missingPurpose)}
             />
-            <Chip label="All months" selected={allMonths} onPress={() => setAllMonths(!allMonths)} />
+            <Chip label="All months" selected={allMonths} onPress={toggleAllMonths} />
           </SideScrollRow>
           <PaymentFilters
             filters={paymentFilters}
@@ -226,7 +264,7 @@ export default function HistoryScreen() {
           ListHeaderComponent={
             transactionCount > 0 ? (
               <TotalsLine
-                entries={data.transactions}
+                entries={spendingEntries}
                 countText={plural(transactionCount, 'transaction', 'transactions')}
                 style={styles.summary}
               />

@@ -11,6 +11,7 @@ const TODO_ICONS = {
   purpose: ICONS.pencil,
   detection: ICONS.bell,
   backup: ICONS.download,
+  overdue: ICONS.clock,
 };
 
 /**

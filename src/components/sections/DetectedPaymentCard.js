@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, fontSize, radius, spacing } from '../../constants/theme';
 import { LOAN_TYPES } from '../../domain/entryTypes';
 import { pickableCategories } from '../../domain/transactionForm';
 import { formatShortDate, formatTime } from '../../utils/dates';
@@ -14,7 +14,7 @@ import { Chip } from '../basics/Chip';
 import { LineIcon } from '../basics/LineIcon';
 import { SegmentedControl } from '../basics/SegmentedControl';
 import { TextLink } from '../basics/TextLink';
-import { ICONS, METHOD_ICONS } from '../icons/icons';
+import { ICONS, METHOD_ICONS, OutlineIcon } from '../icons/icons';
 
 // "What is this?" as a choice bar, short enough for three on a card.
 // `none` stands for a normal expense or income (no loan type).
@@ -72,6 +72,9 @@ function InfoLine({ draw, label, value, last }) {
  * onCreateCategory(name) saves a new category and returns it (or throws).
  * loanType: a loan type, 'shop' (a payment to a shop account) or null.
  * shopAccounts / shopAccount / onChangeShopAccount(id): for the Shop choice.
+ * repeatingNote: "Looks like your Rent..." when it matches a repeating entry, under the name.
+ * handNote: "You may have added this already: ..." when it matches an entry typed by hand,
+ * with Same (onSame: link it, no new entry) and Not the same (onNotSame: never ask again).
  */
 export function DetectedPaymentCard({
   item,
@@ -82,6 +85,10 @@ export function DetectedPaymentCard({
   loanType,
   onChangeLoanType,
   suggestionNote,
+  repeatingNote = null,
+  handNote = null,
+  onSame,
+  onNotSame,
   busy,
   onAdd,
   onEdit,
@@ -135,7 +142,30 @@ export function DetectedPaymentCard({
         <Amount paise={item.amountPaise} direction={item.direction} size="xl" showSign />
       </View>
 
+      {repeatingNote ? (
+        <View style={styles.matchNote}>
+          <OutlineIcon draw={ICONS.back} color={colors.primary} size={14} />
+          <Text style={styles.matchText}>{repeatingNote}</Text>
+        </View>
+      ) : null}
+
       {duplicate && item.original ? <Text style={styles.duplicateText}>{describeOriginal(item.original)}</Text> : null}
+
+      {handNote ? (
+        <View style={styles.handNote}>
+          <Text style={styles.handNoteText}>{handNote}</Text>
+          <View style={styles.handButtons}>
+            <Button
+              label="Not the same"
+              variant="secondary"
+              onPress={onNotSame}
+              disabled={busy}
+              style={styles.handButton}
+            />
+            <Button label="Same" onPress={onSame} disabled={busy} style={styles.handButton} />
+          </View>
+        </View>
+      ) : null}
 
       {duplicate ? null : (
         <View style={styles.block}>
@@ -248,6 +278,21 @@ const styles = StyleSheet.create({
   title: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
   bankName: { fontSize: fontSize.xs, color: colors.textMuted },
   duplicateText: { fontSize: fontSize.sm, color: colors.warning },
+  // A payment that may be an entry you already typed by hand.
+  handNote: { gap: spacing.sm, padding: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.warningSoft },
+  handNoteText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.warning },
+  handButtons: { flexDirection: 'row', gap: spacing.sm },
+  handButton: { flex: 1 },
+  // A payment that looks like a repeating entry (Rent...).
+  matchNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: radius.sm,
+    backgroundColor: colors.primarySoft,
+  },
+  matchText: { flex: 1, fontSize: fontSize.sm, color: colors.primary },
   block: { gap: spacing.sm },
   sectionLabel: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
   required: { color: colors.danger },

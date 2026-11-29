@@ -16,16 +16,22 @@ import { useFocusQuery } from '../../hooks/useFocusQuery';
 const MENU_ICONS = {
   review: ICONS.envelope,
   history: ICONS.oldest,
+  budgets: ICONS.budget,
+  repeating: ICONS.repeat,
   shops: ICONS.cup,
   banks: ICONS.bank,
   detection: ICONS.bell,
   backup: ICONS.download,
   lock: ICONS.lock,
+  reminders: ICONS.clock,
+  categories: ICONS.reference,
 };
 
 // The rows under the Review banner, in order.
 const MENU_ROWS = [
   { key: 'history', title: 'History', subtitle: 'All expenses and income, with search and filters', route: '/history' },
+  { key: 'budgets', title: 'Budgets', subtitle: 'Monthly limits for your spending', route: '/budgets' },
+  { key: 'repeating', title: 'Repeating entries', subtitle: 'Rent, recharge, subscriptions', route: '/repeating' },
   { key: 'shops', title: 'Shop accounts', subtitle: 'Take now, pay later, like tea paid monthly', route: '/shops' },
   { key: 'banks', title: 'Bank accounts', subtitle: 'Name your accounts', route: '/bank-accounts' },
   {
@@ -42,6 +48,13 @@ const MENU_ROWS = [
   },
   // Its line says whether the lock is on (see lockSubtitle).
   { key: 'lock', title: 'App lock', subtitle: '', route: '/app-lock' },
+  { key: 'reminders', title: 'Reminders', subtitle: 'Return by dates, at 9 AM', route: '/reminders' },
+  {
+    key: 'categories',
+    title: 'Categories & templates',
+    subtitle: 'Rename, hide, merge or delete',
+    route: '/categories',
+  },
 ];
 
 export default function MoreScreen() {

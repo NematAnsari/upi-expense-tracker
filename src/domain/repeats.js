@@ -11,7 +11,7 @@ function nameOf(transaction) {
 
 /**
  * Folds entries with the same name, category and direction on the same day
- * into one group. Entries without a name are never grouped.
+ * into one group. Entries without a name, and money given or taken, are never grouped.
  * Groups keep the list's order (each sits where its first entry was); inside
  * a group the entries run from the earliest time to the latest.
  * Returns [{ key, items, totalPaise, direction, firstAt, lastAt }]; a group of
@@ -21,7 +21,8 @@ export function groupRepeats(transactions) {
   const groups = [];
   const byKey = new Map();
   for (const transaction of transactions) {
-    const name = nameOf(transaction);
+    // Money given or taken stays one row per entry, like on a person's page.
+    const name = transaction.loanType ? '' : nameOf(transaction);
     const key = name
       ? // A payment to a shop account never joins the teas it pays for.
         `${getDayKey(transaction.occurredAt)}|${name}|${transaction.categoryId}|${transaction.direction}|${transaction.shopEntry ?? ''}`

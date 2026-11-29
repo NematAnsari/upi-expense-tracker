@@ -3,8 +3,8 @@
 
 import { DEFAULT_PAYMENT_METHOD, PAYMENT_METHODS, LOANS_CATEGORY } from '../constants/categories.js';
 import { paiseToInputString } from '../utils/money.js';
-
-const MAX_TEMPLATE_NAME_LENGTH = 40;
+import { defaultNameOf } from './manageCategories.js';
+import { MAX_TEMPLATE_NAME_LENGTH } from './validation.js';
 
 export function emptyTransactionForm(lastPaymentMethod) {
   return {
@@ -47,16 +47,29 @@ export function activityFor(form) {
   return ACTIVITIES.find((activity) => activity.direction === direction && activity.loanType === loanType) ?? null;
 }
 
-/** The category with this name, any case, or undefined. */
+/**
+ * The category with this name, any case, or undefined. Hidden categories are
+ * skipped so nothing is suggested in them. A default you renamed is still
+ * found by its first name ("Groceries"), so keyword suggestions keep working.
+ */
 export function findCategory(categories, name) {
   const wanted = String(name ?? '').toLowerCase();
-  return categories.find((category) => category.name.toLowerCase() === wanted);
+  const shown = categories.filter((category) => !category.isHidden);
+  return (
+    shown.find((category) => category.name.toLowerCase() === wanted) ??
+    shown.find((category) => defaultNameOf(category)?.toLowerCase() === wanted)
+  );
 }
 
-/** Categories you can pick by hand. Loans is set automatically for money given or taken, so it is not offered. */
-export function pickableCategories(categories) {
+/**
+ * Categories you can pick by hand. Loans is set automatically for money given
+ * or taken, so it is not offered, and hidden categories are left out.
+ * keepIds: hidden categories to show anyway, such as the one an entry being
+ * edited already uses, so it still shows as selected.
+ */
+export function pickableCategories(categories, keepIds = []) {
   const loans = findCategory(categories, LOANS_CATEGORY);
-  return categories.filter((category) => category !== loans);
+  return categories.filter((category) => category !== loans && (!category.isHidden || keepIds.includes(category.id)));
 }
 
 /**

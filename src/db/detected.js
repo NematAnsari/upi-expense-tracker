@@ -4,9 +4,11 @@
 
 import { INCOME, OTHER, UNCATEGORIZED } from '../constants/categories.js';
 import { suggestCategoryName } from '../domain/categorize.js';
+import { closestSamePayment, SAME_PAYMENT_WINDOW_MS } from '../domain/doubleEntry.js';
 import { findCategory, pickableCategoryId } from '../domain/transactionForm.js';
 import { findPossibleOriginal } from './detectedCapture.js';
 import { listRememberedNames, rememberName } from './nameMemory.js';
+import { markRepeatingAdded } from './repeating.js';
 import { insertSplitPayment } from './splitPayments.js';
 import { createTransaction } from './transactions.js';
 
@@ -26,6 +28,7 @@ const SELECT_DETECTED = `
     d.reference,
     d.status,
     d.possible_duplicate AS possibleDuplicate,
+    d.match_dismissed AS matchDismissed,
     d.transaction_id AS transactionId
   FROM detected_payments d
   LEFT JOIN accounts a ON a.id = d.account_id
@@ -49,8 +52,10 @@ async function suggestCategoryId(db, detected, categories) {
        ORDER BY created_at DESC LIMIT 1`,
       [detected.counterparty],
     );
-    if (previous) {
-      return previous.categoryId;
+    // A category hidden since then is not suggested; the keyword rules below decide instead.
+    const pickable = previous ? pickableCategoryId(categories, previous.categoryId) : null;
+    if (pickable != null) {
+      return pickable;
     }
   }
   const name = suggestCategoryName(detected.counterparty, detected.direction);
@@ -83,6 +88,8 @@ async function withSuggestions(db, row, categories, remembered) {
   const original = row.possibleDuplicate
     ? await findPossibleOriginal(db, row, row.accountId, row.postedAt, row.id)
     : null;
+  // One warning per card: a possible duplicate keeps its own note.
+  const handMatch = row.possibleDuplicate || row.matchDismissed ? null : await findHandSavedMatch(db, row);
   return {
     ...row,
     bankName: row.counterparty,
@@ -92,6 +99,7 @@ async function withSuggestions(db, row, categories, remembered) {
     suggestedCategoryId,
     suggestedCategoryName: categories.find((category) => category.id === suggestedCategoryId)?.name ?? null,
     original,
+    handMatch,
   };
 }
 
@@ -120,43 +128,207 @@ export async function listRecentDetected(db, limit = 50) {
 }
 
 /**
- * Saves a bank payment as an entry and marks it added; what you chose is
- * remembered for the bank's name. Fails without saving if it was already
- * handled, so a double tap cannot add it twice.
- * split: { parts, loansCategoryId } to save it as a split payment.
+ * Saves values as an entry linked to a waiting bank payment (inside a
+ * database transaction); what you chose is remembered for the bank's name.
+ * Fails if the payment was already handled, so a double tap cannot add it
+ * twice. Returns the new entry's id.
  */
-export async function addDetectedAsTransaction(db, detectedId, values, split = null) {
+async function saveLinkedEntry(txn, detectedId, values, split, repeating) {
+  const row = await txn.getFirstAsync('SELECT status, counterparty FROM detected_payments WHERE id = ?', [detectedId]);
+  if (row?.status !== 'pending') {
+    throw new Error('This payment was already handled.');
+  }
+  const transactionId = split
+    ? await insertSplitPayment(txn, values, split.parts, split.loansCategoryId)
+    : await createTransaction(txn, values);
+  await rememberName(txn, row.counterparty, values);
+  await txn.runAsync("UPDATE detected_payments SET status = 'added', transaction_id = ? WHERE id = ?", [
+    transactionId,
+    detectedId,
+  ]);
+  if (repeating) {
+    await markRepeatingAdded(txn, repeating.repeatingId, repeating.monthKey, transactionId);
+  }
+  return transactionId;
+}
+
+/**
+ * Saves a bank payment as an entry and marks it added.
+ * split: { parts, loansCategoryId } to save it as a split payment.
+ * repeating: { repeatingId, monthKey } also marks that repeating entry added for the month.
+ */
+export async function addDetectedAsTransaction(db, detectedId, values, split = null, repeating = null) {
   let transactionId = null;
   await db.withExclusiveTransactionAsync(async (txn) => {
-    const row = await txn.getFirstAsync('SELECT status, counterparty FROM detected_payments WHERE id = ?', [
-      detectedId,
-    ]);
-    if (row?.status !== 'pending') {
-      throw new Error('This payment was already handled.');
-    }
-    const saved = { ...values, source: 'notification' };
-    transactionId = split
-      ? await insertSplitPayment(txn, saved, split.parts, split.loansCategoryId)
-      : await createTransaction(txn, saved);
-    await rememberName(txn, row.counterparty, values);
-    await txn.runAsync("UPDATE detected_payments SET status = 'added', transaction_id = ? WHERE id = ?", [
-      transactionId,
-      detectedId,
-    ]);
+    transactionId = await saveLinkedEntry(txn, detectedId, { ...values, source: 'notification' }, split, repeating);
   });
   return transactionId;
 }
 
 /**
- * Adds payments one by one ([{ id, values }]). Stops at the first failure and
+ * The waiting bank payment an entry typed by hand may repeat, or null: same
+ * amount and direction within a day, closest in time, never one you already
+ * said is not the same (match_dismissed). Copies flagged as possible
+ * duplicates come last, so the first copy is the one linked.
+ * entry: { amountPaise, direction, occurredAt, reference }.
+ * Returns { id, amountPaise, direction, counterparty, reference, at }.
+ */
+export async function findWaitingMatch(db, entry) {
+  const rows = await db.getAllAsync(
+    `SELECT id, amount_paise AS amountPaise, direction, counterparty, reference, posted_at AS at,
+            possible_duplicate AS possibleDuplicate
+     FROM detected_payments
+     WHERE status = 'pending' AND match_dismissed = 0 AND amount_paise = ? AND direction = ?
+       AND posted_at BETWEEN ? AND ?`,
+    [
+      entry.amountPaise,
+      entry.direction ?? 'debit',
+      entry.occurredAt - SAME_PAYMENT_WINDOW_MS,
+      entry.occurredAt + SAME_PAYMENT_WINDOW_MS,
+    ],
+  );
+  const target = { ...entry, at: entry.occurredAt, reference: entry.reference || null };
+  const firstCopies = rows.filter((row) => !row.possibleDuplicate);
+  return closestSamePayment(target, firstCopies) ?? closestSamePayment(target, rows);
+}
+
+/**
+ * "Yes, same" on Save: saves the typed entry linked to the bank payment, so
+ * the payment leaves Review. An empty UPI reference or bank account is filled
+ * from the bank payment. split and repeating as in addDetectedAsTransaction.
+ */
+export async function saveAsSamePayment(db, detectedId, values, split = null, repeating = null) {
+  let transactionId = null;
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const bank = await txn.getFirstAsync(
+      'SELECT reference, account_id AS accountId FROM detected_payments WHERE id = ?',
+      [detectedId],
+    );
+    const filled = {
+      ...values,
+      reference: values.reference || bank?.reference || null,
+      accountId: values.accountId ?? bank?.accountId ?? null,
+    };
+    transactionId = await saveLinkedEntry(txn, detectedId, filled, split, repeating);
+  });
+  return transactionId;
+}
+
+/** "No, keep both" or "Not the same": this bank payment is never matched with a typed entry again. */
+export async function dismissSamePaymentMatch(db, detectedId) {
+  await db.runAsync('UPDATE detected_payments SET match_dismissed = 1 WHERE id = ?', [detectedId]);
+}
+
+/**
+ * An entry you saved by hand that a waiting bank payment may repeat, or null:
+ * not a split, not already linked to a bank payment, same amount and direction
+ * within a day, the closest in time.
+ * Returns { id, amountPaise, direction, merchant, purpose, reference, at }.
+ */
+export async function findHandSavedMatch(db, payment) {
+  const rows = await db.getAllAsync(
+    `SELECT id, amount_paise AS amountPaise, direction, merchant, purpose, reference, occurred_at AS at
+     FROM transactions
+     WHERE source = 'manual' AND split_group IS NULL AND amount_paise = ? AND direction = ?
+       AND occurred_at BETWEEN ? AND ?
+       AND id NOT IN (SELECT transaction_id FROM detected_payments WHERE transaction_id IS NOT NULL)`,
+    [
+      payment.amountPaise,
+      payment.direction,
+      payment.postedAt - SAME_PAYMENT_WINDOW_MS,
+      payment.postedAt + SAME_PAYMENT_WINDOW_MS,
+    ],
+  );
+  return closestSamePayment({ ...payment, at: payment.postedAt }, rows);
+}
+
+/**
+ * "Same" on Review: the bank payment is marked added and linked to the entry
+ * you saved by hand; no new entry is made. The entry's empty UPI reference or
+ * bank account is filled from the bank payment, and the bank's name is
+ * remembered with your spelling. Returns what was filled, for Undo.
+ */
+export async function linkDetectedToEntry(db, detectedId, transactionId) {
+  const filled = { reference: null, accountId: null };
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const bank = await txn.getFirstAsync(
+      'SELECT status, counterparty, reference, account_id AS accountId FROM detected_payments WHERE id = ?',
+      [detectedId],
+    );
+    if (bank?.status !== 'pending') {
+      throw new Error('This payment was already handled.');
+    }
+    const entry = await txn.getFirstAsync(
+      `SELECT merchant, category_id AS categoryId, loan_type AS loanType, shop_entry AS shopEntry,
+              shop_account_id AS shopAccountId, reference, account_id AS accountId
+       FROM transactions WHERE id = ?`,
+      [transactionId],
+    );
+    if (!entry) {
+      throw new Error('This entry was deleted.');
+    }
+    if (!entry.reference && bank.reference) {
+      filled.reference = bank.reference;
+    }
+    if (entry.accountId == null && bank.accountId != null) {
+      filled.accountId = bank.accountId;
+    }
+    await txn.runAsync('UPDATE transactions SET reference = ?, account_id = ? WHERE id = ?', [
+      filled.reference ?? entry.reference,
+      filled.accountId ?? entry.accountId,
+      transactionId,
+    ]);
+    await rememberName(txn, bank.counterparty, entry);
+    await txn.runAsync("UPDATE detected_payments SET status = 'added', transaction_id = ? WHERE id = ?", [
+      transactionId,
+      detectedId,
+    ]);
+  });
+  return filled;
+}
+
+/**
+ * Undoes "Same" on Review: the bank payment goes back on Review and the entry
+ * is kept; what the link filled in is cleared again (filled: what
+ * linkDetectedToEntry returned).
+ */
+export async function undoLinkDetected(db, detectedId, filled) {
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const row = await txn.getFirstAsync(
+      'SELECT status, transaction_id AS transactionId FROM detected_payments WHERE id = ?',
+      [detectedId],
+    );
+    if (row?.status !== 'added') {
+      throw new Error('This payment can no longer be undone.');
+    }
+    if (filled.reference != null) {
+      await txn.runAsync('UPDATE transactions SET reference = NULL WHERE id = ? AND reference = ?', [
+        row.transactionId,
+        filled.reference,
+      ]);
+    }
+    if (filled.accountId != null) {
+      await txn.runAsync('UPDATE transactions SET account_id = NULL WHERE id = ? AND account_id = ?', [
+        row.transactionId,
+        filled.accountId,
+      ]);
+    }
+    await txn.runAsync("UPDATE detected_payments SET status = 'pending', transaction_id = NULL WHERE id = ?", [
+      detectedId,
+    ]);
+  });
+}
+
+/**
+ * Adds payments one by one ([{ id, values, repeating }]; repeating is optional, see above). Stops at the first failure and
  * returns it instead of throwing, so what was added can still be undone.
  * Returns { addedIds, error }.
  */
 export async function addDetectedBatch(db, entries) {
   const addedIds = [];
-  for (const { id, values } of entries) {
+  for (const { id, values, repeating = null } of entries) {
     try {
-      await addDetectedAsTransaction(db, id, values);
+      await addDetectedAsTransaction(db, id, values, null, repeating);
       addedIds.push(id);
     } catch (error) {
       return { addedIds, error };

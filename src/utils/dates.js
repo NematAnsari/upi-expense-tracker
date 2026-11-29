@@ -101,6 +101,14 @@ export function getWeeksOfMonth(monthKey) {
   return buckets;
 }
 
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "Mon, 3 Nov" */
+export function formatWeekdayDate(ms) {
+  const date = new Date(ms);
+  return `${WEEKDAY_NAMES[date.getDay()]}, ${date.getDate()} ${shortMonth(date.getMonth() + 1)}`;
+}
+
 /** "25 Oct 2026" */
 function formatDate(ms) {
   const date = new Date(ms);
@@ -141,7 +149,7 @@ export function formatShortDate(ms, now = new Date()) {
 }
 
 /** "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "31st" */
-function ordinal(day) {
+export function ordinal(day) {
   const lastTwo = day % 100;
   if (lastTwo >= 11 && lastTwo <= 13) {
     return `${day}th`;

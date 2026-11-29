@@ -55,7 +55,8 @@ const ERROR_KEY_FOR_FIELD = { amountText: 'amount', categoryId: 'category' };
  * onDelete: shows "Delete transaction" (Edit only).
  * lockPerson: the name cannot be changed (opened from a person's page).
  * amountHint: a line under the amount, such as what is left to return.
- * checkBeforeSave(values): database checks; returns field errors or null.
+ * checkBeforeSave(values, split): database checks and questions; returns field errors or null
+ * (an empty object keeps the form without showing an error, such as a closed question).
  * knownPeople: names already used for money given and taken, to ask "Same person as ...?".
  * mode: 'add' or 'edit', for the screen title.
  * allowSplit: offer "Split with someone" on an expense; split is { parts, loansCategoryId } or null.
@@ -196,7 +197,7 @@ export function TransactionForm({
     setSaving(true);
     try {
       // Checks that need the database (such as the remaining amount) return field errors.
-      const databaseErrors = checkBeforeSave ? await checkBeforeSave(result.values) : null;
+      const databaseErrors = checkBeforeSave ? await checkBeforeSave(result.values, split) : null;
       if (databaseErrors) {
         setErrors(databaseErrors);
         savingRef.current = false;
@@ -289,7 +290,8 @@ export function TransactionForm({
               Category<Text style={styles.required}> *</Text>
             </Text>
             <CategoryIconRow
-              categories={pickableCategories(categoryList)}
+              // A hidden category this entry already uses still shows, so it stays selected.
+              categories={pickableCategories(categoryList, [initialValues.categoryId, form.categoryId])}
               selectedId={form.categoryId}
               onSelect={(id) => setField('categoryId', id)}
               onCreate={handleCreateCategory}

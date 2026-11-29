@@ -1,7 +1,7 @@
 // Root layout: wraps every screen. It opens the SQLite database once, runs
 // migrations, and only then renders the app, so screens can always query it.
 
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
@@ -17,6 +17,7 @@ import { getAutoBackupSettings } from '../db/phoneSettings';
 import { DATABASE_NAME, migrateDbIfNeeded } from '../db/migrations';
 import { runAutoBackupIfDue } from '../services/autoBackup';
 import { syncAutoBackupTask } from '../services/autoBackupTask';
+import { setupReminderTaps, syncReturnReminders } from '../services/returnReminders';
 
 // Keep the splash up until the database is open, so there is no blank flash. It fades out by itself.
 SplashScreen.preventAutoHideAsync();
@@ -43,6 +44,17 @@ function AutoBackupOnOpen() {
   return null;
 }
 
+/** When the app opens: refreshes the return by reminders, and a tapped reminder opens that person's page. */
+function RemindersOnOpen() {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  useEffect(() => {
+    syncReturnReminders(db);
+    return setupReminderTaps(router);
+  }, [db, router]);
+  return null;
+}
+
 export default function RootLayout() {
   // GestureHandlerRootView lets swipe gestures (swipe a row to edit or delete) work on every screen.
   // KeyboardProvider lets screens keep the box you are typing in above the keyboard.
@@ -56,6 +68,7 @@ export default function RootLayout() {
               <StatusBar style="dark" />
               <HideSplash />
               <AutoBackupOnOpen />
+              <RemindersOnOpen />
               <AppLockProvider>
                 <Stack
                   screenOptions={{
@@ -77,6 +90,11 @@ export default function RootLayout() {
                   <Stack.Screen name="shops/index" options={{ title: 'Shop Accounts' }} />
                   <Stack.Screen name="shops/[id]" options={{ title: 'Statement' }} />
                   <Stack.Screen name="app-lock" options={{ title: 'App Lock' }} />
+                  <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
+                  <Stack.Screen name="budgets" options={{ title: 'Budgets' }} />
+                  <Stack.Screen name="repeating/index" options={{ title: 'Repeating Entries' }} />
+                  <Stack.Screen name="repeating/[id]" options={{ title: 'Repeating Entry' }} />
+                  <Stack.Screen name="categories" options={{ title: 'Categories & Templates' }} />
                 </Stack>
               </AppLockProvider>
             </SQLiteProvider>

@@ -1,5 +1,6 @@
 // Reports tab. Month: one month at a glance. Day by day: a calendar of what was
-// spent, received, given or taken each day (see DayCalendar).
+// spent, received, given or taken each day (see DayCalendar). Year: 12 months
+// at a glance (see YearReport); tap a month to open it in Month.
 //   Month card: "Spent in November", the total and the change from last month
 //   on top; a ring of spending by category below, with each slice's name and %
 //   in two columns under it; then the money received.
@@ -19,10 +20,11 @@ import { SegmentedControl } from '../../components/basics/SegmentedControl';
 import { DAY_KIND_OPTIONS, DayCalendar, DayKindTotal } from '../../components/sections/DayCalendar';
 import { CategoryRing, ringSlices, shortPercent } from '../../components/sections/CategoryRing';
 import { MonthSelector } from '../../components/sections/MonthSelector';
+import { YearReport, YearSelector } from '../../components/sections/YearReport';
 import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
 import { TextLink } from '../../components/basics/TextLink';
 import { chartOtherColor, colors, fontSize, spacing } from '../../constants/theme';
-import { getDailyTotals, getMonthlyReport } from '../../db/reports';
+import { getDailyTotals, getMonthlyReport, getYearTotals } from '../../db/reports';
 import { BALANCE_TEXT } from '../../domain/people';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
 import { formatMonthLabel, getMonthKey, MONTH_NAMES, parseMonthKey } from '../../utils/dates';
@@ -107,6 +109,7 @@ function CategoryLine({ category, color, percent, onPress }) {
 const VIEWS = [
   { value: 'month', label: 'Month' },
   { value: 'days', label: 'Day by day' },
+  { value: 'year', label: 'Year' },
 ];
 
 export default function ReportsScreen() {
@@ -114,18 +117,23 @@ export default function ReportsScreen() {
   const router = useRouter();
   const [monthKey, setMonthKey] = useState(getMonthKey);
   const [view, setView] = useState('month');
+  // The year shown in the Year view; lazy, so the clock is read only once.
+  const [year, setYear] = useState(() => new Date().getFullYear());
   const [dayKind, setDayKind] = useState('spent');
   // The tapped day in the calendar (its start time), or null.
   const [pickedDay, setPickedDay] = useState(null);
 
   const loader = useCallback(async () => {
-    const [monthly, balances, days] = await Promise.all([
+    const [monthly, balances, days, yearMonths] = await Promise.all([
       getMonthlyReport(db, monthKey),
       getPeopleBalances(db),
       getDailyTotals(db, monthKey),
+      getYearTotals(db, year),
     ]);
-    return { ...monthly, balances, days };
-  }, [db, monthKey]);
+    // Read here, not during render, so the Year view knows which months are still ahead.
+    const thisMonthKey = getMonthKey();
+    return { ...monthly, balances, days, year, yearMonths, thisMonthKey };
+  }, [db, monthKey, year]);
   const { data: report, error, reload } = useFocusQuery(loader);
 
   // Runs only on tap. `at` makes each tap a new navigation, so History re-applies the filter.
@@ -136,9 +144,28 @@ export default function ReportsScreen() {
     });
   }
 
+  // Runs only on tap, like openCategory.
+  function openDay(dayStart) {
+    router.navigate({ pathname: '/history', params: { filter: 'day', dayStart, at: Date.now() } });
+  }
+
   function changeMonth(nextMonthKey) {
     setMonthKey(nextMonthKey);
     setPickedDay(null);
+  }
+
+  function changeView(nextView) {
+    // Year opens on the year of the month you were looking at.
+    if (nextView === 'year') {
+      setYear(parseMonthKey(monthKey).year);
+    }
+    setView(nextView);
+  }
+
+  // Tapping a month in the Year view opens it in the Month view.
+  function openMonth(nextMonthKey) {
+    changeMonth(nextMonthKey);
+    setView('month');
   }
 
   function renderDays() {
@@ -146,7 +173,13 @@ export default function ReportsScreen() {
       <>
         <SegmentedControl options={DAY_KIND_OPTIONS} value={dayKind} onChange={setDayKind} small />
         <DayKindTotal days={report.days} kind={dayKind} />
-        <DayCalendar days={report.days} kind={dayKind} selected={pickedDay} onSelect={setPickedDay} />
+        <DayCalendar
+          days={report.days}
+          kind={dayKind}
+          selected={pickedDay}
+          onSelect={setPickedDay}
+          onOpenDay={openDay}
+        />
       </>
     );
   }
@@ -212,13 +245,30 @@ export default function ReportsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <SegmentedControl options={VIEWS} value={view} onChange={setView} />
-      <MonthSelector monthKey={monthKey} onChange={changeMonth} />
+      <SegmentedControl options={VIEWS} value={view} onChange={changeView} />
+      {view === 'year' ? (
+        <YearSelector
+          year={year}
+          currentYear={report ? parseMonthKey(report.thisMonthKey).year : year}
+          onChange={setYear}
+        />
+      ) : (
+        <MonthSelector monthKey={monthKey} onChange={changeMonth} />
+      )}
 
       {error ? <ErrorState onRetry={reload} /> : null}
       {!report && !error ? <LoadingState /> : null}
 
       {report && view === 'days' ? renderDays() : null}
+
+      {report && view === 'year' ? (
+        <YearReport
+          year={report.year}
+          months={report.yearMonths}
+          thisMonthKey={report.thisMonthKey}
+          onOpenMonth={openMonth}
+        />
+      ) : null}
 
       {report && view === 'month' ? (
         <>

@@ -5,9 +5,9 @@ Everything about the app is defined here. When the app changes, this file change
 
 | | |
 | --- | --- |
-| Last updated | 2026-11-13 |
-| Database schema version | 8 |
-| Automated tests | 131, all passing |
+| Last updated | 2026-11-15 |
+| Database schema version | 10 |
+| Automated tests | 176, all passing |
 | Platform | Android only |
 | Personal data | Not included here on purpose: no names, account numbers, project IDs or real messages |
 
@@ -38,6 +38,7 @@ An offline-first Android app for one person to track money in India.
 - Track **money given to and taken from people**, kept apart from spending and income.
 - Keep a running account with a **shop where you take now and pay later** (for example tea paid monthly).
 - See monthly totals, spending by category and a comparison with last month.
+- Set **monthly budgets** (per category and overall) and keep **repeating entries** such as rent ready to add each month.
 - **Back up** everything to a file and restore it, by hand or automatically every day.
 - **Lock the app** with the phone's own fingerprint, face, PIN or pattern.
 - All data stays on the phone in SQLite. There is no server, no account and no upload.
@@ -61,7 +62,7 @@ Amounts are always colored: money paid is **red**, money received is **green**. 
 
 | Where | Screen | What it is for |
 | --- | --- | --- |
-| Tab | **Expenses** | This month's spending and income, to-do reminders, shop accounts, the list |
+| Tab | **Expenses** | This month's spending and income, budget rings, to-do reminders, repeating entries, shop accounts, the list |
 | Tab | **Given & Taken** | People you gave money to or took money from |
 | Tab | **Reports** | Month: total, ring chart by category. Day by day: a calendar of spent, received, given and taken |
 | Tab | **More** | Review payments and the less frequent screens |
@@ -74,6 +75,10 @@ Amounts are always colored: money paid is **red**, money received is **green**. 
 | Opened from More | Shop accounts, Statement | Take now, pay later accounts (`shops/index.js`, `shops/[id].js`) |
 | Opened from More | Backup & restore | Save everything to a file, bring it back, automatic daily backup (`backup.js`) |
 | Opened from More | App lock | Switch the lock on or off (`app-lock.js`) |
+| Opened from More | Reminders | Return by reminders on or off (`reminders.js`) |
+| Opened from More | Categories & templates | Rename, hide, merge or delete categories; edit or delete templates (`categories.js`) |
+| Opened from More | Budgets | Monthly limit for all spending and each category (`budgets.js`) |
+| Opened from More | Repeating entries | Rent, recharge, subscriptions: the list and the add/edit screen (`repeating/index.js`, `repeating/[id].js`) |
 
 The four tabs use thin outline icons with a small label below. The Given & Taken title bar has an info button that explains why those totals are kept apart.
 
@@ -83,16 +88,18 @@ From top to bottom:
 
 1. **Month selector** (see 4.13).
 2. **Two tiles, Spent and Received.** Each shows the month's total, a small grey count pill, and a **+** to add. In the current month the last line is "Today ₹x" with a pill for today's count, or "Nothing today". Past months leave that line blank.
-3. **To-do card** (only when something needs you), up to four lines in this order:
+3. **Budget rings** (only when a limit is set, see 4.14): a row of small rings, swipe for more.
+4. **To-do card** (only when something needs you), up to four lines in this order:
    - "Payments to review (N)", first because those are not counted until added.
    - "No bank SMS read for N days" (after 3 quiet days, only when payment detection is set up and has read something before): Android may have stopped the reader. Opens Payment detection.
    - "Need a purpose (N)", which opens History filtered to expenses with no purpose.
    - "No backup saved yet" or "Last backup N days ago" (after 7 days, only when there are entries). Opens Backup & restore.
-4. **Shop account strips**, one per shop account (see 4.8).
-5. **All / Paid / Received** switch with a count on each.
-6. **Search** (shown from 6 entries, or while it has text so it can always be cleared; matches name or purpose) and a **Filters** button. Filters is a bottom sheet: Sort by (Latest, Largest), Category, Paid by, Bank account. When filters are on, a line shows the entry count with Spent and Received.
-7. **The list**, one white card. Swipe a row right to edit, left to delete (with confirmation). Repeat purchases share a row (see 4.5). The list only draws the rows on screen, so a busy month stays smooth.
-8. **View all in History**.
+5. **Repeating this month** card (current month only, when repeating entries exist, see 4.15). It sits after the to-do card so payments to review stay on top.
+6. **Shop account strips**, one per shop account (see 4.8).
+7. **All / Paid / Received** switch with a count on each.
+8. **Search** (shown from 6 entries, or while it has text so it can always be cleared; matches name or purpose) and a **Filters** button. Filters is a bottom sheet: Sort by (Latest, Largest), Category, Paid by, Bank account. When filters are on, a line shows the entry count with Spent and Received.
+9. **The list**, one white card. Swipe a row right to edit, left to delete (with confirmation). Repeat purchases share a row (see 4.5). The list only draws the rows on screen, so a busy month stays smooth.
+10. **View all in History**.
 
 ### 4.3 Add / Edit transaction
 
@@ -130,6 +137,8 @@ Validation (`src/domain/validation.js`):
 
 A fast double tap on Save cannot save twice (a ref guards it). If saving fails, the error shows and everything typed stays.
 
+**Double-entry check on Save.** When you add something by hand (not from a bank payment), the app looks for a waiting bank payment with the same amount and direction within 24 hours (a split is compared by its total). If one is found (the closest in time), the phone asks "Is this the same payment?": "A bank payment of ₹500.00 to RAJU TEA was detected today at 3:05 PM. Yes: it is saved once (the bank payment leaves Review). No: both are kept." **Yes, same** saves your entry and marks the bank payment added with it (empty UPI reference and bank account are filled from it, the name is remembered). **No, keep both** saves it and that bank payment never asks again. Closing the question saves nothing. The payment method is not compared, so a cash entry can also be asked about. Code: `src/domain/doubleEntry.js`, `src/db/detected.js`.
+
 ### 4.4 Split payment
 
 For one payment where part was yours and part was for other people, for example a ₹1,000 train ticket where ₹400 was for a friend.
@@ -151,7 +160,7 @@ Display only. Every purchase stays its own transaction, so totals, UPI matching,
 
 ### 4.6 History
 
-Opened from Expenses ("View all") and More. Lists expenses and income only: money given or taken and shop payments are not here.
+Opened from Expenses ("View all") and More. Lists expenses and income only: money given or taken and shop payments are not here (except in the day view below).
 
 - Search by name, shop or purpose (plain substring match, so `%` and `_` are not wildcards).
 - Month selector, or **All months** from the Filters sheet.
@@ -159,6 +168,7 @@ Opened from Expenses ("View all") and More. Lists expenses and income only: mone
 - **Filters** sheet: Sort by (Newest, Oldest), Missing purpose, All months, Category, Paid by, Bank account.
 - A summary line: number of transactions, Spent and Received.
 - Links from other screens open it already filtered: "need a purpose" (from Expenses) and a category (from Reports).
+- **Day view** (from **See entries ›** on a Reports calendar day): a selected chip **Showing Mon, 3 Nov** lists every entry of that day by the phone's calendar, including money given, taken, received back and returned and shop payments (here **All** means every kind; Paid and Received still narrow it). Those rows read like "Gave money to Amit" with the type ("Gave money") under the name, and are never grouped as repeats. Spent and Received in the summary line still count expenses and income only. Tap the chip (or pick another month, All months, or Clear filters) to go back to the normal month view.
 - The list only draws what is on screen, which matters with All months.
 
 ### 4.7 Given & Taken
@@ -222,13 +232,15 @@ Items taken need no purpose, so they never appear under "Need a purpose".
 
 ### 4.9 Reports
 
-A switch at the top picks **Month** (one month at a glance, built to be understood quickly) or **Day by day**.
+A switch at the top picks **Month** (one month at a glance, built to be understood quickly), **Day by day** or **Year**.
 
 - **Month card:** "Spent in November", the total (large), the change from last month ("▲ ₹2,000 more than Oct" in red, "▼ ... less" in green, "Same as Oct", or "Nothing spent in Oct to compare"), a **ring** of spending by category (top five plus a grey "Other categories"; nothing is written inside it), a two-column legend with each name and %, then "Received ₹x · N expenses".
 - **Where it went:** every category with its color dot, expense count, amount and %. Tap one to see its entries in History for that month.
 - **Given & Taken:** one card with Money to receive and Money to return as full-width lines and a "View all ›" link (shown only when there are people). All time, never part of spending or income.
 - With no expenses in the month, an empty state explains how to add one.
-- **Day by day:** pick **Spent**, **Received**, **Given** or **Taken**. The month total for that choice and its entry count show on top, then the month as a calendar (weeks start on Sunday). Each day with money shows a short amount (₹950, ₹1.2k, ₹1.5L) on a teal tile; bigger days are a deeper teal. Tap a day to see all four of its totals (only the ones that are not zero). Spent and Received follow the money rules (section 5); Given and Taken count new money given or taken only, not money received back or returned. Changing the month clears the tapped day. Code: `getDailyTotals` in `src/db/reports.js`, `src/components/sections/DayCalendar.js`.
+- **Day by day:** pick **Spent**, **Received**, **Given** or **Taken**. The month total for that choice and its entry count show on top, then the month as a calendar (weeks start on Sunday). Each day with money shows a short amount (₹950, ₹1.2k, ₹1.5L) on a teal tile; bigger days are a deeper teal. Tap a day to see all four of its totals (only the ones that are not zero). If the day has any entry, **See entries ›** under the totals opens History for that day with every kind of entry (section 4.6). Spent and Received follow the money rules (section 5); Given and Taken count new money given or taken only, not money received back or returned. Changing the month clears the tapped day. Code: `getDailyTotals` in `src/db/reports.js`, `src/components/sections/DayCalendar.js`.
+
+- **Year:** a year switcher ("‹ 2026 ›", the same round arrows as the month selector; not past the current year, back without limit; it opens on the year of the month you were viewing). A card "Spent in 2026" with the year's spending (red), 12 teal bars (one per month, sized against the biggest month; empty months a thin grey line; month initials below), then one line per month, newest first (the current year stops at the current month): spent (red), "Received ₹x · Given ₹y · Taken ₹z" (grey) and "Most on <category>" (left out with no spending). A month with nothing says "Nothing". Tap a bar or a month line to open it in **Month**. Totals follow the Day by day rules. Code: `getYearTotals` in `src/db/reports.js`, `src/components/sections/YearReport.js`.
 
 The ring colors were checked for color-blind safety, and every slice is also named with its percentage.
 
@@ -237,12 +249,14 @@ The ring colors were checked for color-blind safety, and every slice is also nam
 **Review payments** (More tab, banner at the top with the waiting count)
 - Payments found in bank SMS and UPI app notifications, grouped by day. See section 8 for how they are found.
 - Each card is laid out like the form: name and signed amount; a choice bar (**Expense | I gave | Returned** for money paid, **Income | I took | Received back** for money received, plus **Shop** when shop accounts exist); Category icons with + New (hidden for given, taken and shop); read-only lines (Payment method, Bank account, Date & time, UPI reference, Found in); the main button; links **Review details**, **Ignore**, **Bank message**.
+- **"You may have added this already"**: a waiting payment with the same amount and direction as an entry you typed by hand (not linked to any bank payment, not a split part) within 24 hours, and different UPI references never match. The card shows "You may have added this already: ₹500.00, Raju Tea, 2:58 PM" (the date too when another day) with **Not the same** and **Same**. Same links the bank payment to your entry without a new one (it fills an empty UPI reference or bank account; Undo puts the payment back and clears only what it filled). Not the same hides the note for good (`match_dismissed`). Add on such a card asks "Add this anyway?" first; Add all skips it. A card never shows two warnings.
 - **Possible duplicates** show a warning with the payment they look like; Ignore is the main action and Add anyway asks first.
 - **Add all N** adds only items that are ready (not a possible duplicate, has a category, a person has a name, and not money received back, returned or a shop payment). It asks first.
 - Add, Ignore and Add all show an **Undo** bar for a few seconds. Undo keeps an entry you changed after adding it, and says so. If Add all stops partway because of an error, Undo is still offered for the payments already added.
 - A payment you added and later **delete** (from a list or its edit screen) comes back here to be reviewed again, instead of staying marked as added.
 - Category suggestions never use the hidden **Loans** category, whether they come from a past entry, remembered names or the form's name and purpose chips.
 - If the name matches a person with money still open, the card suggests Money received back or Money returned (only when the amount fits the remaining amount) and says why.
+- **Repeating entry match:** a waiting payment of money paid with exactly a repeating entry's amount, within 3 days of its day (in the payment's month or the month either side, so rent paid on 30 Oct counts for 1 Nov), and not yet added or skipped for that month, shows a teal note under the name: "Looks like your Rent. Adding it marks Rent as done for November." Adding it as an expense (Add, Review details then Save, or Add all) marks that month added with the new entry. If two payments match the same month in Add all, only the first is linked. Undo un-marks it. Possible duplicates never match. Rule: `findRepeatingMatch` in `src/domain/repeating.js`.
 
 **Remembered names** (table `name_memory`)
 - When you add a detected payment, the app remembers, for the bank's spelling of the name ("RAHUL KUMAR S"): your spelling ("Rahul"), the category (expenses and income), and the type (I gave, I took, or the shop account).
@@ -259,8 +273,8 @@ More > Backup & restore.
 - **Save backup file** writes one JSON file and opens the share sheet (Google Drive, WhatsApp to yourself, email). The screen shows when the last backup file was made (the app cannot know whether you then saved it somewhere, and says so). Keep the file off the phone.
 - **Choose backup file** reads a file, checks it, then asks before replacing everything on the phone. It shows how many entries the file has and how many the phone has now. Restoring is all or nothing, and it also clears payments waiting for review.
 - **Undo last restore:** just before a restore, a copy of what was on the phone is kept in the app's own storage (only the latest one). The screen then offers "Undo last restore", which brings it back and uses the copy up.
-- Included: categories, bank accounts, shop accounts, templates, all transactions, remembered names, settings. Not included: the captured bank messages (they hold raw SMS text; what you added from them is in your transactions).
-- A backup from an older database version restores with defaults for new columns, and the built-in categories it lacks (Income, Uncategorized, Loans) are added, so money given or taken can still be saved. A backup from a newer version is refused, and so is a file with no categories (it is treated as damaged).
+- Included: categories, bank accounts, shop accounts, templates, all transactions, remembered names, settings, budgets, repeating entries and their months. Not included: the captured bank messages (they hold raw SMS text; what you added from them is in your transactions).
+- A backup from an older database version restores with defaults for new columns (and no budgets or repeating entries before version 9), and the built-in categories it lacks (Income, Uncategorized, Loans) are added, so money given or taken can still be saved. A backup from a newer version is refused, and so is a file with no categories (it is treated as damaged).
 - The file is **not encrypted or password protected**. The screen says so.
 - Format: `{ app: 'upi-expense-tracker', format: 1, schemaVersion, createdAt, tables: {...} }`. Code: `src/db/backup.js`, `src/services/backupFile.js`.
 - Settings that belong to this phone only (the App lock switch and the automatic backup folder, keys starting with `device_`, see `src/db/phoneSettings.js`) are never written into a backup file, and a restore leaves them as they are.
@@ -288,7 +302,7 @@ More > App lock. One switch, **off** until you turn it on.
 ### 4.13 Small interface behavior
 
 - **Month selector:** a calendar-style tile with the month and year, round arrows, and a month name you can tap to open a **month grid** (year arrows, 12 months, "Go to this month"). You cannot go past the current month.
-- **Keyboard:** Android draws apps edge to edge, so the screen no longer shrinks when the keyboard opens. `react-native-keyboard-controller` keeps the box you type in above the keyboard on the form, the person page, Bank accounts, Review payments and Shop accounts. The form's Save bar rides on top of the keyboard.
+- **Keyboard:** Android draws apps edge to edge, so the screen no longer shrinks when the keyboard opens. `react-native-keyboard-controller` keeps the box you type in above the keyboard on the form, the person page, Bank accounts, Review payments, Shop accounts, Budgets and the repeating entry screen. The form's Save bar rides on top of the keyboard.
 - **Swipe rows:** right edits, left deletes (always with confirmation). Needs `react-native-gesture-handler` (the root layout wraps the app). Deleting works the same from every list and from the edit screen (`useDeleteTransaction`):
   - a payment that came from a bank SMS goes back to Review payments;
   - a part of a split asks whether to delete only it or all parts;
@@ -297,6 +311,57 @@ More > App lock. One switch, **off** until you turn it on.
 - **Counts and today lines** use a shared grey pill (`CountPill`).
 - **Empty, loading and error states** use shared components (`components/basics/ScreenStates.js`).
 - **App icon and splash screen:** the icon is a white wallet with a ₹ on the app teal (`#0F766E`), also used as the round and themed Android icons. On opening, the splash shows the same wallet on teal; it stays until the database is open (`HideSplash` in `_layout.js`) and then fades out (about 0.4 seconds), so there is no blank white flash. If the database cannot open, the splash hides so the error message shows. Expo Go shows neither: check them in a real build.
+
+### 4.14 Budgets
+
+More > Budgets (`budgets.js`). A monthly limit for **All spending** and for each spending category (not Income, not the hidden Loans category).
+
+- Each row has a ₹ box with "No limit" as placeholder. A box is saved when you leave it; an empty box removes the limit. A wrong amount shows its error under the box. The note says "Each month starts fresh. Leave a box empty for no limit." The same limits apply every month.
+- Spending counts exactly like the app's spending (`IS_SPENDING`: no money given or taken, no shop payments; a shop item counts on its day, your share of a split counts).
+- **Expenses tab rings** (design 3, "Rings"): for the month being viewed, a row of small rings under the Spent and Received tiles, only when at least one limit is set. "All" first when the overall limit is set, then categories with a limit, the most used share first. Each ring shows the name and "₹600 left" or "₹1,200 over". **Teal** while fine, **amber** from 80%, **red** over the limit.
+- Tapping a category ring opens History filtered to that category and month (money paid). Tapping "All" opens History for that month's money paid.
+- Code: `src/db/budgets.js`, `src/domain/budgets.js` (color, left text, ring order), `src/components/sections/BudgetRings.js`.
+
+### 4.15 Repeating entries
+
+Fixed monthly expenses such as rent, a phone recharge or a subscription. Money paid only.
+
+- **Setup:** More > Repeating entries (`repeating/index.js`): each entry with "Every month on the 1st" and its amount, then "+ Add a repeating entry". Tap one to edit (`repeating/[id].js`): name, amount, day of the month (1 to 31; on a shorter month its last day is used, so the 31st is the 28th in February), category, payment method and bank account (the same lines as the form's More details). Edit also has **Delete repeating entry** (asks first; entries already saved from it are kept).
+- **Expenses tab card "Repeating this month"** (design 2, "Month card"), current month only. Header right: "1 of 3 added". Each line: name, "₹8,000.00 · 1st" (the day it falls on this month), and on the right:
+  - "✓ Added 1 Nov" (green, the date of the saved entry);
+  - "Skipped" (grey; tapping it takes the Skip back);
+  - on its day or after: **Skip** (grey text) and **Add** (teal pill);
+  - before its day: "Due tomorrow" or "Due in N days".
+- **Add** opens the add form filled in (amount, category, name as both name and purpose, payment method, bank account). Saving it marks the month added with that entry, in one database transaction. Changing the type to money given or taken does not mark it.
+- **Skip** marks the month skipped; nothing is saved.
+- **Deleting** the added entry (from any list, its edit screen, or Undo on Review) shows the month as due again: the month's row is removed through its foreign key (`ON DELETE CASCADE`).
+- A matching bank payment on Review payments can mark it too (see 4.10).
+- Code: `src/db/repeating.js`, `src/domain/repeating.js` (due day, month lines, Review match, form check), `src/components/sections/RepeatingMonthCard.js`.
+
+### 4.16 Return by reminders
+
+More > Reminders. One switch, **Return by reminders**. It shows off until you turn it on and Android allows notifications (asked once).
+
+- For each person with money not settled and a **Return by** date, a phone notification at **9 AM the day before** and **9 AM on the day**. Android may show it a few minutes late (exact-time alarms need an extra permission the app does not ask for).
+- Wording: title "Money to receive tomorrow", "Money to receive today", "Money to return tomorrow" or "Money to return today"; below it "Ravi · ₹500 · return by Sat, 16 Nov" (or "return by today"). The amount is what is left.
+- Tapping a reminder opens that person's page, also when the app was closed.
+- Reminders are refreshed when the app opens and whenever the Expenses tab, the Given & Taken tab or a person's page opens, so a new, edited, settled or deleted entry is picked up. Only this feature's notifications are replaced. At most the 100 soonest are scheduled (Android's limit).
+- **Overdue** (the date has passed and money is still left): a line in the Expenses to-do card, "Ravi: ₹500 overdue by 2 days" with **Open**, until it is settled. This line shows even with the switch off.
+- The switch is a setting of this phone only (`device_return_reminders`), so it is not in backups.
+- Notification icon: a white wallet (`assets/notification-icon.png`), teal accent.
+- Code: `src/domain/returnReminders.js` (what to schedule, overdue list; tested), `src/services/returnReminders.js` (`expo-notifications`), `src/app/reminders.js`.
+
+### 4.17 Categories & templates
+
+More > Categories & templates, with a switch: **Categories | Templates**.
+
+- **Categories:** each with its icon and "48 entries" or "Not used yet". Tap one for a sheet: **Rename**, **Hide from the pickers** (or show again), **Merge into another category**, **Delete**. Hidden ones are listed at the end ("Hidden (1): Gifts", Show).
+- **Hide:** the category is left out of every picker (form, Review card, Filters, Budgets, Repeating entries, shops, templates) and is never suggested, but entries keep it and lists and reports still show it. A form editing an entry that uses it still shows it as selected.
+- **Merge, or Delete when something uses it:** pick where its entries go, then confirm ("Move 21 entries from Groceries to Food & Dining and delete Groceries?"). Everything moves in one step: entries, templates, repeating entries, shop accounts and remembered names; a budget moves unless the target has one. An unused category is just deleted.
+- **Built-in:** Income and Uncategorized say "Built-in category" and cannot be changed; the internal category for money given and taken is not listed.
+- **Renamed defaults** keep their keyword suggestions (the 13 starting categories are known by their order). Their icon becomes the general one after a rename.
+- **Templates:** name, category and amount ("Amount typed each time" when none). Tap one to rename it, change its amount or category, or delete it.
+- Code: `src/app/categories.js`, `src/db/categories.js`, `src/db/templates.js`, `src/domain/manageCategories.js`.
 
 ## 5. Money rules
 
@@ -323,7 +388,7 @@ Other rules:
 - **SQL** uses `?` placeholders only. Multi-step writes use `withExclusiveTransactionAsync`.
 - **Spending queries** share one definition (`IS_SPENDING`, `IS_INCOME` and `NOT_SHOP_PAYMENT` in `src/db/sql.js`). A new kind of entry must be added there, or it will be counted wrongly.
 
-## 6. Data model (SQLite, schema version 8)
+## 6. Data model (SQLite, schema version 10)
 
 Migrations run in `SQLiteProvider` `onInit`, tracked with `PRAGMA user_version`. Each step runs in its own transaction. **Shipped migrations are never edited**; changes are appended as a new one.
 
@@ -337,6 +402,9 @@ Migrations run in `SQLiteProvider` `onInit`, tracked with `PRAGMA user_version`.
 | `detected_payments` | One row per captured notification | `capture_id` (unique), `source_package`, `raw_text`, parsed fields, `status`, `possible_duplicate`, `transaction_id` |
 | `name_memory` | What you saved for a bank's spelling of a name | `bank_name`, `merchant`, `category_id`, `loan_type`, `shop_account_id` |
 | `shop_accounts` | Take now, pay later accounts | `name` (unique), `category_id`, `usual_amount_paise`, `opening_due_paise` |
+| `budgets` | Monthly limits. The row with no category is the limit for all spending | `category_id` (unique, NULL for all spending, cascade on delete), `limit_paise` (> 0), `updated_at` |
+| `repeating_entries` | Fixed monthly expenses | `name`, `amount_paise` (> 0), `category_id`, `payment_method`, `account_id` (set NULL on delete), `day_of_month` (1-31) |
+| `repeating_months` | What happened to a repeating entry in one month | `repeating_id` + `month_key` ('YYYY-MM', together the key; cascade when the entry is deleted), `status` (`added` or `skipped`), `transaction_id` (cascade: deleting the saved entry removes the row) |
 
 Column meanings worth knowing:
 
@@ -360,6 +428,8 @@ Version history:
 | 6 | `shop_accounts`, `shop_account_id` and `shop_entry`, and `name_memory.shop_account_id` |
 | 7 | No new columns: names saved with extra spaces inside are made single-spaced, so one person no longer shows as two |
 | 8 | `transactions.source_text`. Entries already added from a notification get it filled in (app and bank) |
+| 9 | `budgets`, `repeating_entries` and `repeating_months` tables |
+| 10 | `categories.is_hidden` (hidden from pickers) and `detected_payments.match_dismissed` ("Not the same") |
 
 Upgrading never loses data, and an upgrade cannot be undone. Save a backup before installing an update that includes a new version.
 
@@ -379,6 +449,7 @@ Upgrading never loses data, and an upgrade cannot be undone. Save a backup befor
 | Backup | `expo-file-system`, `expo-sharing`, `expo-document-picker` | ~58.0.13, ~58.0.23, ~58.0.5 |
 | Automatic backup | `expo-background-task`, `expo-task-manager` (config plugin `expo-background-task` in app.json) | ~58.0.12, ~58.0.13 |
 | App lock | `expo-local-authentication` | ~58.0.2 |
+| Return by reminders | `expo-notifications` (config plugin in app.json sets the notification icon and color). Local notifications only, no push | ~58.1.9 |
 | Build settings | `expo-build-properties`: keep rules so code shrinking in release builds does not remove the background work parts the nightly backup needs | ~58.0.12 |
 | App icon and splash | `expo-splash-screen` (config plugin in app.json). Images in `assets/` | ~58.0.14 |
 | Native code | Local Expo module in Kotlin (`modules/upi-notification-listener`) | |
@@ -409,10 +480,14 @@ src/
     bank-accounts.js          Bank accounts
     backup.js                 Backup and restore
     app-lock.js               App lock switch
+    reminders.js              Return by reminders switch
+    categories.js             Categories & templates: rename, hide, merge, delete
+    budgets.js                Monthly limits
+    repeating/                index.js (list of repeating entries), [id].js (add, edit, delete; "new" adds)
   components/
     basics/                   Small building blocks: Amount, Button, Card, Chip, TextField, TextLink, CountPill,
                               ListRow, SegmentedControl, SideScrollRow, SwipeableRow, BottomSheet, ChoiceCell,
-                              LineIcon, ScreenStates, UndoBar
+                              LineIcon, ScreenStates, UndoBar, MenuLine
     icons/                    icons.js (all outline drawings, OutlineIcon), CategoryIcon, StatusIcon, TabIcon
     form/                     The add/edit form and its parts: TransactionForm, MoreDetailsCard, SplitCard,
                               DueDateInput, DatePill, AmountSheet, AddNameBox, CategoryIconRow, SuggestionChips,
@@ -420,9 +495,10 @@ src/
     rows/                     List rows: TransactionRow, TransactionListItem, PersonBalanceRow, AccountRow
     sections/                 Larger blocks used by one or two screens: TotalTile, TotalsLine, TodoCard,
                               SearchFilterBar, FilterSheet, MonthSelector, CategoryRing, ShopAccountCards,
-                              ShopAccountForm, ShopMonthSection, PersonSummaryCard, PersonStatementRow,
+                              ShopAccountForm, ShopMonthSection, BudgetRings, RepeatingMonthCard, PersonSummaryCard, PersonStatementRow,
                               PersonIcon, DetectedPaymentCard, CapturedMessageCard, DetectionSetupCards,
-                              AutoBackupCard
+                              AutoBackupCard, DayCalendar, YearReport, CategoryManageList, CategoryMenuSheet,
+                              TemplateManageList, TemplateMenuSheet
     wrappers/                 Wrap the whole app: AppLockProvider, DatabaseErrorBoundary
   constants/                  Theme tokens, default categories, payment methods
   db/                         All SQL, one file per area. migrations.js holds schema versions.
@@ -435,10 +511,13 @@ src/
     detectedCapture.js        Moving bank messages from the phone's queue into the database, duplicates
     detected.js               Review payments: list, add, ignore, undo
     nameMemory.js             Remembered names
+    budgets.js                Monthly limits and spending against them
+    repeating.js              Repeating entries and their months
     accounts.js, categories.js, templates.js, suggestions.js, backup.js, phoneSettings.js
   domain/                     Rules with no UI or SQL, tested alone: validation, entryTypes (I gave, I took...),
-                              people, split, repeats, shopAccounts, transactionForm, reviewChoices,
-                              autoBackupSchedule, categorize, banks, paymentParser
+                              people, split, repeats, shopAccounts, budgets, repeating, transactionForm, reviewChoices,
+                              autoBackupSchedule, categorize, banks, paymentParser, returnReminders, doubleEntry,
+                              manageCategories
   hooks/                      useFocusQuery (reload on focus), useAsyncValue, useDeleteTransaction,
                               useUndoableAction
   services/                   detection.js (native listener to database), backupFile.js (file and share sheet),
@@ -487,7 +566,7 @@ The JS side loads it with `requireOptionalNativeModule`, so the app still runs w
 
 ## 11. Testing
 
-`npm test` runs **131 tests** (Node test runner, no phone needed). They use only made-up data.
+`npm test` runs **176 tests** (Node test runner, no phone needed). They use only made-up data.
 
 | File | Covers |
 | --- | --- |
@@ -503,6 +582,12 @@ The JS side loads it with `requireOptionalNativeModule`, so the app still runs w
 | `autoBackup` | Automatic backup rules (one a day, file names, keeping the newest 7, never touching other files), this phone's settings kept out of backups and kept through a restore |
 | `shopRulesAndUndo` | Shop accounts that cannot go below zero, editing and removing a shop account, Undo keeping an edit, split parts staying together, the version 7 name cleanup |
 | `deleteAndEditRules` | Deleting a bank payment, editing or deleting money given or taken, the hidden Loans category, split duplicates and split delete, names, restoring an old backup, Add all stopping partway |
+| `budgets` | Limits saved and cleared, the month's spending against each limit (money given or taken and shop payments left out), ring order, colors, left and over text |
+| `manageCategories` | Rename (unique, built-in ones refused), hide and pickers, merge moving every reference, delete, renamed defaults keep suggestions, templates edit and delete |
+| `doubleEntry` | Match rule (amount, direction, 24 hours, closest, dismissed and linked ignored), Yes and No on Save, Same and Not the same on Review, Add all skips noted cards |
+| `yearReport` | Month totals of a year, given and taken counted, returns and shop payments not, top category, empty months, month edges in local time |
+| `returnReminders` | Day before and on the day at 9 AM, past times skipped, settled people skipped, receive and return wording, amount left, overdue list |
+| `repeating` | Due day (31st in February), the setup form check, added, skipped, due and later lines, deleting the saved entry un-marks the month, the Review match rule, adding a matched bank payment and Undo, the version 9 upgrade from a version 8 database, backup round trip and an older backup without the new tables |
 
 Commands: `npm run check` runs lint, format check and tests. `npx expo export --platform android --output-dir <folder>` confirms the app bundles. There are no screen (UI) tests: screens are checked by hand on a phone.
 
@@ -581,8 +666,9 @@ Other limits:
 | Nothing is committed for the owner | The owner decides when and where to commit |
 | A delete or edit cannot make a person inconsistent | Money received back or returned may never be more than what there was to receive or return at that time. A person who was already inconsistent can still be edited, so old data is never locked |
 | Deleting a bank payment un-adds it | The payment returns to Review payments instead of staying marked as added |
+| Budgets and repeating entries picked from a preview | Budgets: "Rings" plus the setup screen. Repeating: "Month card" plus setup and the Review note. The temporary preview screen was removed after the picks |
 
-Ideas not built (put on hold by the owner): manage categories (rename, merge, hide, delete) and templates; warn on a manual entry that matches a recent payment; reminder notification for Return by dates; repeating entries (rent, subscriptions); budget per category; CSV export; "Add" inside the payment alert; a year view in Reports; dark mode; a password on the backup file.
+Ideas not built (put on hold by the owner): CSV export; "Add" inside the payment alert; dark mode; a password on the backup file.
 
 ## 15. Change log
 
@@ -606,6 +692,10 @@ Ideas not built (put on hold by the owner): manage categories (rename, merge, hi
 | 2026-11-13 | Fixed: the app closed with "keeps stopping" on open. The crash log (adb) showed Android's background work library (used by the nightly backup) missing a part that the release build's code shrinking (R8, on by default in SDK 58) had removed. Keep rules added through `expo-build-properties`. Expo packages also updated to matching patch versions |
 | 2026-11-13 | Reports: "Day by day" calendar (picked design 4 of 5) for Spent, Received, Given and Taken per day, behind a Month | Day by day switch (129 tests) |
 | 2026-11-13 | Source field on the form (More details), filled in for detected payments as app and bank; schema 8 fills it in for payments already added (131 tests) |
+| 2026-11-15 | Reports "Day by day": **See entries ›** on a tapped day opens History for that day with every kind of entry, shown by a removable "Showing Mon, 3 Nov" chip (133 tests) |
+| 2026-11-15 | Budgets (monthly limits, rings on Expenses) and repeating entries (setup in More, "Repeating this month" card on Expenses, matched bank payments on Review); schema 9; preview screen removed (145 tests) |
+| 2026-11-15 | Return by reminders: notifications at 9 AM the day before and on the day (More > Reminders), overdue lines in the Expenses to-do card (153 tests). Needs a new build: native package `expo-notifications` |
+| 2026-11-15 | Categories & templates (rename, hide, merge, delete; edit templates), the double-entry check on Save and on Review, and a Year view in Reports (schema 10, 176 tests) |
 
 ## 16. Suggested review focus
 

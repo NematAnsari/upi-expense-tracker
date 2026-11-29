@@ -30,6 +30,7 @@ import {
 } from '../../domain/people';
 import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
+import { syncReturnReminders } from '../../services/returnReminders';
 import { showError, showMessage } from '../../utils/notify';
 import { cleanName, initials, plural } from '../../utils/text';
 
@@ -57,6 +58,8 @@ export default function PersonScreen() {
   const [nameError, setNameError] = useState(null);
 
   const loader = useCallback(async () => {
+    // Entries may have changed: keep the return by reminders up to date.
+    syncReturnReminders(db);
     const [balances, entries] = await Promise.all([
       getPeopleBalances(db),
       listTransactions(db, { loansOnly: true, person: personName }),

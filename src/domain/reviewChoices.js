@@ -74,12 +74,14 @@ export function transactionFor(item, choices, data) {
 
 /**
  * True when "Add all" can save it without a question. Possible duplicates,
+ * payments that may match an entry you typed by hand,
  * missing names, money back and shop payments need a check one at a time.
  */
 export function canAddInBatch(item, choices, data) {
   const values = transactionFor(item, choices, data);
   return (
     !item.possibleDuplicate &&
+    !item.handMatch &&
     typeOf(item, choices, data) !== 'shop' &&
     values.categoryId != null &&
     (!values.loanType || Boolean(item.counterparty)) &&

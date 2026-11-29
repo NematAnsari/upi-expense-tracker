@@ -20,6 +20,12 @@ const PARSER_VERSION_KEY = 'parser_version';
 const NOT_FROM_SELF =
   'NOT IN (SELECT transaction_id FROM detected_payments WHERE id = ? AND transaction_id IS NOT NULL)';
 
+// Entries already linked to a bank payment. A single entry typed by hand and
+// not linked is left to the double entry check (findHandSavedMatch in
+// detected.js), so its card asks "Same" or "Not the same" instead of
+// showing a second, competing warning.
+const LINKED_ENTRIES = 'SELECT transaction_id FROM detected_payments WHERE transaction_id IS NOT NULL';
+
 /**
  * True when a payment with this UPI reference and amount is already saved or
  * waiting. Only earlier rows count, so the first of a pair stays normal.
@@ -101,6 +107,7 @@ export async function findPossibleOriginal(db, { direction, amountPaise, referen
      LEFT JOIN accounts a ON a.id = t.account_id
      WHERE t.direction = ? AND t.amount_paise = ? AND t.occurred_at BETWEEN ? AND ?
        AND (t.reference IS NULL OR ? IS NULL) AND t.id ${NOT_FROM_SELF}
+       AND NOT (t.source = 'manual' AND t.id NOT IN (${LINKED_ENTRIES}))
      LIMIT 1`,
     [direction, amountPaise, from, to, ref, selfId ?? -1],
   );

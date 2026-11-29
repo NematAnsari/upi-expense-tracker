@@ -5,7 +5,7 @@ import { formatDateTime, formatShortDate, formatTime } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
 import { Amount } from '../basics/Amount';
 import { CategoryIcon } from '../icons/CategoryIcon';
-import { paymentText } from '../../domain/entryTypes';
+import { activityTitle, loanLabel, paymentText } from '../../domain/entryTypes';
 
 /**
  * One expense or income in a list (Expenses tab, History):
@@ -17,9 +17,16 @@ import { paymentText } from '../../domain/entryTypes';
  * last line shows how it was paid ("Cash", "UPI · BOI ••2222").
  */
 export function TransactionRow({ transaction, onPress, onLongPress }) {
-  const { amountPaise, direction, purpose, merchant, categoryName, occurredAt } = transaction;
-  // A payment to a shop account says so, so it is not mistaken for one more tea.
-  const title = transaction.shopEntry === 'payment' ? `Payment to ${merchant}` : merchant || purpose || categoryName;
+  const { amountPaise, direction, purpose, merchant, occurredAt } = transaction;
+  // Money given or taken (only on a History day) shows its type, never its stored category name.
+  const categoryName = loanLabel(transaction.loanType) ?? transaction.categoryName;
+  let title = merchant || purpose || categoryName;
+  if (transaction.loanType) {
+    title = activityTitle(transaction);
+  } else if (transaction.shopEntry === 'payment') {
+    // A payment to a shop account says so, so it is not mistaken for one more tea.
+    title = `Payment to ${merchant}`;
+  }
   const payment = paymentText(transaction);
   const last = merchant && purpose ? purpose : payment;
 
@@ -32,7 +39,7 @@ export function TransactionRow({ transaction, onPress, onLongPress }) {
       onLongPress={onLongPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <CategoryIcon categoryName={categoryName} direction={direction} />
+      <CategoryIcon categoryName={transaction.categoryName} direction={direction} />
       <View style={styles.main}>
         <View style={styles.line}>
           <Text style={styles.title} numberOfLines={1}>

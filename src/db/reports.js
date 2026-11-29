@@ -1,7 +1,15 @@
 // Spending and income totals for the Expenses and Reports tabs. Money given
 // or taken and shop payments are never counted (see IS_SPENDING in sql.js).
 
-import { getDayKey, getDayRange, getMonthRange, getWeeksOfMonth, shiftMonth } from '../utils/dates.js';
+import {
+  getDayKey,
+  getDayRange,
+  getMonthKey,
+  getMonthRange,
+  getWeeksOfMonth,
+  makeMonthKey,
+  shiftMonth,
+} from '../utils/dates.js';
 import { averagePaise, percentOf } from '../utils/money.js';
 import { IS_INCOME, IS_SPENDING, NEEDS_PURPOSE } from './sql.js';
 import { SELECT_TRANSACTION } from './transactions.js';
@@ -179,4 +187,58 @@ export async function getMonthlyReport(db, monthKey) {
       changePercent: previousTotals.totalPaise > 0 ? percentOf(changePaise, previousTotals.totalPaise) : null,
     },
   };
+}
+
+/**
+ * The 12 months of a year, January first, each with what was spent, received,
+ * given and taken, and its top spending category:
+ * [{ monthKey, spentPaise, receivedPaise, givenPaise, takenPaise, topCategoryName }].
+ * Same rules as Day by day: returns and shop payments are not counted.
+ */
+export async function getYearTotals(db, year) {
+  const months = [];
+  for (let month = 1; month <= 12; month += 1) {
+    months.push({
+      monthKey: makeMonthKey(year, month),
+      spentPaise: 0,
+      receivedPaise: 0,
+      givenPaise: 0,
+      takenPaise: 0,
+      topCategoryName: null,
+    });
+  }
+  const startMs = getMonthRange(months[0].monthKey).startMs;
+  const endMs = getMonthRange(months[11].monthKey).endMs;
+  // One query for the whole year; months are worked out in JS so they follow
+  // the phone's calendar, like getDailyTotals.
+  const rows = await db.getAllAsync(
+    `SELECT t.amount_paise AS amountPaise, t.occurred_at AS occurredAt, t.direction,
+            t.loan_type AS loanType, t.shop_entry AS shopEntry, c.name AS categoryName
+     FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
+     WHERE ${IN_RANGE}`,
+    [startMs, endMs],
+  );
+  const byKey = new Map(months.map((month) => [month.monthKey, month]));
+  // Spending per category for each month: monthKey -> Map(name -> paise).
+  const categorySpend = new Map();
+  for (const row of rows) {
+    const kind = dayKindOf(row);
+    const monthKey = getMonthKey(new Date(row.occurredAt));
+    const month = byKey.get(monthKey);
+    if (!kind || !month) {
+      continue;
+    }
+    month[`${kind}Paise`] += row.amountPaise;
+    if (kind === 'spent' && row.categoryName) {
+      const spend = categorySpend.get(monthKey) ?? new Map();
+      spend.set(row.categoryName, (spend.get(row.categoryName) ?? 0) + row.amountPaise);
+      categorySpend.set(monthKey, spend);
+    }
+  }
+  for (const [monthKey, spend] of categorySpend) {
+    // Largest first; on a tie, the name that sorts first, like "Where it went".
+    const [top] = [...spend].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    byKey.get(monthKey).topCategoryName = top[0];
+  }
+  return months;
 }

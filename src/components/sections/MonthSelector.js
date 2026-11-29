@@ -29,7 +29,7 @@ function Chevron({ direction }) {
 }
 
 /** A round arrow button; greyed out and not tappable when disabled. */
-function RoundArrow({ direction, label, disabled = false, onPress }) {
+export function RoundArrow({ direction, label, disabled = false, onPress }) {
   return (
     <Pressable
       accessibilityRole="button"

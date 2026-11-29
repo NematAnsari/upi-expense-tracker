@@ -51,3 +51,11 @@ test('the purpose counts as the name when there is no shop or person', () => {
   const [group] = groupRepeats(list);
   assert.equal(group.items.length, 2);
 });
+
+test('money given or taken to the same person on one day stays one row each', () => {
+  const list = [
+    entry(2, { merchant: 'Amit', loanType: 'lent', occurredAt: nov(4, 12) }),
+    entry(1, { merchant: 'Amit', loanType: 'lent', occurredAt: nov(4, 10) }),
+  ];
+  assert.equal(groupRepeats(list).length, 2);
+});

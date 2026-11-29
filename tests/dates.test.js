@@ -5,6 +5,7 @@ import {
   formatDayLabel,
   formatMonthLabel,
   formatShortDate,
+  formatWeekdayDate,
   getDayRange,
   getMonthKey,
   getMonthRange,
@@ -91,4 +92,9 @@ test('combines picked date and time without losing the other part', () => {
   const base = new Date(2026, 9, 25, 15, 5);
   assert.equal(withDateFrom(base, new Date(2026, 8, 3, 9, 0)).getTime(), new Date(2026, 8, 3, 15, 5).getTime());
   assert.equal(withTimeFrom(base, new Date(2000, 0, 1, 8, 45)).getTime(), new Date(2026, 9, 25, 8, 45).getTime());
+});
+
+test('weekday dates read "Mon, 3 Nov" by the phone calendar', () => {
+  assert.equal(formatWeekdayDate(new Date(2025, 10, 3, 23, 59).getTime()), 'Mon, 3 Nov');
+  assert.equal(formatWeekdayDate(new Date(2026, 0, 1).getTime()), 'Thu, 1 Jan');
 });

@@ -1,5 +1,6 @@
-// Expenses tab: Spent and Received tiles, a to-do card, shop accounts, then this month's
-// expenses and income with All / Paid / Received tabs, search and Filters.
+// Expenses tab: Spent and Received tiles, budget rings, a to-do card, this month's repeating
+// entries, shop accounts, then the month's expenses and income with All / Paid / Received
+// tabs, search and Filters.
 
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -13,7 +14,9 @@ import {
   PaymentFilters,
 } from '../../components/sections/FilterSheet';
 import { ICONS } from '../../components/icons/icons';
+import { BudgetRings } from '../../components/sections/BudgetRings';
 import { MonthSelector } from '../../components/sections/MonthSelector';
+import { RepeatingMonthCard } from '../../components/sections/RepeatingMonthCard';
 import { SegmentedControl } from '../../components/basics/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
 import { TransactionListItem } from '../../components/rows/TransactionListItem';
@@ -26,18 +29,27 @@ import { TotalsLine } from '../../components/sections/TotalsLine';
 import { colors, fontSize, radius, spacing } from '../../constants/theme';
 import { listAccounts } from '../../db/accounts';
 import { countTransactions, getLastBackupAt } from '../../db/backup';
+import { getBudgetProgress } from '../../db/budgets';
 import { listCategories } from '../../db/categories';
 import { countPendingDetected } from '../../db/detected';
 import { getDashboardData } from '../../db/reports';
+import { listRepeatingEntries, listRepeatingMonths, markRepeatingSkipped, unskipRepeating } from '../../db/repeating';
 import { listShopAccounts } from '../../db/shopAccounts';
 import { listTransactions } from '../../db/transactions';
+import { getPeopleBalances } from '../../db/people';
+import { budgetRings } from '../../domain/budgets';
+import { LEFT_TEXT } from '../../domain/people';
+import { overdueReturnItems } from '../../domain/returnReminders';
+import { addedSummary, repeatingMonthRows } from '../../domain/repeating';
 import { groupRepeats } from '../../domain/repeats';
 import { pickableCategories } from '../../domain/transactionForm';
 import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
 import { getDaysSinceLastMessage, syncDetectedPayments } from '../../services/detection';
+import { syncReturnReminders } from '../../services/returnReminders';
 import { daysBetween, formatMonthLabel, getMonthKey, getMonthRange } from '../../utils/dates';
-import { formatINR } from '../../utils/money';
+import { formatINR, formatINRShort } from '../../utils/money';
+import { showError } from '../../utils/notify';
 import { plural } from '../../utils/text';
 
 // A backup older than this many days is due again.
@@ -88,19 +100,42 @@ export default function ExpensesScreen() {
     // Pick up payments captured while the app was closed before reading totals.
     await syncDetectedPayments(db);
     const month = getMonthRange(monthKey);
-    const [dashboard, pendingCount, entries, categories, accounts, shopAccounts, quietDays, entryCount, lastBackupAt] =
-      await Promise.all([
-        getDashboardData(db, monthKey),
-        countPendingDetected(db),
-        // Expenses and income only (newest first); money given and taken has its own tab.
-        listTransactions(db, { startMs: month.startMs, endMs: month.endMs, kind: 'regular' }),
-        listCategories(db),
-        listAccounts(db),
-        listShopAccounts(db),
-        getDaysSinceLastMessage(db),
-        countTransactions(db),
-        getLastBackupAt(db),
-      ]);
+    const thisMonth = getMonthKey();
+    const [
+      dashboard,
+      pendingCount,
+      entries,
+      categories,
+      accounts,
+      shopAccounts,
+      quietDays,
+      entryCount,
+      lastBackupAt,
+      budgets,
+      repeatingEntries,
+      repeatingMonths,
+      balances,
+    ] = await Promise.all([
+      getDashboardData(db, monthKey),
+      countPendingDetected(db),
+      // Expenses and income only (newest first); money given and taken has its own tab.
+      listTransactions(db, { startMs: month.startMs, endMs: month.endMs, kind: 'regular' }),
+      listCategories(db),
+      listAccounts(db),
+      listShopAccounts(db),
+      getDaysSinceLastMessage(db),
+      countTransactions(db),
+      getLastBackupAt(db),
+      getBudgetProgress(db, monthKey),
+      listRepeatingEntries(db),
+      listRepeatingMonths(db, [thisMonth]),
+      getPeopleBalances(db),
+    ]);
+    // Entries may have changed since the last visit: keep the return by reminders up to date.
+    syncReturnReminders(db);
+    // Repeating entries are about the current month only.
+    const repeatingRows =
+      monthKey === thisMonth ? repeatingMonthRows(repeatingEntries, repeatingMonths, thisMonth, Date.now()) : [];
     return {
       ...dashboard,
       pendingCount,
@@ -110,8 +145,12 @@ export default function ExpensesScreen() {
       shopAccounts,
       quietDays,
       // Today's totals only make sense while looking at the current month.
-      isThisMonth: monthKey === getMonthKey(),
+      isThisMonth: monthKey === thisMonth,
       backupTitle: backupReminder(entryCount, lastBackupAt, Date.now()),
+      rings: budgetRings(budgets),
+      repeatingRows,
+      repeatingMonth: thisMonth,
+      overdue: overdueReturnItems(balances.people, Date.now()),
     };
   }, [db, monthKey]);
   const { data, error, reload } = useFocusQuery(loader);
@@ -127,6 +166,40 @@ export default function ExpensesScreen() {
   // Runs only on tap. `at` makes each tap a new navigation, so History re-applies the filter.
   function reviewMissingPurpose() {
     router.navigate({ pathname: '/history', params: { filter: 'missing-purpose', month: monthKey, at: Date.now() } });
+  }
+
+  // Runs only on tap, like reviewMissingPurpose. All opens the month's spending; a ring its category.
+  function openBudget(ring) {
+    router.navigate({
+      pathname: '/history',
+      params:
+        ring.categoryId == null
+          ? { filter: 'spending', month: monthKey, at: Date.now() }
+          : { filter: 'category', categoryId: ring.categoryId, month: monthKey, at: Date.now() },
+    });
+  }
+
+  // The form opens filled in from the repeating entry; saving it marks this month added.
+  function addRepeating(row) {
+    openNewEntry({ repeatingId: row.entry.id, repeatingMonth: data.repeatingMonth });
+  }
+
+  async function skipRepeating(row) {
+    try {
+      await markRepeatingSkipped(db, row.entry.id, data.repeatingMonth);
+      reload();
+    } catch (skipError) {
+      showError('Could not skip', skipError);
+    }
+  }
+
+  async function takeBackSkip(row) {
+    try {
+      await unskipRepeating(db, row.entry.id, data.repeatingMonth);
+      reload();
+    } catch (undoError) {
+      showError('Something went wrong', undoError);
+    }
   }
 
   function renderEmpty() {
@@ -248,6 +321,9 @@ export default function ExpensesScreen() {
             />
           </View>
 
+          {/* Monthly limits (More > Budgets), only when at least one is set. */}
+          {data.rings.length > 0 ? <BudgetRings rings={data.rings} onOpen={openBudget} /> : null}
+
           {/* Review comes first: those payments are not counted until added. */}
           <TodoCard
             items={[
@@ -260,6 +336,15 @@ export default function ExpensesScreen() {
                 message: `${plural(data.pendingCount, 'payment needs', 'payments need')} review`,
                 onPress: () => router.push('/review-payments'),
               },
+              // Past their return by date: stays until settled.
+              ...data.overdue.map((item) => ({
+                key: `overdue-${item.personName}`,
+                icon: 'overdue',
+                title: `${item.personName}: ${formatINRShort(item.leftPaise)} overdue by ${plural(item.daysOverdue, 'day', 'days')}`,
+                action: 'Open',
+                message: `${item.personName}: ${formatINRShort(item.leftPaise)} ${LEFT_TEXT[item.status]}, overdue by ${plural(item.daysOverdue, 'day', 'days')}`,
+                onPress: () => router.push({ pathname: '/person/[name]', params: { name: item.personName } }),
+              })),
               // No bank message for days: Android may have stopped the reader.
               data.quietDays != null && {
                 key: 'detection',
@@ -288,6 +373,17 @@ export default function ExpensesScreen() {
               },
             ].filter(Boolean)}
           />
+
+          {/* After the to-do card, so payments to review stay on top. */}
+          {data.repeatingRows.length > 0 ? (
+            <RepeatingMonthCard
+              rows={data.repeatingRows}
+              summary={addedSummary(data.repeatingRows)}
+              onAdd={addRepeating}
+              onSkip={skipRepeating}
+              onUnskip={takeBackSkip}
+            />
+          ) : null}
 
           {/* Shops where you take now and pay later (More → Shop accounts). */}
           {data.shopAccounts.map((account) => (

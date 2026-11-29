@@ -3,10 +3,12 @@
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { formatWeekdayDate } from '../../utils/dates';
 import { formatINRShort } from '../../utils/money';
 import { plural } from '../../utils/text';
 import { Amount } from '../basics/Amount';
 import { Card } from '../basics/Card';
+import { TextLink } from '../basics/TextLink';
 
 /** The four day totals: name, money color and the word for one entry. */
 export const DAY_KINDS = {
@@ -18,13 +20,6 @@ export const DAY_KINDS = {
 export const DAY_KIND_OPTIONS = Object.entries(DAY_KINDS).map(([value, { label }]) => ({ value, label }));
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** "Mon, 3 Nov" */
-function dayTitle(ms) {
-  const date = new Date(ms);
-  return `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]}`;
-}
 
 /** Short amounts for a calendar cell: ₹950, ₹1.2k, ₹1.5L. */
 function compactINR(paise) {
@@ -55,12 +50,13 @@ export function DayKindTotal({ days, kind }) {
   );
 }
 
-/** One day's totals that are not zero. */
-function DayDetail({ day }) {
+/** One day's totals that are not zero, and a link to that day's entries. */
+function DayDetail({ day, onOpenDay }) {
   const kinds = Object.keys(DAY_KINDS).filter((kind) => day[kind].paise > 0);
+  const hasEntries = Object.keys(DAY_KINDS).some((kind) => day[kind].count > 0);
   return (
     <View style={styles.detail}>
-      <Text style={styles.detailTitle}>{dayTitle(day.startMs)}</Text>
+      <Text style={styles.detailTitle}>{formatWeekdayDate(day.startMs)}</Text>
       {kinds.length === 0 ? <Text style={styles.muted}>Nothing on this day</Text> : null}
       {kinds.map((kind) => (
         <View key={kind} style={styles.detailLine}>
@@ -69,15 +65,16 @@ function DayDetail({ day }) {
           <Amount paise={day[kind].paise} direction={DAY_KINDS[kind].direction} />
         </View>
       ))}
+      {hasEntries ? <TextLink label="See entries ›" onPress={() => onOpenDay(day.startMs)} /> : null}
     </View>
   );
 }
 
 /**
  * days: from getDailyTotals. kind: which total the cells show.
- * selected / onSelect: the tapped day's startMs.
+ * selected / onSelect: the tapped day's startMs. onOpenDay(startMs): show that day's entries.
  */
-export function DayCalendar({ days, kind, selected, onSelect }) {
+export function DayCalendar({ days, kind, selected, onSelect, onOpenDay }) {
   const max = Math.max(1, ...days.map((day) => day[kind].paise));
   // Empty cells before the 1st, so it lands under its weekday.
   const blanks = new Date(days[0].startMs).getDay();
@@ -101,7 +98,7 @@ export function DayCalendar({ days, kind, selected, onSelect }) {
             <Pressable
               key={day.startMs}
               accessibilityRole="button"
-              accessibilityLabel={`${dayTitle(day.startMs)}: ${DAY_KINDS[kind].label} ${formatINRShort(day[kind].paise)}`}
+              accessibilityLabel={`${formatWeekdayDate(day.startMs)}: ${DAY_KINDS[kind].label} ${formatINRShort(day[kind].paise)}`}
               onPress={() => onSelect(day.startMs)}
               style={styles.cell}
             >
@@ -125,7 +122,7 @@ export function DayCalendar({ days, kind, selected, onSelect }) {
       </View>
       {picked ? (
         <View style={styles.divider}>
-          <DayDetail day={picked} />
+          <DayDetail day={picked} onOpenDay={onOpenDay} />
         </View>
       ) : (
         <Text style={styles.tapHint}>Tap a day to see all its totals</Text>

@@ -1,21 +1,30 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorState, LoadingState } from '../../components/basics/ScreenStates';
 import { TransactionForm } from '../../components/form/TransactionForm';
 import { INCOME } from '../../constants/categories';
 import { listAccounts } from '../../db/accounts';
 import { listCategories } from '../../db/categories';
-import { addDetectedAsTransaction, getPendingDetected } from '../../db/detected';
+import {
+  addDetectedAsTransaction,
+  dismissSamePaymentMatch,
+  findWaitingMatch,
+  getPendingDetected,
+  saveAsSamePayment,
+} from '../../db/detected';
 import { checkReturnAmount, listPeopleNames } from '../../db/people';
 import { createSplitPayment } from '../../db/splitPayments';
+import { getRepeatingEntry, saveRepeatingTransaction } from '../../db/repeating';
 import { getLastPaymentMethod } from '../../db/suggestions';
 import { getTemplate, listTemplates, markTemplateUsed } from '../../db/templates';
 import { createTransaction } from '../../db/transactions';
+import { samePaymentQuestion } from '../../domain/doubleEntry';
 import { isValidLoanType, LOAN_TYPES, takesDueDate } from '../../domain/entryTypes';
+import { formFromRepeating, isPlainExpense } from '../../domain/repeating';
 import { applyTemplate, emptyTransactionForm } from '../../domain/transactionForm';
 import { formatINR, paiseToInputString } from '../../utils/money';
-import { showMessage } from '../../utils/notify';
+import { askChoice, showMessage } from '../../utils/notify';
 import { paymentSourceText } from '../../utils/sourceApps';
 
 /** The short message after saving. */
@@ -36,9 +45,17 @@ export default function NewTransactionScreen() {
   // detectedId: opened with "Edit" from Review Payments (loanType: what was chosen on the card).
   // loanType, person, amountPaise: opened from the Given & Taken tab or a person page.
   // direction: 'credit' opens the form for income (Home's "Add income").
-  const { templateId, detectedId, loanType, person, amountPaise, direction } = useLocalSearchParams();
+  // repeatingId, repeatingMonth: Add on a repeating entry (or a bank payment that matched one);
+  // saving marks that month added.
+  const { templateId, detectedId, loanType, person, amountPaise, direction, repeatingId, repeatingMonth } =
+    useLocalSearchParams();
+  const repeatingLink =
+    repeatingId && repeatingMonth ? { repeatingId: Number(repeatingId), monthKey: repeatingMonth } : null;
   const [state, setState] = useState({ data: null, error: null });
   const [attempt, setAttempt] = useState(0);
+  // The answer to "Is this the same payment?" asked just before saving:
+  // { detectedId, same } or null when no bank payment matched.
+  const samePayment = useRef(null);
 
   // Loaded once when the screen opens (not on every focus): the form keeps its own
   // state from here on, and the default time should not change while typing.
@@ -75,6 +92,14 @@ export default function NewTransactionScreen() {
       return { categories, templates, accounts, knownPeople, initialValues };
     }
 
+    if (repeatingId) {
+      const entry = await getRepeatingEntry(db, Number(repeatingId));
+      if (!entry) {
+        throw new Error('This repeating entry was deleted.');
+      }
+      return { categories, templates, accounts, knownPeople, initialValues: formFromRepeating(initialValues, entry) };
+    }
+
     if (template) {
       initialValues = applyTemplate(initialValues, template);
       await markTemplateUsed(db, template.id);
@@ -95,7 +120,7 @@ export default function NewTransactionScreen() {
       }
     }
     return { categories, templates, accounts, knownPeople, initialValues };
-  }, [db, templateId, detectedId, loanType, person, amountPaise, direction]);
+  }, [db, templateId, detectedId, loanType, person, amountPaise, direction, repeatingId]);
 
   useEffect(() => {
     let active = true;
@@ -119,12 +144,24 @@ export default function NewTransactionScreen() {
 
   // split: { parts, loansCategoryId } when the expense was split with other people.
   async function handleSubmit(values, split) {
+    // Only an expense can count as the repeating entry (not money given or taken).
+    const link = repeatingLink && isPlainExpense(values) ? repeatingLink : null;
+    const answer = samePayment.current;
+    samePayment.current = null;
     if (detectedId) {
-      await addDetectedAsTransaction(db, Number(detectedId), values, split);
+      await addDetectedAsTransaction(db, Number(detectedId), values, split, link);
+    } else if (answer?.same) {
+      await saveAsSamePayment(db, answer.detectedId, values, split, link);
+    } else if (link) {
+      await saveRepeatingTransaction(db, link, values, split);
     } else if (split) {
       await createSplitPayment(db, values, split.parts, split.loansCategoryId);
     } else {
       await createTransaction(db, values);
+    }
+    if (answer && !answer.same) {
+      // The entry is already saved, so a failure here must not show "Could not save".
+      await dismissSamePaymentMatch(db, answer.detectedId).catch((error) => console.error(error));
     }
     showMessage(savedMessage(values, split));
     // New money given or taken opens the person's page, so you see the remaining
@@ -139,9 +176,34 @@ export default function NewTransactionScreen() {
   // Money received back or returned always belongs to the person it was opened for.
   const lockPerson = Boolean(person) && Boolean(loanType) && !takesDueDate(loanType);
 
-  async function checkBeforeSave(values) {
+  async function checkBeforeSave(values, split) {
     const tooMuch = await checkReturnAmount(db, values);
-    return tooMuch ? { amount: tooMuch } : null;
+    if (tooMuch) {
+      return { amount: tooMuch };
+    }
+    samePayment.current = null;
+    // An entry typed by hand may be a bank payment already waiting on Review.
+    // A bank payment opened from Review is that payment, so it is not asked.
+    if (detectedId) {
+      return null;
+    }
+    // The bank reports a split as one payment: your share plus the others.
+    const totalPaise = values.amountPaise + (split?.parts ?? []).reduce((sum, part) => sum + part.amountPaise, 0);
+    const match = await findWaitingMatch(db, { ...values, amountPaise: totalPaise });
+    if (!match) {
+      return null;
+    }
+    const question = samePaymentQuestion(match);
+    const same = await askChoice(question.title, question.message, [
+      { text: 'No, keep both', value: false },
+      { text: 'Yes, same', value: true },
+    ]);
+    if (same === null) {
+      // Closed without an answer: nothing is saved and the form stays.
+      return {};
+    }
+    samePayment.current = { detectedId: match.id, same };
+    return null;
   }
 
   if (state.error) {

@@ -16,15 +16,21 @@ import { createCategory, listCategories } from '../db/categories';
 import {
   addDetectedAsTransaction,
   addDetectedBatch,
+  dismissSamePaymentMatch,
   ignoreDetected,
+  linkDetectedToEntry,
   listPendingDetected,
   unignoreDetected,
   undoAddDetected,
+  undoLinkDetected,
 } from '../db/detected';
 import { checkReturnAmount, getPeopleBalances } from '../db/people';
+import { listRepeatingEntries, listRepeatingMonths } from '../db/repeating';
 import { checkShopPayment, listShopAccounts } from '../db/shopAccounts';
 import { loanLabel } from '../domain/entryTypes';
+import { handSavedNote } from '../domain/doubleEntry';
 import { suggestReturnType } from '../domain/people';
+import { findRepeatingMatch, isPlainExpense, monthRecordKey, repeatingMatchNote } from '../domain/repeating';
 import { canAddInBatch, loanTypeOf, shopOf, suggestionNote, transactionFor, typeOf } from '../domain/reviewChoices';
 import { useFocusQuery } from '../hooks/useFocusQuery';
 import { useUndoableAction } from '../hooks/useUndoableAction';
@@ -38,6 +44,13 @@ import { plural } from '../utils/text';
 const renderKeyboardAware = (props) => <KeyboardAwareScrollView {...props} bottomOffset={spacing.xl} />;
 
 const Separator = () => <View style={styles.separator} />;
+
+/** The repeating entry and month an Add marks done: { repeatingId, monthKey }, or null. */
+function repeatingLinkFor(item, values) {
+  return item.repeatingMatch && isPlainExpense(values)
+    ? { repeatingId: item.repeatingMatch.entry.id, monthKey: item.repeatingMatch.monthKey }
+    : null;
+}
 
 /** [{ title: 'Today', data: [...] }, { title: 'Yesterday', data: [...] }, ...] */
 function groupByDay(items) {
@@ -65,17 +78,25 @@ export default function ReviewPaymentsScreen() {
 
   const loader = useCallback(async () => {
     await syncDetectedPayments(db);
-    const [categories, balances, shopAccounts] = await Promise.all([
+    const [categories, balances, shopAccounts, repeatingEntries, repeatingMonths] = await Promise.all([
       listCategories(db),
       getPeopleBalances(db),
       listShopAccounts(db),
+      listRepeatingEntries(db),
+      listRepeatingMonths(db),
     ]);
+    const doneKeys = new Set(repeatingMonths.map((record) => monthRecordKey(record.repeatingId, record.monthKey)));
     const pending = await listPendingDetected(db, categories);
     // Money from (or to) someone with an open amount is probably money back: suggest it.
     // Possible duplicates hide the choice on their card, so they never get a hidden suggestion.
     const items = pending.map((item) => ({
       ...item,
       suggestion: item.possibleDuplicate ? null : suggestReturnType(item, balances.people),
+      // A payment that looks like a repeating entry (same amount, near its day) is linked to it on Add.
+      // Not while it may be an entry typed by hand: one note at a time.
+      repeatingMatch:
+        item.possibleDuplicate || item.handMatch ? null : findRepeatingMatch(item, repeatingEntries, doneKeys),
+      handNote: item.handMatch ? handSavedNote(item.handMatch, item.postedAt) : null,
     }));
     return { categories, items, shopAccounts };
   }, [db]);
@@ -108,12 +129,12 @@ export default function ReviewPaymentsScreen() {
     }
     const save = () =>
       runWithUndo(
-        () => addDetectedAsTransaction(db, item.id, values),
+        () => addDetectedAsTransaction(db, item.id, values, null, repeatingLinkFor(item, values)),
         () => undoAddDetected(db, item.id),
         `Added: ${addedLabel(item, values)}, ${formatINR(item.amountPaise)}`,
       );
 
-    if (item.possibleDuplicate) {
+    if (item.possibleDuplicate || item.handMatch) {
       Alert.alert(
         'Add this anyway?',
         'It looks like the same payment as one already in your list. Adding both will count it twice.',
@@ -125,6 +146,28 @@ export default function ReviewPaymentsScreen() {
     } else {
       save();
     }
+  }
+
+  /** "Same": the bank payment is linked to the entry you typed; no new entry. */
+  function handleSame(item) {
+    let filled = null;
+    runWithUndo(
+      async () => {
+        filled = await linkDetectedToEntry(db, item.id, item.handMatch.id);
+      },
+      () => undoLinkDetected(db, item.id, filled),
+      'Linked to your entry',
+    );
+  }
+
+  /** "Not the same": the note goes away for good; the card stays to be added. */
+  async function handleNotSame(item) {
+    try {
+      await dismissSamePaymentMatch(db, item.id);
+    } catch (dismissError) {
+      showError('Something went wrong', dismissError);
+    }
+    reload();
   }
 
   function handleIgnore(item) {
@@ -145,7 +188,13 @@ export default function ReviewPaymentsScreen() {
   const handleEdit = (item) =>
     router.push({
       pathname: '/transaction/new',
-      params: { detectedId: item.id, loanType: loanTypeOf(item, choices, data) ?? '' },
+      params: {
+        detectedId: item.id,
+        loanType: loanTypeOf(item, choices, data) ?? '',
+        ...(item.repeatingMatch
+          ? { repeatingId: item.repeatingMatch.entry.id, repeatingMonth: item.repeatingMatch.monthKey }
+          : {}),
+      },
     });
 
   /** Adds every item that needs no check, with the choices shown on its card. */
@@ -159,7 +208,7 @@ export default function ReviewPaymentsScreen() {
       `Add ${plural(ready.length, 'payment', 'payments')}?`,
       `They are saved with the categories shown on each card.${
         skipped > 0
-          ? ` ${plural(skipped, 'payment needs', 'payments need')} a check first (possible duplicate, missing name, or money received back or returned).`
+          ? ` ${plural(skipped, 'payment needs', 'payments need')} a check first (possible duplicate, maybe added already, missing name, or money received back or returned).`
           : ''
       }`,
       [
@@ -170,10 +219,19 @@ export default function ReviewPaymentsScreen() {
             const added = [];
             runWithUndo(
               async () => {
-                const result = await addDetectedBatch(
-                  db,
-                  ready.map((item) => ({ id: item.id, values: transactionFor(item, choices, data) })),
-                );
+                // Two payments that look like the same repeating entry: only the first marks it.
+                const linked = new Set();
+                const entries = ready.map((item) => {
+                  const values = transactionFor(item, choices, data);
+                  const repeating = repeatingLinkFor(item, values);
+                  const key = repeating && monthRecordKey(repeating.repeatingId, repeating.monthKey);
+                  if (!key || linked.has(key)) {
+                    return { id: item.id, values, repeating: null };
+                  }
+                  linked.add(key);
+                  return { id: item.id, values, repeating };
+                });
+                const result = await addDetectedBatch(db, entries);
                 added.push(...result.addedIds);
                 if (result.error) {
                   throw result.error;
@@ -245,6 +303,14 @@ export default function ReviewPaymentsScreen() {
             shopAccount={shopOf(item, choices, data)}
             onChangeShopAccount={(id) => setShopChoices((current) => ({ ...current, [item.id]: id }))}
             suggestionNote={suggestionNote(item, choices, data)}
+            repeatingNote={
+              item.repeatingMatch && typeOf(item, choices, data) == null
+                ? repeatingMatchNote(item.repeatingMatch)
+                : null
+            }
+            handNote={item.handNote}
+            onSame={() => handleSame(item)}
+            onNotSame={() => handleNotSame(item)}
             onChangeLoanType={(value) => setTypeChoices((current) => ({ ...current, [item.id]: value }))}
             busy={busy}
             onAdd={() => handleAdd(item)}
