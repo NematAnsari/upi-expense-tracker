@@ -1,4 +1,4 @@
-// Reports tab. Month: one month at a glance. Day by day: a calendar of what was
+// Reports tab. Month: one month at a glance. Days: a calendar of what was
 // spent, received, given or taken each day (see DayCalendar). Year: 12 months
 // at a glance (see YearReport); tap a month to open it in Month.
 //   Month card: "Spent in November", the total and the change from last month
@@ -79,7 +79,7 @@ function BalanceLine({ label, paise, direction, zeroText }) {
 
 /**
  * One line in "Where it went":
- *   ●  Food & Dining            ₹4,200.00
+ *   ●  Food & Dining            ₹4,200.00  ›
  *      6 expenses                     34%
  * onPress(categoryId) opens its entries.
  */
@@ -102,13 +102,14 @@ function CategoryLine({ category, color, percent, onPress }) {
         <Amount paise={category.totalPaise} direction="debit" />
         <Text style={styles.muted}>{shortPercent(percent)}</Text>
       </View>
+      <Text style={styles.chevron}>›</Text>
     </Pressable>
   );
 }
 
 const VIEWS = [
   { value: 'month', label: 'Month' },
-  { value: 'days', label: 'Day by day' },
+  { value: 'days', label: 'Days' },
   { value: 'year', label: 'Year' },
 ];
 
@@ -237,7 +238,6 @@ export default function ReportsScreen() {
               </View>
             ))}
           </Card>
-          <Text style={styles.hint}>Tip: tap a category to see its entries.</Text>
         </View>
       </>
     );
@@ -307,7 +307,7 @@ export default function ReportsScreen() {
                   />
                 </View>
               </Card>
-              <Text style={styles.muted}>All time. Not part of spending or income.</Text>
+              <Text style={styles.muted}>All time, not spending.</Text>
             </View>
           ) : null}
         </>
@@ -341,13 +341,13 @@ const styles = StyleSheet.create({
   // Where it went.
   section: { gap: spacing.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },
+  sectionTitle: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   lineText: { flex: 1, gap: 2 },
   lineName: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
   lineRight: { alignItems: 'flex-end', gap: 2 },
-  hint: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
+  chevron: { fontSize: fontSize.lg, color: colors.textMuted },
   balanceLine: {
     flexDirection: 'row',
     alignItems: 'center',

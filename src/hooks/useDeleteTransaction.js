@@ -15,11 +15,11 @@ async function whyNotDelete(db, ids) {
   return (await checkPeopleChange(db, { removeIds: ids })) ?? (await checkShopChange(db, { removeIds: ids }));
 }
 
-/** "Delete this transaction?" Resolves 'one', or null when cancelled. */
+/** "Delete this entry?" Resolves 'one', or null when cancelled. */
 function confirmDelete(transaction) {
   const purpose = transaction.merchant && transaction.purpose ? `\n${transaction.purpose}` : '';
   return askChoice(
-    'Delete this transaction?',
+    'Delete this entry?',
     `${activityTitle(transaction)} · ${formatINR(transaction.amountPaise)}${purpose}\n${formatDateTime(transaction.occurredAt)}\n\nThis cannot be undone.`,
     [
       { text: 'Cancel', value: null, style: 'cancel' },

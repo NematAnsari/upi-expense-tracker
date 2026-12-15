@@ -122,6 +122,36 @@ export async function getPendingDetected(db, id, categories) {
   return row ? withSuggestions(db, row, categories, await listRememberedNames(db)) : null;
 }
 
+/** One captured message of any status, or null. */
+export async function getDetected(db, id) {
+  return db.getFirstAsync(`${SELECT_DETECTED} WHERE d.id = ?`, [id]);
+}
+
+/**
+ * The saved entry a duplicate repeats: the one with the same UPI reference and
+ * amount (for a split, its first part when the parts add up to the amount).
+ * Returns its id, or null when there is none (the first copy may still be waiting).
+ */
+export async function findDuplicateEntryId(db, { reference, amountPaise }) {
+  if (!reference) {
+    return null;
+  }
+  const entry = await db.getFirstAsync(
+    'SELECT id FROM transactions WHERE reference = ? AND amount_paise = ? ORDER BY occurred_at, id LIMIT 1',
+    [reference, amountPaise],
+  );
+  if (entry) {
+    return entry.id;
+  }
+  const split = await db.getFirstAsync(
+    `SELECT MIN(id) AS id FROM transactions
+     WHERE split_group IS NOT NULL AND reference = ?
+     GROUP BY split_group HAVING SUM(amount_paise) = ? LIMIT 1`,
+    [reference, amountPaise],
+  );
+  return split?.id ?? null;
+}
+
 /** Recent captures of every status, for the Payment detection screen. */
 export async function listRecentDetected(db, limit = 50) {
   return db.getAllAsync(`${SELECT_DETECTED} ORDER BY d.posted_at DESC LIMIT ?`, [limit]);

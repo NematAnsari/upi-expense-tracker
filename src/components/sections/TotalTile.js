@@ -72,9 +72,7 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.xs,
     padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderRadius: radius.card,
     backgroundColor: colors.surface,
     // Clips the corner tab to the tile's rounded corner.
     overflow: 'hidden',

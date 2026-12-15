@@ -23,3 +23,10 @@ export function initials(name, fallback = '') {
     .toUpperCase();
   return letters || fallback;
 }
+
+/** For sort(): A to Z ignoring case, the same order as SQL's COLLATE NOCASE. */
+export function byName(a, b) {
+  const first = a.name.toLowerCase();
+  const second = b.name.toLowerCase();
+  return first < second ? -1 : first > second ? 1 : 0;
+}

@@ -22,7 +22,7 @@ function IconChoice({ label, selected, draw, dashed, onPress }) {
 }
 
 /** A line you tap to show its choices underneath (a row of icon choices), plus anything extra below. */
-function ChoiceLine({ icon, label, required, value, open, onToggle, error, children, below }) {
+function ChoiceLine({ icon, label, value, open, onToggle, error, children, below }) {
   return (
     <View style={styles.lineBorder}>
       <Pressable
@@ -33,10 +33,7 @@ function ChoiceLine({ icon, label, required, value, open, onToggle, error, child
         style={({ pressed }) => [styles.line, pressed && styles.pressed]}
       >
         <LineIcon draw={ICONS[icon]} />
-        <Text style={styles.label}>
-          {label}
-          {required ? <Text style={styles.required}> *</Text> : null}
-        </Text>
+        <Text style={styles.label}>{label}</Text>
         <Text style={styles.value} numberOfLines={1}>
           {value}
         </Text>
@@ -142,7 +139,6 @@ export function PaymentLines({ values, onChange, accounts = [], onCreateAccount,
       <ChoiceLine
         icon="card"
         label="Payment method"
-        required
         value={values.paymentMethod}
         open={openLine === 'method'}
         onToggle={() => toggleLine('method')}
@@ -205,7 +201,7 @@ export function PaymentLines({ values, onChange, accounts = [], onCreateAccount,
 
 /**
  * The form's "More details" card, always open:
- *   (card)  Payment method *        UPI ›    tap: UPI / Cash / Card / Other icons
+ *   (card)  Payment method          UPI ›    tap: UPI / Cash / Card / Other icons
  *   (bank)  Bank account     BOI ••1111 ›    tap: None + your accounts + "+ New"
  *   (cal)   Date & time   [1 Nov] [3:05 PM]  each opens Android's picker
  *   (#)     UPI reference          Optional
@@ -266,7 +262,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 },
   lineBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   label: { width: 120, fontSize: fontSize.sm, color: colors.textMuted },
-  required: { color: colors.danger },
   value: { flex: 1, textAlign: 'right', fontSize: fontSize.md, fontWeight: '600', color: colors.text },
   chevron: { width: 16, textAlign: 'center', fontSize: fontSize.lg, color: colors.textMuted },
   input: { flex: 1, textAlign: 'right', fontSize: fontSize.md, color: colors.text, paddingVertical: spacing.sm },

@@ -6,7 +6,7 @@
 import { daysBetween, formatDuration, formatOrdinalDate, formatShortDate } from '../utils/dates.js';
 import { formatINR } from '../utils/money.js';
 import { plural } from '../utils/text.js';
-import { takesDueDate } from './entryTypes.js';
+import { isReturnType, takesDueDate } from './entryTypes.js';
 
 /** A remaining amount in words. Keys are the statuses from balanceStatus. */
 export const BALANCE_TEXT = {
@@ -65,6 +65,25 @@ export function maxReturnPaise(loanType, netPaise) {
     return Math.max(-netPaise, 0);
   }
   return null;
+}
+
+/**
+ * Who a money received back or money returned entry can be for, with what is
+ * left: people with money to receive, or people you have money to return to.
+ * people: from getPeopleBalances. without: the entry being edited
+ * ({ merchant, loanType, amountPaise }), so its own amount counts as open again.
+ * Returns [{ name, amountPaise }] in the order of people; [] for other types.
+ */
+export function openPeopleFor(loanType, people, without = null) {
+  if (!isReturnType(loanType)) {
+    return [];
+  }
+  const withoutKey = without?.loanType && without.merchant ? personKey(without.merchant) : null;
+  return people.flatMap((person) => {
+    const own = withoutKey && personKey(person.person) === withoutKey ? netChange(without) : 0;
+    const amountPaise = maxReturnPaise(loanType, person.netPaise - own);
+    return amountPaise > 0 ? [{ name: person.person, amountPaise }] : [];
+  });
 }
 
 /**

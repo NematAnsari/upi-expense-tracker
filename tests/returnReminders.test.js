@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { overdueReturnItems, returnReminders, RETURN_REMINDER_PREFIX } from '../src/domain/returnReminders.js';
+import { returnReminders, RETURN_REMINDER_PREFIX } from '../src/domain/returnReminders.js';
 
 const nov = (day, hour = 12, minute = 0) => new Date(2026, 10, day, hour, minute).getTime();
 // "Return by" dates are saved at 23:59 of the chosen day.
@@ -71,23 +71,4 @@ test('no reminder text uses the words loan, lend, borrow, owe or repay', () => {
   for (const reminder of returnReminders(people, nov(15, 10))) {
     assert.doesNotMatch(`${reminder.title} ${reminder.body}`, /loan|lend|borrow|owe|repay/i);
   }
-});
-
-test('overdue list: only open people past their date, most days late first', () => {
-  const people = [
-    person('Two Days', 'toReceive', 50000, dueOn(13)),
-    person('Five Days', 'toReturn', 120000, dueOn(10)),
-    person('Due Today', 'toReceive', 100, dueOn(15)),
-    person('Settled Late', 'settled', 0, dueOn(1)),
-    person('No Date', 'toReturn', 100, null),
-  ];
-  assert.deepEqual(overdueReturnItems(people, nov(15, 10)), [
-    { personName: 'Five Days', leftPaise: 120000, status: 'toReturn', daysOverdue: 5 },
-    { personName: 'Two Days', leftPaise: 50000, status: 'toReceive', daysOverdue: 2 },
-  ]);
-});
-
-test('overdue counts at least 1 day right after the date ends', () => {
-  const items = overdueReturnItems([person('Just Late', 'toReceive', 100, dueOn(14))], nov(15, 0, 1));
-  assert.equal(items[0].daysOverdue, 1);
 });

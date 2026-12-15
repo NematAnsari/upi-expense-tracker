@@ -47,6 +47,7 @@ const KIND_FILTERS = {
  * - kind: 'regular' (expenses and income), 'paid', 'received', 'given' or 'taken'
  * - categoryId, accountId, paymentMethod, direction: one of each
  * - search: part of the purpose or name, any case
+ * - minPaise, maxPaise: amount at least / at most (both included)
  * - missingPurpose: only expenses that still need a purpose
  * - loansOnly: only money given or taken; person: only this person's
  * - limit: at most this many
@@ -61,6 +62,8 @@ export async function listTransactions(db, filters = {}) {
     accountId,
     paymentMethod,
     direction,
+    minPaise,
+    maxPaise,
     loansOnly,
     person,
     kind,
@@ -96,6 +99,12 @@ export async function listTransactions(db, filters = {}) {
   }
   if (direction != null) {
     add('t.direction = ?', direction);
+  }
+  if (minPaise != null) {
+    add('t.amount_paise >= ?', minPaise);
+  }
+  if (maxPaise != null) {
+    add('t.amount_paise <= ?', maxPaise);
   }
   if (loansOnly) {
     add('t.loan_type IS NOT NULL');

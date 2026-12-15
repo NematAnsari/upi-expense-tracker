@@ -35,11 +35,12 @@ const oct = (day, hour = 12, minute = 0) => new Date(2026, 9, day, hour, minute)
 test('migration creates schema, seeds categories, and is safe to rerun', async () => {
   const { db, raw } = await setup();
   const categories = await listCategories(db);
-  // Version 3 adds Income and Uncategorized after the defaults; version 4 adds Loans.
+  // Version 3 adds Income and Uncategorized; version 4 adds Loans. Lists come A to Z.
   const added = ['Income', 'Uncategorized', 'Loans'];
+  const aToZ = (a, b) => a.toLowerCase().localeCompare(b.toLowerCase());
   assert.deepEqual(
     categories.map((c) => c.name),
-    [...DEFAULT_CATEGORIES, ...added],
+    [...DEFAULT_CATEGORIES, ...added].sort(aToZ),
   );
   assert.equal(raw.prepare('PRAGMA user_version').get().user_version, LATEST_VERSION);
 

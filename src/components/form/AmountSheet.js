@@ -5,8 +5,12 @@ import { formatShortDate, withDateFrom } from '../../utils/dates';
 import { parseAmountToPaise } from '../../utils/money';
 import { BottomSheet } from '../basics/BottomSheet';
 import { Button } from '../basics/Button';
+import { TextField } from '../basics/TextField';
 import { SegmentedControl } from '../basics/SegmentedControl';
 import { DatePill, openPicker } from './DatePill';
+
+// The big amount (the same size as on the add form).
+const AMOUNT_FONT_SIZE = 40;
 
 const PAY_METHODS = [
   { value: 'UPI', label: 'UPI' },
@@ -19,8 +23,9 @@ const PAY_METHODS = [
  *   ₹ 40                                   (filled in, ready to change)
  *   [ UPI | Cash ]                         (only with withMethod, for paying)
  *   Date                          [ Today ] (only with withDate: an earlier day can be picked)
+ *   [ What for? (optional) ]               (only with withPurpose)
  *   [ Cancel ]  [ Add ]
- * onSubmit(amountPaise, method, occurredAt) saves; it returns an error message to show
+ * onSubmit(amountPaise, method, occurredAt, purpose) saves (purpose is trimmed, or null); it returns an error message to show
  * (and keeps the sheet open), or null. Open it with a new `key` each time so
  * it starts fresh.
  */
@@ -31,6 +36,8 @@ export function AmountSheet({
   initialAmountText = '',
   withMethod = false,
   withDate = false,
+  withPurpose = false,
+  purposeHint = 'For example: tea',
   submitLabel,
   onSubmit,
   onClose,
@@ -39,6 +46,7 @@ export function AmountSheet({
   const [method, setMethod] = useState('UPI');
   // The day picked, or null for today (the time is always the moment you save).
   const [pickedDay, setPickedDay] = useState(null);
+  const [purpose, setPurpose] = useState('');
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const dayText = pickedDay ? formatShortDate(pickedDay.getTime()) : 'Today';
@@ -57,7 +65,7 @@ export function AmountSheet({
     try {
       const now = new Date();
       const occurredAt = (pickedDay ? withDateFrom(now, pickedDay) : now).getTime();
-      const message = await onSubmit(amount.paise, method, occurredAt);
+      const message = await onSubmit(amount.paise, method, occurredAt, purpose.trim() || null);
       if (message) {
         setError(message);
         setSaving(false);
@@ -80,7 +88,7 @@ export function AmountSheet({
             setError(null);
           }}
           placeholder="0"
-          placeholderTextColor={colors.border}
+          placeholderTextColor={colors.textMuted}
           keyboardType="decimal-pad"
           autoFocus
           selectTextOnFocus
@@ -100,6 +108,15 @@ export function AmountSheet({
           <DatePill text={dayText} spokenLabel={`Date: ${dayText}. Change date`} onPress={pickDay} />
         </View>
       ) : null}
+      {withPurpose ? (
+        <TextField
+          value={purpose}
+          onChangeText={setPurpose}
+          placeholder={`What for? (optional). ${purposeHint}`}
+          maxLength={120}
+          accessibilityLabel="What for, optional"
+        />
+      ) : null}
       {note ? <Text style={styles.note}>{note}</Text> : null}
       <View style={styles.buttons}>
         <Button label="Cancel" variant="secondary" onPress={onClose} style={styles.flex} />
@@ -113,7 +130,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   amountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   rupee: { fontSize: fontSize.xxl, fontWeight: '600', color: colors.expense, marginRight: spacing.xs },
-  amount: { fontSize: 40, fontWeight: '700', minWidth: 80, textAlign: 'center', color: colors.expense },
+  amount: { fontSize: AMOUNT_FONT_SIZE, fontWeight: '700', minWidth: 80, textAlign: 'center', color: colors.expense },
   error: { fontSize: fontSize.sm, color: colors.danger, textAlign: 'center' },
   note: { fontSize: fontSize.sm, color: colors.textMuted },
   dateLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

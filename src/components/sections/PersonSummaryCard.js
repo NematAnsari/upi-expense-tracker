@@ -4,7 +4,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Card } from '../basics/Card';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { amountColor, colors, fontSize, radius, spacing } from '../../constants/theme';
 import { formatShortDate } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
 import { plural } from '../../utils/text';
@@ -18,6 +18,8 @@ const RING_MIDDLE = RING_SIZE / 2;
 
 export function PersonSummaryCard({ summary }) {
   const percent = `${Math.round(summary.share * 100)}%`;
+  // The money-back side of the pair: green when received back, red when you returned it.
+  const backColor = amountColor(summary.pair[1].direction);
   const facts = [
     summary.firstAt ? { icon: 'first', text: `Since ${formatShortDate(summary.firstAt)}` } : null,
     {
@@ -45,7 +47,7 @@ export function PersonSummaryCard({ summary }) {
                 cx={RING_MIDDLE}
                 cy={RING_MIDDLE}
                 r={RING_RADIUS}
-                stroke={colors.income}
+                stroke={backColor}
                 strokeWidth={RING_STROKE}
                 fill="none"
                 strokeLinecap="round"

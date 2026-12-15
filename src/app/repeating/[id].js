@@ -195,7 +195,7 @@ export default function RepeatingEntryScreen() {
             accessibilityLabel="Day of the month, 1 to 31"
           />
           <FieldError text={errors.day} />
-          <Text style={styles.hint}>On a shorter month, its last day is used (the 31st is the 30th in April).</Text>
+          <Text style={styles.hint}>Short months use their last day.</Text>
 
           <Label text="Category" required />
           <CategoryIconRow
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
   form: { gap: spacing.sm },
-  label: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text, marginTop: spacing.xs },
+  label: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted, marginTop: spacing.xs },
   required: { color: colors.danger },
   hint: { fontSize: fontSize.sm, color: colors.textMuted },
   error: { fontSize: fontSize.sm, color: colors.danger },

@@ -10,6 +10,7 @@ import {
   addDetectedAsTransaction,
   dismissSamePaymentMatch,
   findWaitingMatch,
+  getDetected,
   getPendingDetected,
   saveAsSamePayment,
 } from '../../db/detected';
@@ -42,13 +43,26 @@ export default function NewTransactionScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   // templateId: opened from a Quick add template ("/transaction/new?templateId=3").
-  // detectedId: opened with "Edit" from Review Payments (loanType: what was chosen on the card).
+  // detectedId: opened with "Edit" from Review Payments (loanType: what was chosen on the card,
+  // name: the name typed on the card, used instead of the one in the bank message).
   // loanType, person, amountPaise: opened from the Given & Taken tab or a person page.
   // direction: 'credit' opens the form for income (Home's "Add income").
   // repeatingId, repeatingMonth: Add on a repeating entry (or a bank payment that matched one);
   // saving marks that month added.
-  const { templateId, detectedId, loanType, person, amountPaise, direction, repeatingId, repeatingMonth } =
-    useLocalSearchParams();
+  // messageId: "Add anyway" or "Add from message" on a bank message (Payment detection): the form
+  // starts with what the message has; the entry is saved by itself, not linked to the message.
+  const {
+    templateId,
+    detectedId,
+    loanType,
+    name,
+    person,
+    amountPaise,
+    direction,
+    repeatingId,
+    repeatingMonth,
+    messageId,
+  } = useLocalSearchParams();
   const repeatingLink =
     repeatingId && repeatingMonth ? { repeatingId: Number(repeatingId), monthKey: repeatingMonth } : null;
   const [state, setState] = useState({ data: null, error: null });
@@ -85,10 +99,33 @@ export default function NewTransactionScreen() {
         categoryId: detected.suggestedCategoryId,
         occurredAt: detected.postedAt,
         paymentMethod: 'UPI',
-        merchant: detected.counterparty ?? '',
+        merchant: name || detected.counterparty || '',
         reference: detected.reference ?? '',
         sourceText: paymentSourceText(detected.sourcePackage, detected.accountBank),
       };
+      return { categories, templates, accounts, knownPeople, initialValues };
+    }
+
+    if (messageId) {
+      const message = await getDetected(db, Number(messageId));
+      if (!message) {
+        throw new Error('This bank message is no longer there.');
+      }
+      initialValues = {
+        ...initialValues,
+        occurredAt: message.postedAt,
+        accountId: message.accountId ?? initialValues.accountId,
+        sourceText: paymentSourceText(message.sourcePackage, message.accountBank),
+      };
+      if (message.amountPaise && message.direction) {
+        initialValues = {
+          ...initialValues,
+          amountText: paiseToInputString(message.amountPaise),
+          direction: message.direction,
+          merchant: message.counterparty ?? '',
+          paymentMethod: 'UPI',
+        };
+      }
       return { categories, templates, accounts, knownPeople, initialValues };
     }
 
@@ -120,7 +157,7 @@ export default function NewTransactionScreen() {
       }
     }
     return { categories, templates, accounts, knownPeople, initialValues };
-  }, [db, templateId, detectedId, loanType, person, amountPaise, direction, repeatingId]);
+  }, [db, templateId, detectedId, loanType, name, person, amountPaise, direction, repeatingId, messageId]);
 
   useEffect(() => {
     let active = true;
@@ -224,7 +261,7 @@ export default function NewTransactionScreen() {
       lockPerson={lockPerson}
       amountHint={lockPerson && Number(amountPaise) > 0 ? `Remaining amount: ${formatINR(Number(amountPaise))}` : null}
       checkBeforeSave={checkBeforeSave}
-      lockType={Boolean(detectedId)}
+      lockSide={Boolean(detectedId)}
       allowSplit
     />
   );

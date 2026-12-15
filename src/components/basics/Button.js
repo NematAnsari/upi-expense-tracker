@@ -33,19 +33,20 @@ export function Button({ label, onPress, variant = 'primary', disabled = false, 
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
+    minHeight: 46,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primary: { backgroundColor: colors.primary },
-  secondary: { backgroundColor: colors.primarySoft },
+  // A quiet outlined pill: reads on a white card and on the grey background.
+  secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   danger: { backgroundColor: colors.dangerSoft },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.5 },
   text: { fontSize: fontSize.md, fontWeight: '600' },
   primaryText: { color: colors.onPrimary },
-  secondaryText: { color: colors.primary },
+  secondaryText: { color: colors.text },
   dangerText: { color: colors.danger },
 });

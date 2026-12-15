@@ -141,3 +141,17 @@ test('backup keeps shop accounts and their entries', async () => {
   await restoreBackup(fresh, backup);
   assert.equal((await getShopAccount(fresh, id, NOV_15)).duePaise, 104000);
 });
+
+test('a shop purchase or payment can carry a purpose; the category stays the shop one', async () => {
+  const { db } = await createTestDatabase();
+  const categories = await listCategories(db);
+  const food = categories.find((category) => category.name === 'Food & Dining').id;
+  const id = await createShopAccount(db, { name: 'XYZ Tea', categoryId: food });
+
+  await addShopPurchase(db, id, 4000, at(11, 4, 9), '  Tea and biscuits ');
+  await addShopPurchase(db, id, 4000, at(11, 4, 16));
+  const entries = await listTransactions(db, { sort: 'asc' });
+  assert.equal(entries[0].purpose, 'Tea and biscuits', 'trimmed');
+  assert.equal(entries[1].purpose, null, 'still optional');
+  assert.ok(entries.every((entry) => entry.categoryId === food));
+});

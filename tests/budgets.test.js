@@ -7,7 +7,14 @@ import { getBudgetProgress, listBudgets, setBudget } from '../src/db/budgets.js'
 import { listCategories } from '../src/db/categories.js';
 import { addShopPayment, addShopPurchase, createShopAccount, getShopAccount } from '../src/db/shopAccounts.js';
 import { createTransaction } from '../src/db/transactions.js';
-import { budgetColor, budgetLeftText, budgetRings, budgetShare, budgetTone } from '../src/domain/budgets.js';
+import {
+  budgetColor,
+  budgetLeftText,
+  budgetRings,
+  budgetShare,
+  budgetTone,
+  parseLimit,
+} from '../src/domain/budgets.js';
 import { createTestDatabase } from './helpers/testDatabase.js';
 
 const at = (month, day) => new Date(2026, month - 1, day, 10).getTime();
@@ -104,4 +111,28 @@ test('colors and the left or over text', () => {
   assert.equal(budgetLeftText(5050, 10000), '₹49.50 left');
   assert.equal(budgetShare(420000, 300000), 1, 'a ring fills only once');
   assert.equal(budgetShare(150000, 300000), 0.5);
+});
+
+test('a limit box: empty or 0 clears the limit, an amount sets it', async () => {
+  for (const text of ['', '   ', '0', '0.00', '₹0', '00', '.0']) {
+    assert.deepEqual(parseLimit(text), { paise: null }, JSON.stringify(text));
+  }
+  assert.deepEqual(parseLimit('2000'), { paise: 200000 });
+  assert.deepEqual(parseLimit('₹2,000.50'), { paise: 200050 });
+  assert.ok(parseLimit('abc').error);
+  assert.ok(parseLimit('-5').error);
+
+  // Set ₹2,000 on a category, then clear it: no limit left.
+  const { db } = await createTestDatabase();
+  const food = (await listCategories(db)).find((category) => category.name === 'Food & Dining').id;
+  await setBudget(db, food, parseLimit('2000').paise);
+  assert.deepEqual(
+    (await listBudgets(db)).map((budget) => budget.limitPaise),
+    [200000],
+  );
+  await setBudget(db, food, parseLimit('').paise);
+  assert.deepEqual(await listBudgets(db), []);
+  await setBudget(db, food, parseLimit('2000').paise);
+  await setBudget(db, food, parseLimit('0').paise);
+  assert.deepEqual(await listBudgets(db), []);
 });

@@ -15,11 +15,15 @@ function RepeatingStatus({ row, onAdd, onSkip, onUnskip }) {
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${row.entry.name} skipped this month. Tap to show it as due again`}
+        accessibilityLabel={`${row.entry.name} skipped this month. Undo to show it as due again`}
         onPress={() => onUnskip(row)}
-        hitSlop={8}
+        hitSlop={10}
+        style={({ pressed }) => [styles.tapTarget, pressed && styles.pressed]}
       >
-        <Text style={styles.muted}>Skipped</Text>
+        <Text style={styles.muted}>
+          {'Skipped · '}
+          <Text style={styles.undo}>Undo</Text>
+        </Text>
       </Pressable>
     );
   }
@@ -30,7 +34,8 @@ function RepeatingStatus({ row, onAdd, onSkip, onUnskip }) {
           accessibilityRole="button"
           accessibilityLabel={`Skip ${row.entry.name} this month`}
           onPress={() => onSkip(row)}
-          hitSlop={8}
+          hitSlop={10}
+          style={({ pressed }) => [styles.tapTarget, pressed && styles.pressed]}
         >
           <Text style={styles.skip}>Skip</Text>
         </Pressable>
@@ -38,10 +43,10 @@ function RepeatingStatus({ row, onAdd, onSkip, onUnskip }) {
           accessibilityRole="button"
           accessibilityLabel={`Add ${row.entry.name}`}
           onPress={() => onAdd(row)}
-          hitSlop={4}
-          style={({ pressed }) => pressed && styles.pressed}
+          hitSlop={10}
+          style={({ pressed }) => [styles.tapTarget, styles.addButton, pressed && styles.pressed]}
         >
-          <Text style={styles.addButton}>Add</Text>
+          <Text style={styles.addText}>Add</Text>
         </Pressable>
       </View>
     );
@@ -84,15 +89,9 @@ const styles = StyleSheet.create({
   repeatText: { flex: 1, gap: 2 },
   statusText: { fontSize: fontSize.sm, fontWeight: '600' },
   statusButtons: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  tapTarget: { minHeight: 40, justifyContent: 'center' },
   skip: { fontSize: fontSize.sm, color: colors.textMuted, fontWeight: '600' },
-  addButton: {
-    fontSize: fontSize.sm,
-    fontWeight: '700',
-    color: colors.onPrimary,
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-  },
+  undo: { color: colors.primary, fontWeight: '600' },
+  addButton: { backgroundColor: colors.primary, paddingHorizontal: spacing.lg, borderRadius: radius.pill },
+  addText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.onPrimary },
 });

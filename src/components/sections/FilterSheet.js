@@ -1,10 +1,13 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PAYMENT_METHODS } from '../../constants/categories';
 import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { AMOUNT_RANGES, NO_AMOUNT } from '../../domain/amountFilter';
 import { BottomSheet } from '../basics/BottomSheet';
 import { Button } from '../basics/Button';
+import { Chip } from '../basics/Chip';
 import { ChoiceCell, IconInCircle } from '../basics/ChoiceCell';
 import { SideScrollRow } from '../basics/SideScrollRow';
+import { TextField } from '../basics/TextField';
 import { CategoryIcon } from '../icons/CategoryIcon';
 import { ICONS, METHOD_ICONS, OutlineIcon } from '../icons/icons';
 
@@ -114,13 +117,64 @@ export function PaymentFilters({ filters, onToggle, categories, accounts = [] })
 }
 
 /**
+ * The "Amount" row: quick range chips, then Min ₹ – Max ₹ boxes for your own
+ * range. amount: { range, minText, maxText } (domain/amountFilter.js).
+ * Tapping a chip empties the boxes; tapping it again clears it. Typing turns the chip off.
+ */
+export function AmountFilter({ amount, onChange }) {
+  const pickRange = (value) => onChange({ ...NO_AMOUNT, range: amount.range === value ? null : value });
+  const type = (key, text) => onChange({ ...amount, range: null, [key]: text });
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionLabel}>Amount</Text>
+      <SideScrollRow>
+        {AMOUNT_RANGES.map((option) => (
+          <Chip
+            key={option.value}
+            label={option.label}
+            selected={amount.range === option.value}
+            onPress={() => pickRange(option.value)}
+          />
+        ))}
+      </SideScrollRow>
+      <View style={styles.boxes}>
+        <TextField
+          value={amount.minText}
+          onChangeText={(text) => type('minText', text)}
+          placeholder="Min ₹"
+          keyboardType="decimal-pad"
+          accessibilityLabel="Smallest amount in rupees"
+          style={styles.flex}
+        />
+        <Text style={styles.dash}>–</Text>
+        <TextField
+          value={amount.maxText}
+          onChangeText={(text) => type('maxText', text)}
+          placeholder="Max ₹"
+          keyboardType="decimal-pad"
+          accessibilityLabel="Largest amount in rupees"
+          style={styles.flex}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
  * A bottom sheet titled "Filters" with the given rows (children), then
  * Clear all and a Show button. showLabel: the Show button's text, such as
  * "Show 12 entries"; it closes the sheet.
  */
 export function FilterSheet({ visible, onClose, onClear, showLabel, children }) {
   return (
-    <BottomSheet visible={visible} title="Filters" onClose={onClose} closeLabel="Close filters" style={styles.sheet}>
+    <BottomSheet
+      visible={visible}
+      title="Filters"
+      onClose={onClose}
+      closeLabel="Close filters"
+      aboveKeyboard
+      style={styles.sheet}
+    >
       {children}
       <View style={styles.buttons}>
         <Button label="Clear all" variant="secondary" onPress={onClear} style={styles.flex} />
@@ -137,6 +191,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+    minHeight: 40,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
@@ -155,4 +210,6 @@ const styles = StyleSheet.create({
   // Equal shares of the row, with no max width.
   cellSpread: { flex: 1, maxWidth: undefined },
   buttons: { flexDirection: 'row', gap: spacing.md },
+  boxes: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
+  dash: { fontSize: fontSize.md, color: colors.textMuted },
 });

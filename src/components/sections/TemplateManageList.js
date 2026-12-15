@@ -50,5 +50,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  chevron: { fontSize: 22, color: colors.textMuted },
+  chevron: { fontSize: fontSize.lg, color: colors.textMuted },
 });

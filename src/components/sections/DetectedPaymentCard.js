@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fontSize, radius, spacing } from '../../constants/theme';
 import { LOAN_TYPES } from '../../domain/entryTypes';
+import { SHOP_CHOICE, TYPE_CHOICES } from '../../domain/reviewChoices';
 import { pickableCategories } from '../../domain/transactionForm';
 import { formatShortDate, formatTime } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
 import { sourceAppName } from '../../utils/sourceApps';
 import { Amount } from '../basics/Amount';
 import { Button } from '../basics/Button';
-import { Card } from '../basics/Card';
 import { CategoryIconRow } from '../form/CategoryIconRow';
 import { Chip } from '../basics/Chip';
 import { LineIcon } from '../basics/LineIcon';
@@ -16,33 +16,10 @@ import { SegmentedControl } from '../basics/SegmentedControl';
 import { TextLink } from '../basics/TextLink';
 import { ICONS, METHOD_ICONS, OutlineIcon } from '../icons/icons';
 
-// "What is this?" as a choice bar, short enough for three on a card.
-// `none` stands for a normal expense or income (no loan type).
-const TYPE_CHOICES = {
-  debit: [
-    { value: 'none', label: 'Expense' },
-    { value: 'lent', label: 'I gave' },
-    { value: 'borrowed_repaid', label: 'Returned' },
-  ],
-  credit: [
-    { value: 'none', label: 'Income' },
-    { value: 'borrowed', label: 'I took' },
-    { value: 'lent_repaid', label: 'Received back' },
-  ],
-};
-
-// Paying a shop account (tea taken now, paid later). Offered for money paid,
-// once you have a shop account.
-const SHOP_CHOICE = { value: 'shop', label: 'Shop' };
-
-/** "Looks like a repeat of ₹1.00 received at 4:37 PM (SMS · BOI ••2222)." */
+/** "Same as ₹1.00 paid at 4:37 PM. Safe to ignore." */
 function describeOriginal(original) {
   const what = `${formatINR(original.amountPaise)} ${original.direction === 'credit' ? 'received' : 'paid'}`;
-  const where =
-    original.kind === 'saved'
-      ? 'already in your transactions'
-      : [sourceAppName(original.sourcePackage), original.accountName].filter(Boolean).join(' · ');
-  return `Looks like a repeat of ${what} at ${formatTime(original.at)} (${where}). Usually safe to ignore.`;
+  return `Same as ${what} at ${formatTime(original.at)}. Safe to ignore.`;
 }
 
 /** A read-only line like the form's More details: icon, label, value on the right. */
@@ -62,13 +39,14 @@ function InfoLine({ draw, label, value, last }) {
  * One payment found in a bank SMS or UPI app notification, waiting for review.
  * Laid out like the Add/Edit form:
  *   Rahul Kumar                     −₹500.00
- *   [ Expense | I gave | Returned ]            what is this?
+ *   [ Spent | Gave | Paid back ]               what is this?
  *   Category *  (icons, scroll sideways, + New)   expenses and income only
  *   (card) Payment method · (bank) Bank account · (cal) Date & time · (#) UPI reference · Found in
  *   [ Add expense ]
  *   Review details · Ignore · Bank message
  * Nothing is assumed: the choice is always visible before adding.
  * Possible duplicates hide the choices and make Ignore the main action.
+ * A plain block (no card frame): it sits inside the white Review payment sheet.
  * onCreateCategory(name) saves a new category and returns it (or throws).
  * loanType: a loan type, 'shop' (a payment to a shop account) or null.
  * shopAccounts / shopAccount / onChangeShopAccount(id): for the Shop choice.
@@ -127,7 +105,7 @@ export function DetectedPaymentCard({
     item.bankName && item.counterparty && item.bankName.trim().toLowerCase() !== item.counterparty.trim().toLowerCase();
 
   return (
-    <Card style={[styles.card, duplicate && styles.duplicateCard]}>
+    <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.titleBlock}>
           <Text style={styles.title} numberOfLines={2}>
@@ -191,9 +169,7 @@ export function DetectedPaymentCard({
                   ))}
                 </View>
               ) : null}
-              <Text style={styles.note}>
-                {`Lowers what is due at ${shop.name} (${formatINR(shop.duePaise)} now). Not counted as spending again: the teas already were.`}
-              </Text>
+              <Text style={styles.note}>{`Lowers what is due at ${shop.name} (${formatINR(shop.duePaise)}).`}</Text>
             </>
           ) : null}
         </View>
@@ -206,7 +182,8 @@ export function DetectedPaymentCard({
             Category<Text style={styles.required}> *</Text>
           </Text>
           <CategoryIconRow
-            categories={pickableCategories(categories)}
+            // A hidden category that was suggested still shows, so it stays selected.
+            categories={pickableCategories(categories, [categoryId])}
             selectedId={categoryId}
             onSelect={onChangeCategory}
             onCreate={onCreateCategory}
@@ -266,13 +243,12 @@ export function DetectedPaymentCard({
           </Text>
         </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { gap: spacing.md },
-  duplicateCard: { borderColor: colors.warning, borderWidth: 1 },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
   titleBlock: { flex: 1, gap: 2 },
   title: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
@@ -294,7 +270,7 @@ const styles = StyleSheet.create({
   },
   matchText: { flex: 1, fontSize: fontSize.sm, color: colors.primary },
   block: { gap: spacing.sm },
-  sectionLabel: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
+  sectionLabel: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted },
   required: { color: colors.danger },
   suggestion: { fontSize: fontSize.sm, fontWeight: '600', color: colors.people },
   note: { fontSize: fontSize.sm, color: colors.textMuted },

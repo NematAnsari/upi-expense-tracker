@@ -6,7 +6,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card } from '../../components/basics/Card';
-import { ChoiceRow, FilterSheet } from '../../components/sections/FilterSheet';
+import { AmountFilter, ChoiceRow, FilterSheet } from '../../components/sections/FilterSheet';
 import { ICONS } from '../../components/icons/icons';
 import { PersonBalanceRow } from '../../components/rows/PersonBalanceRow';
 import { SegmentedControl } from '../../components/basics/SegmentedControl';
@@ -15,6 +15,7 @@ import { SearchFilterBar } from '../../components/sections/SearchFilterBar';
 import { SwipeableRow } from '../../components/basics/SwipeableRow';
 import { TotalTile } from '../../components/sections/TotalTile';
 import { colors, fontSize, spacing } from '../../constants/theme';
+import { amountBounds, inAmountBounds, isAmountOn, NO_AMOUNT } from '../../domain/amountFilter';
 import {
   BALANCE_TEXT,
   PEOPLE_SHOW,
@@ -31,8 +32,8 @@ import { plural } from '../../utils/text';
 import { getPeopleBalances } from '../../db/people';
 
 const TABS = {
-  given: { label: 'Given', empty: 'When you give money to someone, tap + on Money to receive above.' },
-  taken: { label: 'Taken', empty: 'When you take money from someone, tap + on Money to return above.' },
+  given: { label: 'Given', empty: 'Tap + above when you give money.' },
+  taken: { label: 'Taken', empty: 'Tap + above when you take money.' },
 };
 
 // Icons for the Filters sheet rows.
@@ -53,6 +54,7 @@ export default function GivenTakenScreen() {
   const [search, setSearch] = useState('');
   const [showFilter, setShowFilter] = useState('all');
   const [sort, setSort] = useState('latest');
+  const [amount, setAmount] = useState(NO_AMOUNT);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const loader = useCallback(() => {
     // Balances may have changed: keep the return by reminders up to date.
@@ -75,6 +77,7 @@ export default function GivenTakenScreen() {
   function clearSheet() {
     setShowFilter('all');
     setSort('latest');
+    setAmount(NO_AMOUNT);
   }
 
   if (error) {
@@ -88,13 +91,17 @@ export default function GivenTakenScreen() {
   const tabPeople = peopleInTab(tab);
   // Matches any part of the name, ignoring case: "rah" finds Rahul and Sarah.
   const searchTerm = search.trim().toLowerCase();
+  // Amount: what is left with each person (the amount on their row).
+  const bounds = amountBounds(amount);
   const shownPeople = sortPeople(
     filterPeople(tabPeople, showFilter).filter(
-      (balance) => !searchTerm || balance.person.toLowerCase().includes(searchTerm),
+      (balance) =>
+        (!searchTerm || balance.person.toLowerCase().includes(searchTerm)) &&
+        inAmountBounds(balance.amountPaise, bounds),
     ),
     sort,
   );
-  const filterCount = (showFilter === 'all' ? 0 : 1) + (sort === 'latest' ? 0 : 1);
+  const filterCount = (showFilter === 'all' ? 0 : 1) + (sort === 'latest' ? 0 : 1) + (isAmountOn(amount) ? 1 : 0);
   const tabOptions = Object.entries(TABS).map(([value, { label }]) => ({
     value,
     label: `${label} (${peopleInTab(value).length})`,
@@ -111,6 +118,16 @@ export default function GivenTakenScreen() {
           message={`No person matches "${search.trim()}".`}
           actionLabel="Clear search"
           onAction={() => setSearch('')}
+        />
+      );
+    }
+    if (shownPeople.length === 0 && isAmountOn(amount)) {
+      return (
+        <EmptyState
+          title="No one found"
+          message="No one here in this amount range."
+          actionLabel="Clear amount"
+          onAction={() => setAmount(NO_AMOUNT)}
         />
       );
     }
@@ -132,7 +149,12 @@ export default function GivenTakenScreen() {
               leftAction={
                 balance.status === 'settled'
                   ? null
-                  : { label: 'Record', color: colors.people, onPress: () => recordReturn(balance) }
+                  : {
+                      // Money coming back to you, or money you pay back.
+                      label: balance.status === 'toReceive' ? 'Got back' : 'Paid back',
+                      color: colors.people,
+                      onPress: () => recordReturn(balance),
+                    }
               }
             >
               <PersonBalanceRow person={balance} onPress={openPerson} />
@@ -175,7 +197,7 @@ export default function GivenTakenScreen() {
         <>
           <SegmentedControl options={tabOptions} value={tab} onChange={setTab} />
           <SearchFilterBar
-            itemCount={data.people.length}
+            itemCount={tabPeople.length}
             search={search}
             onSearch={setSearch}
             placeholder="Search people by name"
@@ -190,10 +212,11 @@ export default function GivenTakenScreen() {
           >
             <ChoiceRow label="Show" choices={SHOW_CHOICES} value={showFilter} onSelect={setShowFilter} />
             <ChoiceRow label="Sort by" choices={SORT_CHOICES} value={sort} onSelect={setSort} />
+            <AmountFilter amount={amount} onChange={setAmount} />
           </FilterSheet>
           {renderList()}
           {shownPeople.some((balance) => balance.status !== 'settled') ? (
-            <Text style={styles.hint}>Tip: swipe a person right to record money received back or returned.</Text>
+            <Text style={styles.hint}>Swipe right to record money back.</Text>
           ) : null}
         </>
       )}

@@ -11,7 +11,6 @@ const TODO_ICONS = {
   purpose: ICONS.pencil,
   detection: ICONS.bell,
   backup: ICONS.download,
-  overdue: ICONS.clock,
 };
 
 /**
@@ -20,7 +19,8 @@ const TODO_ICONS = {
  *   (✉) Payments to review (3)        Review ›
  *   (✎) Need a purpose (5)               Add ›
  * items: [{ key, icon: 'review' | 'detection' | 'purpose' | 'backup', title,
- * count (optional), action, message, onPress }]. Review is teal; the rest amber.
+ * count (optional), action, message, onPress }]. Review is teal; the rest have
+ * an amber icon and a grey action.
  */
 export function TodoCard({ items }) {
   if (items.length === 0) {
@@ -50,7 +50,7 @@ export function TodoCard({ items }) {
             </Text>
             {item.count != null ? <CountPill count={item.count} /> : null}
           </View>
-          <Text style={styles.action}>{`${item.action} ›`}</Text>
+          <Text style={[styles.action, item.icon === 'review' && styles.actionReview]}>{`${item.action} ›`}</Text>
         </Pressable>
       ))}
     </View>
@@ -59,13 +59,7 @@ export function TodoCard({ items }) {
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-  },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, paddingHorizontal: spacing.md },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, paddingVertical: spacing.sm },
   border: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   icon: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
@@ -73,5 +67,7 @@ const styles = StyleSheet.create({
   iconAmber: { backgroundColor: colors.warningSoft },
   titleWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   title: { flexShrink: 1, fontSize: fontSize.md, color: colors.text },
-  action: { fontSize: fontSize.md, fontWeight: '600', color: colors.primary },
+  // Only Review's action is teal; the others stay quiet.
+  action: { fontSize: fontSize.md, fontWeight: '600', color: colors.textMuted },
+  actionReview: { color: colors.primary },
 });

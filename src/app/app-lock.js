@@ -44,12 +44,7 @@ export default function AppLockScreen() {
         </View>
       </Card>
       <Text style={styles.note}>
-        It uses the same fingerprint, face, PIN, pattern or password that unlocks your phone, so there is nothing new to
-        remember. Anyone who can unlock your phone can also open the app.
-      </Text>
-      <Text style={styles.note}>
-        The lock keeps other people out of the app on this phone. A backup file is separate: it has no password, so keep
-        it somewhere private.
+        Uses your phone&apos;s own screen lock, so anyone who can unlock the phone can open it.
       </Text>
     </ScrollView>
   );

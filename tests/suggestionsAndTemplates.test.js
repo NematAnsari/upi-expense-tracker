@@ -198,12 +198,14 @@ test('template validation: category required, amount optional but must be valid'
   });
 });
 
-test('custom categories: trimmed, unique ignoring case, added at the end', async () => {
+test('custom categories: trimmed, unique ignoring case, listed A to Z', async () => {
   const { db } = await setup();
   const pets = await createCategory(db, '  Pet   care ');
   assert.equal(pets.name, 'Pet care');
   const names = (await listCategories(db)).map((c) => c.name);
-  assert.equal(names.at(-1), 'Pet care');
+  assert.ok(names.includes('Pet care'));
+  const lower = names.map((name) => name.toLowerCase());
+  assert.deepEqual(lower, [...lower].sort(), 'categories come A to Z');
 
   await assert.rejects(createCategory(db, 'pet CARE'), /already exists/);
   await assert.rejects(createCategory(db, 'groceries'), /already exists/);

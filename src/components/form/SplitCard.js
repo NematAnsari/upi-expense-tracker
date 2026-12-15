@@ -9,7 +9,7 @@ import { ICONS, OutlineIcon } from '../icons/icons';
 
 /**
  * The small "Split" pill under the amount on the expense form. Tap it to start
- * a split (adds the first person); while splitting it shows "Split on", and
+ * a split (adds the first person); while splitting it shows "Split ✕", and
  * tapping it again removes the split.
  */
 export function SplitToggle({ splits, onChange }) {
@@ -25,7 +25,7 @@ export function SplitToggle({ splits, onChange }) {
     >
       <OutlineIcon draw={ICONS.people} color={active ? colors.onPrimary : colors.primary} size={14} />
       <Text style={[styles.toggleText, active && styles.toggleTextActive]}>
-        {active ? 'Split on  ✕' : 'Split with someone'}
+        {active ? 'Split ✕' : 'Split with someone'}
       </Text>
     </Pressable>
   );
@@ -38,7 +38,7 @@ export function SplitToggle({ splits, onChange }) {
  *   ████████████░░░░░░░░                    your share vs theirs
  *   (RK) Rahul          ₹ 400        ✕
  *   + Add person
- *   Rahul's share goes to Given & Taken as "I gave money".
+ *   Rahul's share is saved as Gave.
  * splits: [{ key, merchant, amountText }]. onChange(nextSplits).
  * totalText: the amount typed at the top, for your share.
  */
@@ -53,7 +53,7 @@ export function SplitCard({ splits, onChange, totalText, error }) {
   // Your part of the bar, 0 to 1. Only when the amounts make sense.
   const myShareRatio = myShare != null && total > 0 ? Math.min(Math.max(myShare / total, 0), 1) : null;
   const names = splits.map((split) => split.merchant.trim()).filter(Boolean);
-  const shareNote = names.length === 1 ? `${names[0]}'s share goes` : 'Their shares go';
+  const shareNote = names.length === 1 ? `${names[0]}'s share is` : 'Their shares are';
   const updateSplit = (key, field, value) =>
     onChange(splits.map((split) => (split.key === key ? { ...split, [field]: value } : split)));
 
@@ -118,7 +118,7 @@ export function SplitCard({ splits, onChange, totalText, error }) {
 
       <View style={styles.footer}>
         <TextLink label="+ Add person" onPress={() => onChange([...splits, emptySplit(nextKey)])} />
-        <Text style={styles.note}>{`${shareNote} to Given & Taken as "I gave money".`}</Text>
+        <Text style={styles.note}>{`${shareNote} saved as Gave.`}</Text>
         {error ? (
           <Text style={styles.errorText} accessibilityLiveRegion="polite">
             {error}
@@ -136,6 +136,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+    minHeight: 36,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,

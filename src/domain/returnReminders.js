@@ -1,8 +1,8 @@
 // "Return by" reminders: which phone notifications to schedule for people
-// whose money is not settled yet, and who is past their date. Pure: no Expo
+// whose money is not settled yet. Pure: no Expo
 // here, so it can be tested with Node.
 
-import { daysBetween, formatWeekdayDate, getDayKey } from '../utils/dates.js';
+import { formatWeekdayDate, getDayKey } from '../utils/dates.js';
 import { formatINRShort } from '../utils/money.js';
 import { BALANCE_TEXT } from './people.js';
 
@@ -60,21 +60,4 @@ export function returnReminders(people, now = Date.now()) {
     }
   }
   return reminders.sort((a, b) => a.at - b.at);
-}
-
-/**
- * People past their "return by" date, most days late first, for the Expenses
- * to-do card. Late means the same as dueText in people.js (after the date's end).
- * Returns [{ personName, leftPaise, status, daysOverdue }].
- */
-export function overdueReturnItems(people, now = Date.now()) {
-  return people
-    .filter((person) => hasOpenDate(person) && now > person.dueAt)
-    .map((person) => ({
-      personName: person.person,
-      leftPaise: person.amountPaise,
-      status: person.status,
-      daysOverdue: Math.max(daysBetween(person.dueAt, now), 1),
-    }))
-    .sort((a, b) => b.daysOverdue - a.daysOverdue);
 }

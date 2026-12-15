@@ -18,8 +18,11 @@ export function PersonStatementHeader() {
   );
 }
 
-/** One line: date, what happened (purpose, what was left), amount. */
-export function PersonStatementRow({ entry, remainingText, onEdit, onDelete }) {
+/**
+ * One line: date, what happened (purpose, what was left), amount.
+ * last: the card's bottom row, drawn without a line under it.
+ */
+export function PersonStatementRow({ entry, remainingText, last = false, onEdit, onDelete }) {
   const type = LOAN_TYPES[entry.loanType];
   return (
     <SwipeableRow {...editDeleteActions(onEdit, onDelete)}>
@@ -29,7 +32,7 @@ export function PersonStatementRow({ entry, remainingText, onEdit, onDelete }) {
         accessibilityHint="Opens the entry to edit. Long press to delete."
         onPress={onEdit}
         onLongPress={onDelete}
-        style={({ pressed }) => [styles.tableRow, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.tableRow, last && styles.lastRow, pressed && styles.pressed]}
       >
         <Text style={[styles.td, styles.colDate]}>{formatShortDate(entry.occurredAt)}</Text>
         <View style={styles.flex}>
@@ -60,6 +63,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
     backgroundColor: colors.surface,
   },
+  lastRow: { borderBottomWidth: 0 },
   tableHead: { paddingTop: 0 },
   th: { fontSize: fontSize.xs, fontWeight: '700', color: colors.textMuted },
   thRight: { textAlign: 'right' },

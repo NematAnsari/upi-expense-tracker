@@ -25,7 +25,11 @@ const entriesText = (count) => plural(count, 'entry', 'entries');
 
 export default function BackupScreen() {
   const db = useSQLiteContext();
+  // busy: a restore or an automatic backup change is running. saving: Save backup file
+  // is running (its own spinner). Each blocks the other buttons.
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const blocked = busy || saving;
 
   const loader = useCallback(async () => {
     const [entries, lastBackupAt, safetyCopy, autoBackup] = await Promise.all([
@@ -40,14 +44,14 @@ export default function BackupScreen() {
   const { data, error, reload } = useFocusQuery(loader);
 
   async function handleSave() {
-    setBusy(true);
+    setSaving(true);
     try {
       const entries = await shareBackup(db);
       showMessage(`Backup ready: ${entriesText(entries)}`);
     } catch (saveError) {
       showError('Could not save the backup', saveError);
     } finally {
-      setBusy(false);
+      setSaving(false);
       reload();
     }
   }
@@ -103,8 +107,8 @@ export default function BackupScreen() {
     Alert.alert(
       'Replace all data?',
       `The backup${from} has ${entriesText(checked.summary.entries)}. ` +
-        `This phone has ${entriesText(data.entries)} now, and they will be replaced. ` +
-        'Payments waiting for review are cleared too. A copy of what is here now is kept, so you can undo this restore from this screen.',
+        `It replaces the ${entriesText(data.entries)} on this phone and clears waiting payments. ` +
+        'You can undo this here.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Replace', style: 'destructive', onPress: () => restoreFrom(backup) },
@@ -199,19 +203,19 @@ export default function BackupScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Card title="Save a backup">
         <Text style={styles.text}>
-          {`Saves all ${entriesText(data.entries)}, categories, bank accounts, shop accounts, templates and remembered names to one file. Keep it off the phone: Google Drive, WhatsApp to yourself, or email.`}
+          {`One file with all ${entriesText(data.entries)}, categories, accounts and templates. Keep it off the phone: Google Drive, WhatsApp or email.`}
         </Text>
         <Text style={styles.muted}>
           {data.lastBackupAt
-            ? `Last backup file made: ${formatOrdinalDate(data.lastBackupAt)}, ${formatTime(data.lastBackupAt)}. It only protects you if you saved it somewhere off the phone.`
+            ? `Last backup: ${formatOrdinalDate(data.lastBackupAt)}, ${formatTime(data.lastBackupAt)}. Safe only once it is off the phone.`
             : 'No backup saved yet.'}
         </Text>
-        <Button label="Save backup file" onPress={handleSave} loading={busy} />
+        <Button label="Save backup file" onPress={handleSave} loading={saving} disabled={busy} />
       </Card>
 
       <AutoBackupCard
         autoBackup={data.autoBackup}
-        busy={busy}
+        busy={blocked}
         onToggle={toggleAutoBackup}
         onChangeFolder={changeFolder}
       />
@@ -221,20 +225,18 @@ export default function BackupScreen() {
           Choose a backup file to bring your data back, for example on a new phone. Everything on this phone is replaced
           by what is in the file.
         </Text>
-        <Button label="Choose backup file" variant="secondary" onPress={handleRestore} disabled={busy} />
+        <Button label="Choose backup file" variant="secondary" onPress={handleRestore} disabled={blocked} />
         {data.safetyCopy ? (
           <View style={styles.undo}>
             <Text style={styles.muted}>
               {`A copy from before your last restore is kept on this phone (${entriesText(data.safetyCopy.tables?.transactions?.length ?? 0)}).`}
             </Text>
-            <Button label="Undo last restore" variant="secondary" onPress={handleUndoRestore} disabled={busy} />
+            <Button label="Undo last restore" variant="secondary" onPress={handleUndoRestore} disabled={blocked} />
           </View>
         ) : null}
       </Card>
 
-      <Text style={styles.muted}>
-        The file is not locked with a password. Anyone who has it can read your entries, so keep it somewhere private.
-      </Text>
+      <Text style={styles.muted}>The file has no password. Keep it somewhere private.</Text>
     </ScrollView>
   );
 }

@@ -168,9 +168,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     padding: spacing.md,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderRadius: radius.card,
   },
   // The calendar tile: a teal strip with the month, the year below.
   calendarTile: {

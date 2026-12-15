@@ -38,7 +38,7 @@ export async function getBudgetProgress(db, monthKey) {
           AND (b.category_id IS NULL OR t.category_id = b.category_id)) AS spentPaise
      FROM budgets b
      LEFT JOIN categories c ON c.id = b.category_id
-     ORDER BY c.sort_order, c.name`,
+     ORDER BY c.name COLLATE NOCASE`,
     [startMs, endMs],
   );
   const overall = rows.find((row) => row.categoryId == null);

@@ -73,7 +73,7 @@ test('the transaction follows the choices', () => {
   assert.equal(expense.categoryId, 1);
 });
 
-test('"Add all" skips anything that needs a check', () => {
+test('anything that needs a check cannot be ticked', () => {
   assert.equal(canAddInBatch(item(), noChoices, data), true);
   assert.equal(canAddInBatch(item({ possibleDuplicate: true }), noChoices, data), false);
   assert.equal(canAddInBatch(item({ suggestedCategoryId: null }), noChoices, data), false);
@@ -87,7 +87,14 @@ test('the suggestion note shows only while the suggestion is picked', () => {
     direction: 'credit',
     suggestion: { loanType: 'lent_repaid', person: { person: 'Test Person', netPaise: 9000 } },
   });
-  assert.match(suggestionNote(suggested, noChoices, data), /^Test Person has .+ Money received back/);
+  assert.equal(suggestionNote(suggested, noChoices, data), 'Test Person has ₹90.00 left. Marked as Got back.');
+  const returning = item({
+    suggestion: { loanType: 'borrowed_repaid', person: { person: 'Test Person', netPaise: -9000 } },
+  });
+  assert.equal(
+    suggestionNote(returning, noChoices, data),
+    'You have ₹90.00 left to return to Test Person. Marked as Paid back.',
+  );
   assert.equal(suggestionNote(suggested, { ...noChoices, types: { 1: null } }, data), null);
   assert.equal(suggestionNote(item(), noChoices, data), null);
 });

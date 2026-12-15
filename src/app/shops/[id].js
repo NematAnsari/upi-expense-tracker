@@ -197,13 +197,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl },
   editLink: { alignItems: 'center' },
   // All months in one white card, divided by thin lines.
-  months: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-  },
+  months: { backgroundColor: colors.surface, borderRadius: radius.card, paddingHorizontal: spacing.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   hint: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
 });

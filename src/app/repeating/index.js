@@ -9,6 +9,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Amount } from '../../components/basics/Amount';
 import { Card } from '../../components/basics/Card';
 import { ErrorState, LoadingState } from '../../components/basics/ScreenStates';
+import { TextLink } from '../../components/basics/TextLink';
 import { colors, fontSize, spacing } from '../../constants/theme';
 import { listRepeatingEntries } from '../../db/repeating';
 import { repeatingWhenText } from '../../domain/repeating';
@@ -31,11 +32,9 @@ export default function RepeatingEntriesScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.muted}>
-        Rent, a phone recharge, subscriptions: money paid every month. Each shows on the Expenses tab on its day, ready
-        to add.
-      </Text>
+      <Text style={styles.muted}>Paid every month. Shows on Expenses on its day.</Text>
       <Card>
+        {entries.length === 0 ? <Text style={styles.muted}>No repeating entries yet.</Text> : null}
         {entries.map((entry, index) => (
           <Pressable
             key={entry.id}
@@ -49,16 +48,12 @@ export default function RepeatingEntriesScreen() {
               <Text style={styles.muted}>{repeatingWhenText(entry.dayOfMonth)}</Text>
             </View>
             <Amount paise={entry.amountPaise} direction="debit" />
+            <Text style={styles.chevron}>›</Text>
           </Pressable>
         ))}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => openEntry('new')}
-          hitSlop={8}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <Text style={[styles.link, entries.length === 0 && styles.linkAlone]}>+ Add a repeating entry</Text>
-        </Pressable>
+        <View style={styles.add}>
+          <TextLink label="+ Add a repeating entry" onPress={() => openEntry('new')} />
+        </View>
       </Card>
     </ScrollView>
   );
@@ -71,8 +66,8 @@ const styles = StyleSheet.create({
   muted: { fontSize: fontSize.sm, color: colors.textMuted },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   lineTitle: { fontSize: fontSize.md, fontWeight: '600', color: colors.text, flexShrink: 1 },
-  link: { fontSize: fontSize.sm, fontWeight: '600', color: colors.primary, textAlign: 'center', marginTop: spacing.md },
-  linkAlone: { marginTop: 0 },
+  chevron: { fontSize: fontSize.lg, color: colors.textMuted },
+  add: { alignItems: 'center' },
   repeatRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   repeatText: { flex: 1, gap: 2 },
 });

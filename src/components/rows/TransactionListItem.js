@@ -14,10 +14,9 @@ import { TransactionRow } from './TransactionRow';
  * One entry on its own. Swipe right to edit, left to delete; tap to edit and
  * long-press to delete also work (screen readers use those). onDelete should confirm.
  */
-function SingleRow({ transaction, onEdit, onDelete, background }) {
+function SingleRow({ transaction, onEdit, onDelete }) {
   return (
     <SwipeableRow
-      background={background}
       {...editDeleteActions(
         () => onEdit(transaction),
         () => onDelete(transaction),
@@ -33,11 +32,10 @@ function SingleRow({ transaction, onEdit, onDelete, background }) {
 }
 
 /** One purchase inside an open group: time, how it was paid, amount. Swipes like any row. */
-function GroupItemRow({ transaction, onEdit, onDelete, background }) {
+function GroupItemRow({ transaction, onEdit, onDelete }) {
   const payment = paymentText(transaction);
   return (
     <SwipeableRow
-      background={background}
       {...editDeleteActions(
         () => onEdit(transaction),
         () => onDelete(transaction),
@@ -67,7 +65,6 @@ function sameRow(before, after) {
   return (
     before.onEdit === after.onEdit &&
     before.onDelete === after.onDelete &&
-    before.background === after.background &&
     before.group.items.length === after.group.items.length &&
     before.group.items.every((item, index) => item === after.group.items[index])
   );
@@ -83,15 +80,10 @@ function sameRow(before, after) {
  *      │ 9:10 AM   UPI          −₹30.00
  * onEdit(transaction), onDelete(transaction): onDelete should confirm.
  */
-export const TransactionListItem = memo(function TransactionListItem({
-  group,
-  onEdit,
-  onDelete,
-  background = colors.surface,
-}) {
+export const TransactionListItem = memo(function TransactionListItem({ group, onEdit, onDelete }) {
   const [open, setOpen] = useState(false);
   if (group.items.length === 1) {
-    return <SingleRow transaction={group.items[0]} onEdit={onEdit} onDelete={onDelete} background={background} />;
+    return <SingleRow transaction={group.items[0]} onEdit={onEdit} onDelete={onDelete} />;
   }
 
   const first = group.items[0];
@@ -131,13 +123,7 @@ export const TransactionListItem = memo(function TransactionListItem({
       {open ? (
         <View style={styles.groupItems}>
           {group.items.map((transaction) => (
-            <GroupItemRow
-              key={transaction.id}
-              transaction={transaction}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              background={background}
-            />
+            <GroupItemRow key={transaction.id} transaction={transaction} onEdit={onEdit} onDelete={onDelete} />
           ))}
         </View>
       ) : null}
@@ -153,8 +139,8 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   titleWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   title: { flexShrink: 1, fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  category: { fontSize: fontSize.xs, fontWeight: '500', color: colors.textMuted },
-  meta: { flex: 1, fontSize: fontSize.xs, color: colors.textMuted },
+  category: { fontSize: fontSize.sm, fontWeight: '500', color: colors.textMuted },
+  meta: { flex: 1, fontSize: fontSize.sm, color: colors.textMuted },
   chevron: { fontSize: fontSize.sm, color: colors.textMuted },
   // Indented under the icon, with a thin line on the left to show they belong together.
   groupItems: {

@@ -1,10 +1,13 @@
-// History: every expense and income entry, with search and filters. Swipe a
-// row right (or tap it) to edit, swipe left (or long-press) to delete.
+// History: every expense and income entry, with search, All / Paid / Received
+// tabs and filters, in one white card like Expenses. Swipe a row right (or
+// tap it) to edit, swipe left (or long-press) to delete.
 // Filters opens a sheet: sort order (newest / oldest), missing purpose, all
-// months, then category, payment method and bank account as icons.
+// months, then category, payment method and bank account as icons, then the
+// amount (quick ranges or your own Min / Max). While all
+// months is on, an "All months ✕" chip turns it off.
 // Amounts: red paid, green received.
 // Money given and taken is not listed here; each person's page has its history.
-// The one exception is a day opened from Reports ("Showing Mon, 3 Nov"), which
+// The one exception is a day opened from Reports ("Showing Mon, 3 Nov ✕"), which
 // lists every kind of entry of that day until its chip is tapped.
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -12,8 +15,10 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Chip } from '../components/basics/Chip';
+import { SegmentedControl } from '../components/basics/SegmentedControl';
 import { SideScrollRow } from '../components/basics/SideScrollRow';
 import {
+  AmountFilter,
   ChoiceRow,
   countFilters,
   FilterButton,
@@ -27,10 +32,11 @@ import { EmptyState, ErrorState, LoadingState } from '../components/basics/Scree
 import { TotalsLine } from '../components/sections/TotalsLine';
 import { TransactionListItem } from '../components/rows/TransactionListItem';
 import { TextField } from '../components/basics/TextField';
-import { colors, spacing } from '../constants/theme';
+import { colors, radius, spacing } from '../constants/theme';
 import { listAccounts } from '../db/accounts';
 import { listCategories } from '../db/categories';
 import { listTransactions } from '../db/transactions';
+import { amountBounds, isAmountOn, NO_AMOUNT } from '../domain/amountFilter';
 import { groupRepeats } from '../domain/repeats';
 import { pickableCategories } from '../domain/transactionForm';
 import { useDeleteTransaction } from '../hooks/useDeleteTransaction';
@@ -38,8 +44,8 @@ import { useFocusQuery } from '../hooks/useFocusQuery';
 import { formatWeekdayDate, getDayRange, getMonthKey, getMonthRange } from '../utils/dates';
 import { plural } from '../utils/text';
 
-// The main chips (see listTransactions `kind`). All three leave money given and taken out.
-const KIND_FILTERS = [
+// The tabs (see listTransactions `kind`). All three leave money given and taken out.
+const KIND_TABS = [
   { value: 'regular', label: 'All' },
   { value: 'paid', label: 'Paid' },
   { value: 'received', label: 'Received' },
@@ -51,10 +57,6 @@ const SORTS = [
   { value: 'asc', label: 'Oldest', draw: ICONS.oldest },
 ];
 
-function Separator() {
-  return <View style={styles.separator} />;
-}
-
 export default function HistoryScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
@@ -65,6 +67,7 @@ export default function HistoryScreen() {
   const [kind, setKind] = useState('regular');
   const [missingPurpose, setMissingPurpose] = useState(false);
   const [paymentFilters, setPaymentFilters] = useState(NO_FILTERS);
+  const [amount, setAmount] = useState(NO_AMOUNT);
   const [sort, setSort] = useState('desc');
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Start of the one day being shown, or null for the normal month view.
@@ -87,6 +90,7 @@ export default function HistoryScreen() {
       params.filter === 'category' ? { ...NO_FILTERS, categoryId: Number(params.categoryId) } : NO_FILTERS,
     );
     setMissingPurpose(params.filter === 'missing-purpose');
+    setAmount(NO_AMOUNT);
     setSearch('');
     if (params.month) {
       setMonthKey(params.month);
@@ -103,18 +107,26 @@ export default function HistoryScreen() {
       listKind = kind === 'regular' ? undefined : kind;
     }
     const [transactions, categories, accounts] = await Promise.all([
-      listTransactions(db, { ...range, kind: listKind, search, missingPurpose, sort, ...paymentFilters }),
+      listTransactions(db, {
+        ...range,
+        kind: listKind,
+        search,
+        missingPurpose,
+        sort,
+        ...paymentFilters,
+        ...amountBounds(amount),
+      }),
       listCategories(db),
       listAccounts(db),
     ]);
     return { transactions, categories: pickableCategories(categories), accounts };
-  }, [db, monthKey, allMonths, dayStart, kind, search, missingPurpose, sort, paymentFilters]);
+  }, [db, monthKey, allMonths, dayStart, kind, search, missingPurpose, sort, paymentFilters, amount]);
   const { data, error, reload } = useFocusQuery(loader);
 
   // Regrouped only when new data loads, not on every render.
   const rows = useMemo(() => (data ? groupRepeats(data.transactions) : []), [data]);
   const transactionCount = data?.transactions.length ?? 0;
-  const paymentFilterCount = countFilters(paymentFilters);
+  const paymentFilterCount = countFilters(paymentFilters) + (isAmountOn(amount) ? 1 : 0);
   // Everything set inside the sheet (shown on the Filters button).
   const sheetFilterCount = [missingPurpose, allMonths, sort === 'asc'].filter(Boolean).length + paymentFilterCount;
   const hasFilters =
@@ -140,6 +152,7 @@ export default function HistoryScreen() {
     setKind('regular');
     setMissingPurpose(false);
     setPaymentFilters(NO_FILTERS);
+    setAmount(NO_AMOUNT);
     setDayStart(null);
   }
 
@@ -159,6 +172,7 @@ export default function HistoryScreen() {
     setAllMonths(false);
     setSort('desc');
     setPaymentFilters(NO_FILTERS);
+    setAmount(NO_AMOUNT);
   }
 
   function renderEmpty() {
@@ -167,7 +181,7 @@ export default function HistoryScreen() {
         <EmptyState
           title="All caught up"
           message="Every expense in this view has a purpose."
-          actionLabel="Show all transactions"
+          actionLabel="Show all entries"
           onAction={clearFilters}
         />
       );
@@ -175,7 +189,7 @@ export default function HistoryScreen() {
     if (hasFilters) {
       return (
         <EmptyState
-          title="No matching transactions"
+          title="No matching entries"
           message="Try a different search or filter."
           actionLabel="Clear filters"
           onAction={clearFilters}
@@ -184,13 +198,22 @@ export default function HistoryScreen() {
     }
     return (
       <EmptyState
-        title="No transactions yet"
+        title="No entries yet"
         message={allMonths ? 'Money you pay or receive will appear here.' : 'Nothing recorded for this month.'}
-        actionLabel="Add transaction"
+        actionLabel="Add entry"
         onAction={() => router.push('/transaction/new')}
       />
     );
   }
+
+  // The rows look like one card: the first row has the top corners, the last the bottom ones.
+  const renderRow = ({ item, index }) => (
+    <View style={[styles.cardRow, index === 0 && styles.cardFirst, index === rows.length - 1 && styles.cardLast]}>
+      <View style={index > 0 && styles.divider}>
+        <TransactionListItem group={item} onEdit={openTransaction} onDelete={deleteWithConfirm} />
+      </View>
+    </View>
+  );
 
   return (
     <View style={styles.screen}>
@@ -206,20 +229,15 @@ export default function HistoryScreen() {
 
         {allMonths ? null : <MonthSelector monthKey={monthKey} onChange={changeMonth} />}
 
+        <SegmentedControl options={KIND_TABS} value={kind} onChange={setKind} />
+
         <View style={styles.chipsLine}>
           <View style={styles.flex}>
             <SideScrollRow>
               {dayStart != null ? (
-                <Chip label={`Showing ${formatWeekdayDate(dayStart)}`} selected onPress={() => setDayStart(null)} />
+                <Chip label={`Showing ${formatWeekdayDate(dayStart)} ✕`} selected onPress={() => setDayStart(null)} />
               ) : null}
-              {KIND_FILTERS.map((option) => (
-                <Chip
-                  key={option.label}
-                  label={option.label}
-                  selected={kind === option.value}
-                  onPress={() => setKind(option.value)}
-                />
-              ))}
+              {allMonths ? <Chip label="All months ✕" selected onPress={toggleAllMonths} /> : null}
             </SideScrollRow>
           </View>
           <FilterButton count={sheetFilterCount} onPress={() => setFiltersOpen(true)} />
@@ -248,6 +266,7 @@ export default function HistoryScreen() {
             categories={data.categories}
             accounts={data.accounts}
           />
+          <AmountFilter amount={amount} onChange={setAmount} />
         </FilterSheet>
       ) : null}
 
@@ -265,20 +284,12 @@ export default function HistoryScreen() {
             transactionCount > 0 ? (
               <TotalsLine
                 entries={spendingEntries}
-                countText={plural(transactionCount, 'transaction', 'transactions')}
+                countText={plural(transactionCount, 'entry', 'entries')}
                 style={styles.summary}
               />
             ) : null
           }
-          ItemSeparatorComponent={Separator}
-          renderItem={({ item }) => (
-            <TransactionListItem
-              group={item}
-              background={colors.background}
-              onEdit={openTransaction}
-              onDelete={deleteWithConfirm}
-            />
-          )}
+          renderItem={renderRow}
           ListEmptyComponent={renderEmpty()}
           // All months can be thousands of entries: draw about two screens at a time.
           initialNumToRender={12}
@@ -302,5 +313,9 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   // Added to TotalsLine's own text style.
   summary: { paddingVertical: spacing.sm },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  // One card made of rows (see renderRow); same look as Card.
+  cardRow: { backgroundColor: colors.surface, paddingHorizontal: spacing.lg },
+  cardFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, paddingTop: spacing.sm },
+  cardLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card, paddingBottom: spacing.sm },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });

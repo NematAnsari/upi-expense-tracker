@@ -104,10 +104,7 @@ export default function ShopAccountsScreen() {
       keyboardShouldPersistTaps="handled"
       bottomOffset={spacing.xl}
     >
-      <Text style={styles.note}>
-        For a shop where you take now and pay later, like tea every day paid at the end of the month. Each one counts as
-        spending on its day; paying the shop only lowers what is due.
-      </Text>
+      <Text style={styles.note}>Take now, pay later. Paying only lowers what is due.</Text>
 
       {data.accounts.length > 0 ? (
         <Card>

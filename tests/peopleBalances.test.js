@@ -5,8 +5,9 @@ import { listCategories } from '../src/db/categories.js';
 import { LATEST_VERSION, MIGRATIONS, migrateDbIfNeeded } from '../src/db/migrations.js';
 import { getDailyTotals, getDashboardData, getMonthlyReport } from '../src/db/reports.js';
 import { createTransaction, listTransactions } from '../src/db/transactions.js';
-import { balanceParts, balanceStatus, personLists, returnTypeFor } from '../src/domain/people.js';
-import { activityFor, categoryIdForSave, pickableCategories } from '../src/domain/transactionForm.js';
+import { balanceParts, balanceStatus, openPeopleFor, personLists, returnTypeFor } from '../src/domain/people.js';
+import { KIND_CHOICES, typePickerFor } from '../src/components/form/formChoices.js';
+import { ACTIVITIES, activityFor, categoryIdForSave, pickableCategories } from '../src/domain/transactionForm.js';
 import { validateTransactionForm } from '../src/domain/validation.js';
 import { createTestDatabase, wrapDatabase } from './helpers/testDatabase.js';
 import { activityTitle, isValidLoanType } from '../src/domain/entryTypes.js';
@@ -223,13 +224,15 @@ test('repayments, Loans category handling and balance wording', async () => {
   assert.equal(categoryIdForSave({ loanType: 'lent', categoryId: 3 }, categories), loansId);
   assert.equal(categoryIdForSave({ loanType: null, categoryId: 3 }, categories), 3);
 
-  // "What happened?" answers map to direction + loan type; returns are not among them.
+  // "What is it?" answers map to direction + loan type, all six kinds.
   assert.equal(activityFor({ direction: 'debit', loanType: null }).key, 'paid');
   assert.equal(activityFor({ direction: 'credit', loanType: null }).key, 'received');
   assert.equal(activityFor({ direction: 'debit', loanType: 'lent' }).key, 'gave');
   assert.equal(activityFor({ direction: 'credit', loanType: 'borrowed' }).key, 'took');
   assert.equal(activityFor({}).key, 'paid', 'a new form starts as money paid');
-  assert.equal(activityFor({ direction: 'credit', loanType: 'lent_repaid' }), null);
+  assert.equal(activityFor({ direction: 'credit', loanType: 'lent_repaid' }).key, 'back');
+  assert.equal(activityFor({ direction: 'debit', loanType: 'borrowed_repaid' }).key, 'returned');
+  assert.equal(activityFor({ direction: 'credit', loanType: 'lent' }), null, 'a type on the wrong side fits nothing');
 
   assert.deepEqual(balanceStatus(500), { status: 'toReceive', amountPaise: 500 });
   assert.deepEqual(balanceStatus(-500), { status: 'toReturn', amountPaise: 500 });
@@ -273,4 +276,47 @@ test('day by day: spent, received, given and taken add up per day; returns are l
   for (const kind of ['spent', 'received', 'given', 'taken']) {
     assert.equal(fourth[kind].paise, 0, `${kind} on the 4th`);
   }
+});
+
+test('the form offers all six kinds; each choice fits its side', () => {
+  for (const [direction, kinds] of Object.entries(KIND_CHOICES)) {
+    assert.equal(kinds.length, 3);
+    for (const kind of kinds) {
+      assert.equal(ACTIVITIES.find((activity) => activity.key === kind.value).direction, direction, kind.label);
+    }
+  }
+  const values = [...KIND_CHOICES.debit, ...KIND_CHOICES.credit].map((kind) => kind.value);
+  assert.deepEqual(values, ['paid', 'gave', 'returned', 'received', 'took', 'back']);
+
+  assert.equal(typePickerFor({}), 'all', 'typed by hand: Paid | Received and the kind');
+  assert.equal(typePickerFor({ lockSide: true }), 'kind', 'a bank payment: only the kind');
+  assert.equal(typePickerFor({ lockPerson: true }), 'none', "money back from a person's page");
+  assert.equal(typePickerFor({ shopEntry: 'purchase' }), 'none');
+  assert.equal(typePickerFor({ shopEntry: 'payment', lockSide: true }), 'none');
+});
+
+test('money back offers only the people with money open on that side', () => {
+  const people = [
+    { person: 'Amit', netPaise: 150000 },
+    { person: 'Riya', netPaise: -200000 },
+    { person: 'Sam', netPaise: 0 },
+  ];
+  assert.deepEqual(openPeopleFor('lent_repaid', people), [{ name: 'Amit', amountPaise: 150000 }]);
+  assert.deepEqual(openPeopleFor('borrowed_repaid', people), [{ name: 'Riya', amountPaise: 200000 }]);
+  assert.deepEqual(openPeopleFor('lent', people), []);
+  assert.deepEqual(openPeopleFor(null, people), []);
+
+  // Editing "Amit gave back ₹500": its own ₹500 counts as open again.
+  const without = { merchant: ' amit ', loanType: 'lent_repaid', amountPaise: 50000 };
+  assert.deepEqual(openPeopleFor('lent_repaid', people, without), [{ name: 'Amit', amountPaise: 200000 }]);
+  // Editing Sam's settled return makes Sam open again.
+  const samBack = { merchant: 'Sam', loanType: 'lent_repaid', amountPaise: 30000 };
+  assert.deepEqual(openPeopleFor('lent_repaid', people, samBack), [
+    { name: 'Amit', amountPaise: 150000 },
+    { name: 'Sam', amountPaise: 30000 },
+  ]);
+  // An expense being edited changes nothing.
+  assert.deepEqual(openPeopleFor('lent_repaid', people, { merchant: 'Amit', loanType: null, amountPaise: 50000 }), [
+    { name: 'Amit', amountPaise: 150000 },
+  ]);
 });

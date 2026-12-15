@@ -3,19 +3,19 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
-import { INCOME } from '../../constants/categories';
 import { amountColor, colors, fontSize, spacing } from '../../constants/theme';
 import { createAccount } from '../../db/accounts';
 import { createCategory } from '../../db/categories';
+import { getPeopleBalances } from '../../db/people';
 import { suggestMerchants, suggestPurposes } from '../../db/suggestions';
-import { LOAN_TYPES, takesDueDate } from '../../domain/entryTypes';
-import { findSimilarPeople } from '../../domain/people';
+import { isReturnType, LOAN_TYPES, takesDueDate } from '../../domain/entryTypes';
+import { findSimilarPeople, openPeopleFor } from '../../domain/people';
 import { validateSplits } from '../../domain/split';
 import {
   ACTIVITIES,
   activityFor,
+  categoryAfterTypeChange,
   categoryIdForSave,
-  findCategory,
   pickableCategories,
   pickableCategoryId,
 } from '../../domain/transactionForm';
@@ -29,12 +29,21 @@ import { TextLink } from '../basics/TextLink';
 import { CategoryIconRow } from './CategoryIconRow';
 import { DetailLine } from './DetailLine';
 import { DueDateInput } from './DueDateInput';
-import { titleFor, typeChoicesFor } from './formChoices';
+import { parseAmountToPaise } from '../../utils/money';
+import { byName } from '../../utils/text';
+import { KIND_CHOICES, SIDE_CHOICES, titleFor, typePickerFor } from './formChoices';
 import { MoreDetailsCard } from './MoreDetailsCard';
+import { PersonLeftLine, PersonPicker } from './PersonPicker';
 import { SplitCard, SplitToggle } from './SplitCard';
 import { SuggestionChips } from './SuggestionChips';
 import { TemplateBar } from './TemplateBar';
 import { useTemplates } from './useTemplates';
+
+// The name line's label for money back.
+const RETURN_LABELS = { lent_repaid: 'Received from', borrowed_repaid: 'Paid back to' };
+
+// The big amount at the top (the same size as on the quick add sheet).
+const AMOUNT_FONT_SIZE = 40;
 
 // Room the fixed Save bar takes at the bottom of the screen.
 const SAVE_BAR_SPACE = 100;
@@ -43,24 +52,24 @@ const SAVE_BAR_SPACE = 100;
 const ERROR_KEY_FOR_FIELD = { amountText: 'amount', categoryId: 'category' };
 
 /**
- * The add/edit form: a big amount, then Paid | Received (or I gave | I took),
- * category icons (with "+ New"), a Details card (who, what for), a More details
- * card, and Save fixed at the bottom. Money received back and money returned
- * show their type as text instead.
+ * The add/edit form: a big amount, then Paid | Received and "What is it?"
+ * (Spent, Gave, Paid back / Income, Took, Got back), category icons
+ * (with "+ New"), a Details card (who, what for), a More details card, and Save
+ * fixed at the bottom. Where the form was opened only sets the starting type.
  *
  * categories: all categories. accounts: bank accounts ("+ New" adds one).
  * templates: an array (even empty) shows templates; Add passes it, Edit does not.
  * initialValues: the form to start with. submitLabel: the Save button's text.
  * onSubmit(values, split): saves and navigates away; if it throws, the error is shown and the form is kept.
- * onDelete: shows "Delete transaction" (Edit only).
- * lockPerson: the name cannot be changed (opened from a person's page).
+ * onDelete: shows "Delete entry" (Edit only).
+ * lockPerson: the name and the type cannot be changed (money back opened from a person's page).
  * amountHint: a line under the amount, such as what is left to return.
  * checkBeforeSave(values, split): database checks and questions; returns field errors or null
  * (an empty object keeps the form without showing an error, such as a closed question).
  * knownPeople: names already used for money given and taken, to ask "Same person as ...?".
  * mode: 'add' or 'edit', for the screen title.
  * allowSplit: offer "Split with someone" on an expense; split is { parts, loansCategoryId } or null.
- * lockType: the type is shown as text and cannot be switched (a bank SMS already says paid or received).
+ * lockSide: Paid | Received is hidden, only "What is it?" shows (a bank payment already says paid or received).
  */
 export function TransactionForm({
   categories,
@@ -76,7 +85,7 @@ export function TransactionForm({
   knownPeople = [],
   mode = 'add',
   allowSplit = false,
-  lockType = false,
+  lockSide = false,
 }) {
   const db = useSQLiteContext();
   const [form, setForm] = useState(initialValues);
@@ -86,10 +95,8 @@ export function TransactionForm({
   const [accountList, setAccountList] = useState(accounts);
   // A payment to a shop account keeps its type: it only lowers what is due there.
   const shopPayment = initialValues.shopEntry === 'payment';
-  // Decided once, from the entry the form starts with.
-  const [typeChoices] = useState(() =>
-    shopPayment || lockType ? null : typeChoicesFor(initialValues.loanType ?? null),
-  );
+  // How much of the type can change: 'none', 'kind' (only "What is it?") or 'all'.
+  const picker = typePickerFor({ shopEntry: initialValues.shopEntry, lockPerson, lockSide });
   // A ref updates instantly, unlike state, so a fast double tap cannot save twice.
   const savingRef = useRef(false);
   const { templateList, pickTemplate, confirmDeleteTemplate, saveFormAsTemplate } = useTemplates({
@@ -103,14 +110,16 @@ export function TransactionForm({
 
   const received = form.direction === 'credit';
   const loan = form.loanType ? LOAN_TYPES[form.loanType] : null;
-  // null for money received back / returned, which have no choice.
   const activity = activityFor(form);
+  const returning = isReturnType(form.loanType);
   const paying = activity?.key === 'paid';
   // Templates are saved expenses, so they only fit "Paid".
   const showTemplates = templates != null && paying;
-  const personLabel = loan ? "Person's name" : received ? 'Received from whom?' : 'Paid to whom?';
+  const personLabel =
+    RETURN_LABELS[form.loanType] ?? (loan ? "Person's name" : received ? 'Received from whom?' : 'Paid to whom?');
   // "Rahul" when "Rahul Kumar" exists: probably the same person, so offer the existing name.
-  const similarPeople = loan && !lockPerson ? findSimilarPeople(form.merchant, knownPeople) : [];
+  // (Not for money back: those offer only the people with money open, below.)
+  const similarPeople = loan && !returning && !lockPerson ? findSimilarPeople(form.merchant, knownPeople) : [];
   const splits = form.splits ?? [];
   const splitting = allowSplit && paying && splits.length > 0;
 
@@ -121,6 +130,22 @@ export function TransactionForm({
   );
   const merchantSuggestions = useAsyncValue(loadMerchantSuggestions, []);
   const purposeSuggestions = useAsyncValue(loadPurposeSuggestions, []);
+
+  // Money received back or returned: the people it can be for, with what is left.
+  // An entry being edited is left out, so its own amount counts as open again.
+  const loadBalances = useCallback(
+    () => (returning && !lockPerson ? getPeopleBalances(db) : Promise.resolve(null)),
+    [db, returning, lockPerson],
+  );
+  const balances = useAsyncValue(loadBalances, null);
+  const openPeople = balances
+    ? openPeopleFor(form.loanType, balances.people, {
+        merchant: initialValues.merchant,
+        loanType: initialValues.loanType,
+        amountPaise: parseAmountToPaise(initialValues.amountText).paise ?? 0,
+      })
+    : [];
+  const leftSide = form.loanType === 'lent_repaid' ? 'toReceive' : 'toReturn';
 
   function setFields(changes) {
     setForm((current) => ({ ...current, ...changes }));
@@ -135,15 +160,27 @@ export function TransactionForm({
 
   const setField = (field, value) => setFields({ [field]: value });
 
-  // A choice sets both the direction and the loan type.
-  // Money received starts in the Income category when none is chosen yet.
+  // A choice sets both the direction and the loan type. Moving money given or
+  // taken to an expense or income drops the hidden "Loans" category (you choose
+  // one; money received starts in Income).
   function changeActivity(key) {
+    if (key === activity?.key) {
+      return;
+    }
     const next = ACTIVITIES.find((candidate) => candidate.key === key);
     const changes = { direction: next.direction, loanType: next.loanType };
-    if (key === 'received' && form.categoryId == null) {
-      changes.categoryId = findCategory(categoryList, INCOME)?.id ?? null;
+    const categoryId = categoryAfterTypeChange(form.categoryId, next, categoryList);
+    if (categoryId !== form.categoryId) {
+      changes.categoryId = categoryId;
     }
     setFields(changes);
+  }
+
+  // Paid | Received starts that side as an expense or income.
+  function changeSide(direction) {
+    if (direction !== form.direction) {
+      changeActivity(direction === 'credit' ? 'received' : 'paid');
+    }
   }
 
   // Picking a remembered merchant or purpose also fills an empty category.
@@ -166,7 +203,7 @@ export function TransactionForm({
 
   async function handleCreateCategory(name) {
     const category = await createCategory(db, name);
-    setCategoryList((current) => [...current, category]);
+    setCategoryList((current) => [...current, category].sort(byName));
     return category;
   }
 
@@ -237,7 +274,7 @@ export function TransactionForm({
               value={form.amountText}
               onChangeText={(text) => setField('amountText', text)}
               placeholder="0"
-              placeholderTextColor={colors.border}
+              placeholderTextColor={colors.textMuted}
               keyboardType="decimal-pad"
               style={[styles.amount, { color: amountColor(form.direction) }]}
               accessibilityLabel={received ? 'Amount received in rupees' : 'Amount paid in rupees'}
@@ -260,12 +297,21 @@ export function TransactionForm({
         </View>
 
         <View style={styles.typeBlock}>
-          {typeChoices && activity ? (
-            <SegmentedControl options={typeChoices} value={activity.key} onChange={changeActivity} />
+          {picker === 'none' ? (
+            <Text style={styles.fixedType}>{fixedTypeText(form, loan, received)}</Text>
           ) : (
-            <Text style={styles.fixedType}>
-              {shopPayment ? `Payment to ${form.shopName}` : (loan?.choice ?? (received ? 'Received' : 'Paid'))}
-            </Text>
+            <>
+              {picker === 'all' ? (
+                <SegmentedControl options={SIDE_CHOICES} value={form.direction ?? 'debit'} onChange={changeSide} />
+              ) : null}
+              <Text style={styles.sectionLabel}>What is it?</Text>
+              <SegmentedControl
+                options={KIND_CHOICES[received ? 'credit' : 'debit']}
+                value={activity?.key}
+                onChange={changeActivity}
+                small
+              />
+            </>
           )}
           {errors.loanType ? <Text style={styles.error}>{errors.loanType}</Text> : null}
           {loan ? <Text style={styles.hint}>{loan.note}</Text> : null}
@@ -302,23 +348,40 @@ export function TransactionForm({
 
         <Card>
           <DetailLine label={personLabel} required={Boolean(loan)} error={errors.merchant}>
-            <TextInput
-              value={form.merchant}
-              onChangeText={(text) => setField('merchant', text)}
-              placeholder={loan ? "Person's name" : 'Shop or person'}
-              placeholderTextColor={colors.textMuted}
-              maxLength={80}
-              editable={!lockPerson}
-              style={[styles.detailInput, lockPerson && styles.locked]}
-              accessibilityLabel={personLabel}
-            />
-            {lockPerson ? null : (
+            {/* Money back: pick one of the people with money open (no typing). */}
+            {returning && !lockPerson ? (
+              balances ? (
+                <PersonPicker
+                  people={openPeople}
+                  value={form.merchant}
+                  onChange={(name) => setField('merchant', name)}
+                  side={leftSide}
+                />
+              ) : (
+                <Text style={[styles.detailInput, styles.locked]}>{form.merchant}</Text>
+              )
+            ) : (
+              <TextInput
+                value={form.merchant}
+                onChangeText={(text) => setField('merchant', text)}
+                placeholder={loan ? "Person's name" : 'Shop or person'}
+                placeholderTextColor={colors.textMuted}
+                maxLength={80}
+                editable={!lockPerson}
+                style={[styles.detailInput, lockPerson && styles.locked]}
+                accessibilityLabel={personLabel}
+              />
+            )}
+            {lockPerson || returning ? null : (
               <SuggestionChips
                 label="Use name"
                 suggestions={merchantSuggestions}
                 onPick={(suggestion) => pickSuggestion('merchant', suggestion)}
               />
             )}
+            {returning && !lockPerson && balances ? (
+              <PersonLeftLine people={openPeople} value={form.merchant} side={leftSide} />
+            ) : null}
             {similarPeople.length > 0 ? (
               <View style={styles.similar}>
                 <Text style={styles.similarText}>
@@ -370,7 +433,7 @@ export function TransactionForm({
         />
 
         {showTemplates ? <TextLink label="Save as template" onPress={saveFormAsTemplate} disabled={saving} /> : null}
-        {onDelete ? <Button label="Delete transaction" variant="danger" onPress={onDelete} disabled={saving} /> : null}
+        {onDelete ? <Button label="Delete entry" variant="danger" onPress={onDelete} disabled={saving} /> : null}
       </KeyboardAwareScrollView>
 
       {/* Save stays visible at the bottom, however long the form is, and rides on top of the keyboard. */}
@@ -381,13 +444,24 @@ export function TransactionForm({
   );
 }
 
+/** The type as text, when it cannot be changed. */
+function fixedTypeText(form, loan, received) {
+  if (form.shopEntry === 'payment') {
+    return `Payment to ${form.shopName}`;
+  }
+  if (form.shopEntry === 'purchase') {
+    return `Pay later at ${form.shopName}`;
+  }
+  return loan?.choice ?? (received ? 'Received' : 'Paid');
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   // Room at the end so the fixed Save bar never covers the last field.
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: SAVE_BAR_SPACE + 20 },
   amountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.sm },
   rupee: { fontSize: fontSize.xxl, fontWeight: '600', marginRight: spacing.xs },
-  amount: { fontSize: 40, fontWeight: '700', minWidth: 80, textAlign: 'center' },
+  amount: { fontSize: AMOUNT_FONT_SIZE, fontWeight: '700', minWidth: 80, textAlign: 'center' },
   centered: { textAlign: 'center' },
   splitToggle: { marginTop: spacing.sm },
   typeBlock: { gap: spacing.sm },
@@ -396,7 +470,7 @@ const styles = StyleSheet.create({
   error: { fontSize: fontSize.sm, color: colors.danger },
   required: { color: colors.danger },
   section: { gap: spacing.sm },
-  sectionLabel: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
+  sectionLabel: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted },
   detailInput: { flex: 1, textAlign: 'right', fontSize: fontSize.md, color: colors.text, paddingVertical: spacing.sm },
   locked: { color: colors.textMuted },
   similar: { gap: spacing.sm },

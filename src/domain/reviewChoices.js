@@ -2,12 +2,27 @@
 // choices: { types, categories, shops }, each a map of item id -> what you picked on the card.
 // data: { categories, shopAccounts }, as loaded for the screen.
 
-import { maxReturnPaise, remainingText } from './people.js';
+import { maxReturnPaise } from './people.js';
 import { shopPaymentValues } from './shopAccounts.js';
-import { categoryIdForSave } from './transactionForm.js';
+import { SHOP_LABEL, activitiesFor, categoryIdForSave } from './transactionForm.js';
+import { formatINR } from '../utils/money.js';
 import { paymentSourceText } from '../utils/sourceApps.js';
 
-/** The entry a bank payment becomes on Add. loanType when you chose I gave, Returned and so on. */
+// "What is this?" as a choice bar, with the same words as the add form.
+// `none` stands for a normal expense or income (no loan type).
+const typeChoices = (direction) =>
+  activitiesFor(direction).map(({ loanType, label }) => ({ value: loanType ?? 'none', label }));
+
+export const TYPE_CHOICES = {
+  debit: typeChoices('debit'),
+  credit: typeChoices('credit'),
+};
+
+// Paying a shop account (tea taken now, paid later). Offered for money paid,
+// once you have a shop account.
+export const SHOP_CHOICE = { value: 'shop', label: SHOP_LABEL };
+
+/** The entry a bank payment becomes on Add. loanType when you chose Gave, Paid back and so on. */
 export function detectedToTransaction(detected, categoryId, loanType = null) {
   return {
     amountPaise: detected.amountPaise,
@@ -73,7 +88,7 @@ export function transactionFor(item, choices, data) {
 }
 
 /**
- * True when "Add all" can save it without a question. Possible duplicates,
+ * True when it can be ticked and added with others, without a question. Possible duplicates,
  * payments that may match an entry you typed by hand,
  * missing names, money back and shop payments need a check one at a time.
  */
@@ -95,8 +110,9 @@ export function suggestionNote(item, choices, data) {
   if (!suggestion || loanTypeOf(item, choices, data) !== suggestion.loanType) {
     return null;
   }
-  const remaining = remainingText(suggestion.person.netPaise);
+  const { person, netPaise } = suggestion.person;
+  const left = formatINR(Math.abs(netPaise));
   return suggestion.loanType === 'lent_repaid'
-    ? `${suggestion.person.person} has ${remaining}, so this is marked as Money received back. Change it if needed.`
-    : `You have ${remaining} to ${suggestion.person.person}, so this is marked as Money returned. Change it if needed.`;
+    ? `${person} has ${left} left. Marked as Got back.`
+    : `You have ${left} left to return to ${person}. Marked as Paid back.`;
 }

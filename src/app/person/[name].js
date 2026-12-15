@@ -11,6 +11,7 @@ import { Button } from '../../components/basics/Button';
 import { Card } from '../../components/basics/Card';
 import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
 import { TextField } from '../../components/basics/TextField';
+import { ICONS, OutlineIcon } from '../../components/icons/icons';
 import { PersonIcon } from '../../components/sections/PersonIcon';
 import { PersonStatementHeader, PersonStatementRow } from '../../components/sections/PersonStatementRow';
 import { PersonSummaryCard } from '../../components/sections/PersonSummaryCard';
@@ -32,18 +33,27 @@ import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
 import { syncReturnReminders } from '../../services/returnReminders';
 import { showError, showMessage } from '../../utils/notify';
-import { cleanName, initials, plural } from '../../utils/text';
+import { formatINR } from '../../utils/money';
+import { cleanName, initials } from '../../utils/text';
 
 const sameName = (a, b) => personKey(a) === personKey(b);
 
-/** A round action button with a symbol and a small label; `primary` fills it teal. */
-function RoundAction({ label, symbol, primary, onPress }) {
+/**
+ * A round action button with an icon and a label under it, like the kind
+ * buttons on a waiting payment; `primary` fills it teal.
+ */
+function RoundAction({ label, icon, primary, onPress }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.roundAction}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.roundAction, pressed && styles.pressed]}
+    >
       <View style={[styles.roundCircle, primary && styles.roundCirclePrimary]}>
-        <Text style={[styles.roundSymbol, primary && styles.roundSymbolPrimary]}>{symbol}</Text>
+        <OutlineIcon draw={icon} color={primary ? colors.onPrimary : colors.textMuted} size={22} strokeWidth={1.8} />
       </View>
-      <Text style={styles.roundLabel}>{label}</Text>
+      <Text style={[styles.roundLabel, primary && styles.roundLabelPrimary]}>{label}</Text>
     </Pressable>
   );
 }
@@ -219,7 +229,7 @@ export default function PersonScreen() {
               {part.paise > 0 ? (
                 <Amount paise={part.paise} direction={part.direction} />
               ) : (
-                <Text style={styles.zero}>₹0</Text>
+                <Text style={styles.zero}>{formatINR(0)}</Text>
               )}
             </View>
           ))}
@@ -229,15 +239,18 @@ export default function PersonScreen() {
       <View style={styles.roundActions}>
         {returnType ? (
           <RoundAction
-            label="Record"
-            symbol="+"
+            // Money coming back to you, or money you pay back.
+            label={balance.status === 'toReceive' ? 'Got back' : 'Paid back'}
+            icon={ICONS.back}
             primary
             onPress={() => openNewEntry(returnType, balance.amountPaise)}
           />
         ) : null}
-        {balance.status === 'toReceive' ? <RoundAction label="Remind" symbol="✉" onPress={sendReminder} /> : null}
-        <RoundAction label="Gave more" symbol="↗" onPress={() => openNewEntry('lent')} />
-        <RoundAction label="Took more" symbol="↙" onPress={() => openNewEntry('borrowed')} />
+        {balance.status === 'toReceive' ? (
+          <RoundAction label="Remind" icon={ICONS.envelope} onPress={sendReminder} />
+        ) : null}
+        <RoundAction label="Gave more" icon={ICONS.people} onPress={() => openNewEntry('lent')} />
+        <RoundAction label="Took more" icon={ICONS.download} onPress={() => openNewEntry('borrowed')} />
       </View>
 
       {renaming ? (
@@ -257,8 +270,7 @@ export default function PersonScreen() {
             />
             {nameError ? <Text style={styles.error}>{nameError}</Text> : null}
             <Text style={styles.muted}>
-              Changes the name on all {plural(entries.length, 'entry', 'entries')} with this person. Type the name of
-              someone already in your list to combine the two.
+              {`${entries.length === 1 ? 'Renames 1 entry' : `Renames all ${entries.length} entries`}. Use an existing name to combine.`}
             </Text>
             <View style={styles.renameButtons}>
               <Button label="Cancel" variant="secondary" onPress={() => setRenaming(false)} style={styles.flex} />
@@ -272,17 +284,18 @@ export default function PersonScreen() {
 
       <Card title="Statement">
         <PersonStatementHeader />
-        {statement.map((entry) => (
+        {statement.map((entry, index) => (
           <PersonStatementRow
             key={entry.id}
             entry={entry}
             remainingText={leftText(remainingAfter[entry.id])}
+            last={index === statement.length - 1}
             onEdit={() => router.push({ pathname: '/transaction/[id]', params: { id: entry.id } })}
             onDelete={() => deleteWithConfirm(entry)}
           />
         ))}
       </Card>
-      <Text style={styles.hint}>Tip: swipe a statement row right to edit it, or left to delete it.</Text>
+      <Text style={styles.hint}>Swipe right to edit, left to delete.</Text>
     </KeyboardAwareScrollView>
   );
 }
@@ -345,21 +358,18 @@ const styles = StyleSheet.create({
   tile: { flex: 1, gap: 2, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.background },
   // Round actions.
   roundActions: { flexDirection: 'row', justifyContent: 'space-around' },
-  roundAction: { alignItems: 'center', gap: spacing.xs, minWidth: 64 },
+  roundAction: { alignItems: 'center', gap: 6, minWidth: 64 },
   roundCircle: {
-    width: 44,
-    height: 44,
+    width: 52,
+    height: 52,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    backgroundColor: colors.background,
   },
-  roundCirclePrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
-  roundSymbol: { fontSize: fontSize.lg, color: colors.primary },
-  roundSymbolPrimary: { color: colors.onPrimary },
-  roundLabel: { fontSize: fontSize.xs, color: colors.text },
+  roundCirclePrimary: { backgroundColor: colors.primary },
+  roundLabel: { fontSize: fontSize.sm, color: colors.textMuted },
+  roundLabelPrimary: { color: colors.primary, fontWeight: '700' },
   // Rename.
   renameBody: { gap: spacing.md },
   renameButtons: { flexDirection: 'row', gap: spacing.md },

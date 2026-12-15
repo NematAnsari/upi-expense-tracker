@@ -7,13 +7,15 @@ import { Card } from '../basics/Card';
 import { TextField } from '../basics/TextField';
 import { CategoryIconRow } from '../form/CategoryIconRow';
 import { colors, fontSize, spacing } from '../../constants/theme';
-import { formatINR, parseAmountToPaise } from '../../utils/money';
 
-/** The note under "Already due" on a new account, with the typed amount once it is valid. */
-function carriedOverNote(openingText) {
-  const opening = openingText.trim() ? parseAmountToPaise(openingText) : null;
-  const carried = opening && !opening.error ? ` (${formatINR(opening.paise)} carried over)` : '';
-  return `Pending amount at the shop today, before using the app. It is not counted as spending${carried}.`;
+/** A field's label, with a red * when it is needed. */
+function Label({ text, required = false }) {
+  return (
+    <Text style={styles.label}>
+      {text}
+      {required ? <Text style={styles.required}> *</Text> : null}
+    </Text>
+  );
 }
 
 /** values: { name, categoryId, usualText, openingText }; onChange(field, value). */
@@ -32,7 +34,7 @@ export function ShopAccountForm({
   return (
     <Card title={isNew ? 'New shop account' : 'Edit account'}>
       <View style={styles.form}>
-        <Text style={styles.label}>{isNew ? 'Shop name *' : 'Shop name'}</Text>
+        <Label text="Shop name" required={isNew} />
         <TextField
           value={values.name}
           onChangeText={(text) => onChange('name', text)}
@@ -43,7 +45,7 @@ export function ShopAccountForm({
         />
         {isNew ? (
           <>
-            <Text style={styles.label}>Category *</Text>
+            <Label text="Category" required />
             <CategoryIconRow
               categories={categories}
               selectedId={values.categoryId}
@@ -52,7 +54,7 @@ export function ShopAccountForm({
             />
           </>
         ) : null}
-        <Text style={styles.label}>Usual amount</Text>
+        <Label text="Usual amount" />
         <TextField
           value={values.usualText}
           onChangeText={(text) => onChange('usualText', text)}
@@ -60,7 +62,7 @@ export function ShopAccountForm({
           keyboardType="decimal-pad"
           accessibilityLabel="Usual amount in rupees"
         />
-        <Text style={styles.label}>{isNew ? 'Already due (from your diary)' : 'Already due when you started'}</Text>
+        <Label text={isNew ? 'Already due (from your diary)' : 'Already due when you started'} />
         <TextField
           value={values.openingText}
           onChangeText={(text) => onChange('openingText', text)}
@@ -68,7 +70,7 @@ export function ShopAccountForm({
           keyboardType="decimal-pad"
           accessibilityLabel={isNew ? 'Amount already due in rupees' : 'Amount already due when you started, in rupees'}
         />
-        {isNew ? <Text style={styles.hint}>{carriedOverNote(values.openingText)}</Text> : null}
+        {isNew ? <Text style={styles.hint}>Due before you started. Not counted as spending.</Text> : null}
         {error ? (
           <Text style={styles.error} accessibilityLiveRegion="polite">
             {error}
@@ -87,7 +89,8 @@ export function ShopAccountForm({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   form: { gap: spacing.sm },
-  label: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text, marginTop: spacing.xs },
+  label: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted, marginTop: spacing.xs },
+  required: { color: colors.danger },
   hint: { fontSize: fontSize.sm, color: colors.textMuted },
   error: { fontSize: fontSize.sm, color: colors.danger },
   buttons: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },

@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   // Lines 1 and 2 are left / right pairs so the right side lines up.
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   title: { flex: 1, fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  category: { flex: 1, fontSize: fontSize.xs, fontWeight: '500', color: colors.textMuted },
-  meta: { fontSize: fontSize.xs, color: colors.textMuted },
+  category: { flex: 1, fontSize: fontSize.sm, fontWeight: '500', color: colors.textMuted },
+  meta: { fontSize: fontSize.sm, color: colors.textMuted },
   subtitle: { fontSize: fontSize.sm, color: colors.textMuted },
 });

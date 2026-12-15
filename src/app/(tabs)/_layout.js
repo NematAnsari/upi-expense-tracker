@@ -15,7 +15,7 @@ function GivenTakenInfo() {
       onPress={() =>
         Alert.alert(
           'Money given and taken',
-          'Not counted as spending or income. It only shows what people have to return to you, and what you have to return to them.',
+          'Not spending or income. Shows what people will return to you, and what you will return.',
         )
       }
       style={({ pressed }) => [styles.info, pressed && styles.pressed]}

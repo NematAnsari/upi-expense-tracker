@@ -3,8 +3,8 @@ import { isBuiltInCategory } from '../domain/manageCategories.js';
 import { validateCategoryName } from '../domain/validation.js';
 
 /**
- * All categories in their display order. `lastUsedAt` is when an expense in
- * that category was last entered (null if never), used to show recent ones first.
+ * All categories, A to Z (ignoring case). `lastUsedAt` is when an expense in
+ * that category was last entered (null if never).
  * `isHidden` ones are left out of the pickers (see pickableCategories);
  * `isDefault` and `sortOrder` tell which default a renamed category was.
  */
@@ -15,7 +15,7 @@ export async function listCategories(db) {
      FROM categories c
      LEFT JOIN transactions t ON t.category_id = c.id
      GROUP BY c.id, c.name
-     ORDER BY c.sort_order, c.name`,
+     ORDER BY c.name COLLATE NOCASE`,
   );
 }
 
@@ -33,12 +33,12 @@ export async function listCategoriesToManage(db) {
        (SELECT COUNT(*) FROM shop_accounts s WHERE s.category_id = c.id) AS shops
      FROM categories c
      WHERE c.name <> ?
-     ORDER BY c.sort_order, c.name`,
+     ORDER BY c.name COLLATE NOCASE`,
     [LOANS_CATEGORY],
   );
 }
 
-/** Adds a custom category at the end of the list. Returns { id, name, lastUsedAt }. */
+/** Adds a custom category (lists show it in A to Z order). Returns { id, name, lastUsedAt }. */
 export async function createCategory(db, rawName) {
   const { name, error } = validateCategoryName(rawName);
   if (error) {

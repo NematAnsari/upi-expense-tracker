@@ -169,9 +169,13 @@ export default function CategoriesScreen() {
       {tab === 'categories' ? (
         <>
           <Text style={styles.muted}>
-            Tap a category to rename, hide, merge or delete it. Hidden ones stay on their entries.
+            Add a category, or tap one to rename, hide, merge or delete it. Hidden ones stay on their entries.
           </Text>
-          <CategoryManageList categories={data.manage} onOpen={(category) => setOpenCategoryId(category.id)} />
+          <CategoryManageList
+            categories={data.manage}
+            onOpen={(category) => setOpenCategoryId(category.id)}
+            onAdd={addCategory}
+          />
         </>
       ) : (
         <TemplateManageList templates={data.templates} onOpen={(template) => setOpenTemplateId(template.id)} />

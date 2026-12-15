@@ -51,6 +51,8 @@ export const spacing = {
 export const radius = {
   sm: 8,
   md: 12,
+  // White cards on the grey background (no border).
+  card: 18,
   pill: 999,
 };
 

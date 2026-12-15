@@ -28,15 +28,15 @@ function useAddAndPaySheets(account, onChanged) {
     setSheet(kind);
   }
 
-  async function addPurchase(amountPaise, method, occurredAt) {
-    await addShopPurchase(db, account.id, amountPaise, occurredAt);
+  async function addPurchase(amountPaise, method, occurredAt, purpose) {
+    await addShopPurchase(db, account.id, amountPaise, occurredAt, purpose);
     setSheet(null);
     showMessage(`Added ${formatINR(amountPaise)} at ${account.name}`);
     onChanged();
     return null;
   }
 
-  async function pay(amountPaise, method, occurredAt) {
+  async function pay(amountPaise, method, occurredAt, purpose) {
     const tooMuch = await checkShopPayment(db, account.id, amountPaise);
     if (tooMuch) {
       return tooMuch;
@@ -44,7 +44,7 @@ function useAddAndPaySheets(account, onChanged) {
     await addShopPayment(db, account, {
       amountPaise,
       accountId: null,
-      purpose: null,
+      purpose,
       occurredAt,
       paymentMethod: method,
       reference: null,
@@ -65,6 +65,8 @@ function useAddAndPaySheets(account, onChanged) {
         note="Counted as spending today. Paid later from this account."
         initialAmountText={usualPaise ? paiseToInputString(usualPaise) : ''}
         withDate
+        withPurpose
+        purposeHint="For example: tea, biscuits"
         submitLabel="Add"
         onSubmit={addPurchase}
         onClose={() => setSheet(null)}
@@ -77,6 +79,8 @@ function useAddAndPaySheets(account, onChanged) {
         initialAmountText={paiseToInputString(account.duePaise)}
         withMethod
         withDate
+        withPurpose
+        purposeHint="For example: October bill"
         submitLabel="Pay"
         onSubmit={pay}
         onClose={() => setSheet(null)}
@@ -189,9 +193,7 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.md,
     paddingRight: spacing.sm,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderRadius: radius.card,
   },
   stripMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
   stripAdd: { minWidth: 84, minHeight: 40, paddingHorizontal: spacing.md },
@@ -199,9 +201,7 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     padding: spacing.lg,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderRadius: radius.card,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   heroAmount: { alignItems: 'center', gap: 2 },

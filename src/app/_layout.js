@@ -19,6 +19,10 @@ import { runAutoBackupIfDue } from '../services/autoBackup';
 import { syncAutoBackupTask } from '../services/autoBackupTask';
 import { setupReminderTaps, syncReturnReminders } from '../services/returnReminders';
 
+// A screen opened straight from a notification or link (Review payments, a
+// person's page) gets the tabs underneath it, so it has a back button.
+export const unstable_settings = { anchor: '(tabs)' };
+
 // Keep the splash up until the database is open, so there is no blank flash. It fades out by itself.
 SplashScreen.preventAutoHideAsync();
 

@@ -107,7 +107,7 @@ export async function createShopAccount(db, { name, categoryId, usualAmountPaise
  * One tea (or anything taken) on the account: spending today, not paid yet.
  * The amount becomes the one filled in next time.
  */
-export async function addShopPurchase(db, accountId, amountPaise, occurredAt = Date.now()) {
+export async function addShopPurchase(db, accountId, amountPaise, occurredAt = Date.now(), purpose = null) {
   const account = await db.getFirstAsync(`${SELECT_SHOP} WHERE s.id = ?`, [accountId]);
   if (!account) {
     throw new Error('This shop account no longer exists.');
@@ -119,7 +119,7 @@ export async function addShopPurchase(db, accountId, amountPaise, occurredAt = D
       direction: 'debit',
       loanType: null,
       accountId: null,
-      purpose: null,
+      purpose: purpose?.trim() || null,
       categoryId: account.categoryId,
       occurredAt,
       // Not paid yet: "Other" keeps it out of UPI, cash and card filters.

@@ -20,10 +20,8 @@ export function Card({ title, children, style }) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: radius.card,
     padding: spacing.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   header: {
     flexDirection: 'row',
@@ -31,5 +29,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: spacing.md,
   },
-  title: { fontSize: fontSize.lg, fontWeight: '600', color: colors.text },
+  title: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted },
 });

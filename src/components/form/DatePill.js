@@ -38,6 +38,8 @@ export function DatePill({ text, spokenLabel, onPress, empty = false }) {
 const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   pill: {
+    minHeight: 36,
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,

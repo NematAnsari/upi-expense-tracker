@@ -35,7 +35,8 @@ export function DueDateInput({ value, minimumMs, onChange }) {
           accessibilityRole="button"
           accessibilityLabel="Remove the return by date"
           onPress={() => onChange(null)}
-          hitSlop={8}
+          hitSlop={4}
+          style={styles.clearBox}
         >
           <Text style={styles.clear}>✕</Text>
         </Pressable>
@@ -46,5 +47,6 @@ export function DueDateInput({ value, minimumMs, onChange }) {
 
 const styles = StyleSheet.create({
   due: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm },
+  clearBox: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   clear: { fontSize: fontSize.sm, color: colors.textMuted },
 });

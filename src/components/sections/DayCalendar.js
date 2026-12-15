@@ -1,5 +1,6 @@
-// Reports "Day by day": the month as a calendar for Spent, Received, Given or
-// Taken. Bigger days are a deeper teal; tap a day to see its four totals.
+// Reports "Days": the month as a calendar for Spent, Received, Given or
+// Taken. Bigger days are a deeper shade of that total's color (red spent,
+// green received, blue-grey given and taken); tap a day to see its four totals.
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fontSize, radius, spacing } from '../../constants/theme';
@@ -10,12 +11,12 @@ import { Amount } from '../basics/Amount';
 import { Card } from '../basics/Card';
 import { TextLink } from '../basics/TextLink';
 
-/** The four day totals: name, money color and the word for one entry. */
+/** The four day totals: name, money color, calendar shade and the word for one entry. */
 export const DAY_KINDS = {
-  spent: { label: 'Spent', direction: 'debit', one: 'expense', many: 'expenses' },
-  received: { label: 'Received', direction: 'credit', one: 'payment', many: 'payments' },
-  given: { label: 'Given', direction: 'debit', one: 'time', many: 'times' },
-  taken: { label: 'Taken', direction: 'credit', one: 'time', many: 'times' },
+  spent: { label: 'Spent', direction: 'debit', shade: colors.expense, one: 'expense', many: 'expenses' },
+  received: { label: 'Received', direction: 'credit', shade: colors.income, one: 'payment', many: 'payments' },
+  given: { label: 'Given', direction: 'debit', shade: colors.people, one: 'time', many: 'times' },
+  taken: { label: 'Taken', direction: 'credit', shade: colors.people, one: 'time', many: 'times' },
 };
 export const DAY_KIND_OPTIONS = Object.entries(DAY_KINDS).map(([value, { label }]) => ({ value, label }));
 
@@ -31,6 +32,12 @@ function compactINR(paise) {
     return `₹${(rupees / 1000).toFixed(1).replace(/\.0$/, '')}k`;
   }
   return `₹${Math.round(rupees)}`;
+}
+
+/** "#C62828" at 40% as "rgba(198, 40, 40, 0.4)". */
+function tint(hex, alpha) {
+  const value = parseInt(hex.slice(1), 16);
+  return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
 }
 
 const entriesText = (total, kind) => plural(total.count, DAY_KINDS[kind].one, DAY_KINDS[kind].many);
@@ -105,7 +112,7 @@ export function DayCalendar({ days, kind, selected, onSelect, onOpenDay }) {
               <View
                 style={[
                   styles.day,
-                  day[kind].paise > 0 && { backgroundColor: `rgba(15, 118, 110, ${0.12 + share * 0.6})` },
+                  day[kind].paise > 0 && { backgroundColor: tint(DAY_KINDS[kind].shade, 0.12 + share * 0.6) },
                   day.startMs === selected && styles.picked,
                 ]}
               >
@@ -124,9 +131,7 @@ export function DayCalendar({ days, kind, selected, onSelect, onOpenDay }) {
         <View style={styles.divider}>
           <DayDetail day={picked} onOpenDay={onOpenDay} />
         </View>
-      ) : (
-        <Text style={styles.tapHint}>Tap a day to see all its totals</Text>
-      )}
+      ) : null}
     </Card>
   );
 }
@@ -146,9 +151,8 @@ const styles = StyleSheet.create({
   },
   picked: { borderWidth: 2, borderColor: colors.text },
   dayNumber: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
-  dayAmount: { fontSize: 10, color: colors.text },
+  dayAmount: { fontSize: fontSize.xs, color: colors.text },
   onDark: { color: colors.onPrimary },
-  tapHint: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', marginTop: spacing.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   detail: { paddingVertical: spacing.md, gap: spacing.xs },
   detailTitle: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },

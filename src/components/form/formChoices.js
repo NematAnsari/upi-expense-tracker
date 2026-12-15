@@ -1,30 +1,34 @@
 // The type choice and screen title of the add/edit form.
 
-import { takesDueDate } from '../../domain/entryTypes';
+import { activitiesFor } from '../../domain/transactionForm.js';
 
-// The two choices the form offers, decided by where it was opened (see typeChoicesFor).
-const TYPE_CHOICES = {
-  expenses: [
-    { value: 'paid', label: 'Paid' },
-    { value: 'received', label: 'Received' },
-  ],
-  people: [
-    { value: 'gave', label: 'I gave' },
-    { value: 'took', label: 'I took' },
-  ],
+// First row: which way the money went.
+export const SIDE_CHOICES = [
+  { value: 'debit', label: 'Paid' },
+  { value: 'credit', label: 'Received' },
+];
+
+// Second row, "What is it?": the three kinds for that side. Values are ACTIVITIES keys
+// (domain/transactionForm.js), with the same words as the Review and Payment
+// detection cards: Spent, Gave, Paid back / Income, Took, Got back.
+const kindChoices = (direction) => activitiesFor(direction).map(({ key, label }) => ({ value: key, label }));
+
+export const KIND_CHOICES = {
+  debit: kindChoices('debit'),
+  credit: kindChoices('credit'),
 };
 
 /**
- * The choices that fit the entry the form starts with: an expense or income
- * gets Paid | Received, money given or taken gets I gave | I took, and money
- * received back or returned gets none (null; its type is shown as text).
+ * How much of the type the form lets you change:
+ * 'none': shown as text (a shop entry, or money back opened from a person's page),
+ * 'kind': only "What is it?" (a bank payment: the bank already says paid or received),
+ * 'all': Paid | Received and "What is it?".
  */
-export function typeChoicesFor(loanType) {
-  if (loanType == null) {
-    return TYPE_CHOICES.expenses;
+export function typePickerFor({ shopEntry, lockPerson, lockSide }) {
+  if (shopEntry || lockPerson) {
+    return 'none';
   }
-  // I gave and I took are the types that take a return date.
-  return takesDueDate(loanType) ? TYPE_CHOICES.people : null;
+  return lockSide ? 'kind' : 'all';
 }
 
 // The screen title follows what is selected, so it always says what you are saving.

@@ -2,7 +2,19 @@
 // database code here, so they can be tested on their own.
 
 import { colors } from '../constants/theme.js';
-import { formatINRShort } from '../utils/money.js';
+import { formatINRShort, parseAmountToPaise } from '../utils/money.js';
+
+/**
+ * What a limit box means: empty, or 0 (₹0, 0.00), is no limit ({ paise: null });
+ * anything else must be a valid amount. Returns { paise } or { error }.
+ */
+export function parseLimit(text) {
+  const cleaned = String(text ?? '').replace(/[\s,₹]/g, '');
+  if (cleaned === '' || /^0*\.?0*$/.test(cleaned)) {
+    return { paise: null };
+  }
+  return parseAmountToPaise(cleaned);
+}
 
 // From this share of the limit on, a budget turns amber.
 const NEAR_SHARE = 0.8;

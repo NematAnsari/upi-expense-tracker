@@ -7,6 +7,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import {
+  AmountFilter,
   ChoiceRow,
   countFilters,
   FilterSheet,
@@ -36,10 +37,8 @@ import { getDashboardData } from '../../db/reports';
 import { listRepeatingEntries, listRepeatingMonths, markRepeatingSkipped, unskipRepeating } from '../../db/repeating';
 import { listShopAccounts } from '../../db/shopAccounts';
 import { listTransactions } from '../../db/transactions';
-import { getPeopleBalances } from '../../db/people';
+import { amountBounds, inAmountBounds, isAmountOn, NO_AMOUNT } from '../../domain/amountFilter';
 import { budgetRings } from '../../domain/budgets';
-import { LEFT_TEXT } from '../../domain/people';
-import { overdueReturnItems } from '../../domain/returnReminders';
 import { addedSummary, repeatingMonthRows } from '../../domain/repeating';
 import { groupRepeats } from '../../domain/repeats';
 import { pickableCategories } from '../../domain/transactionForm';
@@ -48,7 +47,7 @@ import { useFocusQuery } from '../../hooks/useFocusQuery';
 import { getDaysSinceLastMessage, syncDetectedPayments } from '../../services/detection';
 import { syncReturnReminders } from '../../services/returnReminders';
 import { daysBetween, formatMonthLabel, getMonthKey, getMonthRange } from '../../utils/dates';
-import { formatINR, formatINRShort } from '../../utils/money';
+import { formatINR } from '../../utils/money';
 import { showError } from '../../utils/notify';
 import { plural } from '../../utils/text';
 
@@ -94,6 +93,7 @@ export default function ExpensesScreen() {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('latest');
   const [paymentFilters, setPaymentFilters] = useState(NO_FILTERS);
+  const [amount, setAmount] = useState(NO_AMOUNT);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const loader = useCallback(async () => {
@@ -114,7 +114,6 @@ export default function ExpensesScreen() {
       budgets,
       repeatingEntries,
       repeatingMonths,
-      balances,
     ] = await Promise.all([
       getDashboardData(db, monthKey),
       countPendingDetected(db),
@@ -129,7 +128,6 @@ export default function ExpensesScreen() {
       getBudgetProgress(db, monthKey),
       listRepeatingEntries(db),
       listRepeatingMonths(db, [thisMonth]),
-      getPeopleBalances(db),
     ]);
     // Entries may have changed since the last visit: keep the return by reminders up to date.
     syncReturnReminders(db);
@@ -150,7 +148,6 @@ export default function ExpensesScreen() {
       rings: budgetRings(budgets),
       repeatingRows,
       repeatingMonth: thisMonth,
-      overdue: overdueReturnItems(balances.people, Date.now()),
     };
   }, [db, monthKey]);
   const { data, error, reload } = useFocusQuery(loader);
@@ -210,7 +207,7 @@ export default function ExpensesScreen() {
       return (
         <EmptyState
           title="No expenses or income yet"
-          message={`Nothing paid or received in ${formatMonthLabel(monthKey)}. Tap + on a box above to add one.`}
+          message={`Nothing paid or received in ${formatMonthLabel(monthKey)}. Tap + above to add one.`}
         />
       );
     }
@@ -220,7 +217,7 @@ export default function ExpensesScreen() {
           title="Nothing found"
           message="No entries match these filters this month."
           actionLabel="Clear filters"
-          onAction={() => setPaymentFilters(NO_FILTERS)}
+          onAction={clearSheet}
         />
       );
     }
@@ -250,18 +247,21 @@ export default function ExpensesScreen() {
 
   // Filtered on the phone, so typing in search is instant. The sheet's filters
   // come first, so the tab counts follow them.
-  const filterCount = countFilters(paymentFilters);
+  const filterCount = countFilters(paymentFilters) + (isAmountOn(amount) ? 1 : 0);
+  const bounds = amountBounds(amount);
   const filteredEntries = (data?.entries ?? []).filter(
     (entry) =>
       (paymentFilters.categoryId == null || entry.categoryId === paymentFilters.categoryId) &&
       (paymentFilters.paymentMethod == null || entry.paymentMethod === paymentFilters.paymentMethod) &&
-      (paymentFilters.accountId == null || entry.accountId === paymentFilters.accountId),
+      (paymentFilters.accountId == null || entry.accountId === paymentFilters.accountId) &&
+      inAmountBounds(entry.amountPaise, bounds),
   );
   // Tapping the selected choice again clears that filter.
   const toggleFilter = (key, value) =>
     setPaymentFilters((current) => ({ ...current, [key]: current[key] === value ? null : value }));
   function clearSheet() {
     setPaymentFilters(NO_FILTERS);
+    setAmount(NO_AMOUNT);
     setSort('latest');
   }
   const entriesInTab = (name) =>
@@ -285,7 +285,7 @@ export default function ExpensesScreen() {
     label: `${label} (${entriesInTab(value).length})`,
   }));
   const shownCountText = plural(shownEntries.length, 'entry', 'entries');
-  const quietText = `No bank SMS read for ${data?.quietDays} days`;
+  const quietText = `No bank SMS for ${data?.quietDays} days`;
 
   const header = (
     <View style={styles.header}>
@@ -336,15 +336,6 @@ export default function ExpensesScreen() {
                 message: `${plural(data.pendingCount, 'payment needs', 'payments need')} review`,
                 onPress: () => router.push('/review-payments'),
               },
-              // Past their return by date: stays until settled.
-              ...data.overdue.map((item) => ({
-                key: `overdue-${item.personName}`,
-                icon: 'overdue',
-                title: `${item.personName}: ${formatINRShort(item.leftPaise)} overdue by ${plural(item.daysOverdue, 'day', 'days')}`,
-                action: 'Open',
-                message: `${item.personName}: ${formatINRShort(item.leftPaise)} ${LEFT_TEXT[item.status]}, overdue by ${plural(item.daysOverdue, 'day', 'days')}`,
-                onPress: () => router.push({ pathname: '/person/[name]', params: { name: item.personName } }),
-              })),
               // No bank message for days: Android may have stopped the reader.
               data.quietDays != null && {
                 key: 'detection',
@@ -420,6 +411,7 @@ export default function ExpensesScreen() {
                   categories={data.categories}
                   accounts={data.accounts}
                 />
+                <AmountFilter amount={amount} onChange={setAmount} />
               </FilterSheet>
             </>
           ) : null}
@@ -430,9 +422,7 @@ export default function ExpensesScreen() {
 
   const footer = data ? (
     <View style={styles.footer}>
-      {shownEntries.length > 0 ? (
-        <Text style={styles.hint}>Tip: swipe a row right to edit it, or left to delete it.</Text>
-      ) : null}
+      {shownEntries.length > 0 ? <Text style={styles.hint}>Swipe right to edit, left to delete.</Text> : null}
       {data.entries.length > 0 ? (
         <View style={styles.viewAll}>
           <TextLink label="View all in History ›" onPress={() => router.navigate('/history')} />
@@ -466,25 +456,9 @@ const styles = StyleSheet.create({
   header: { gap: spacing.lg, marginBottom: spacing.lg },
   footer: { gap: spacing.lg, marginTop: spacing.lg },
   // One card made of rows (see renderRow); same look as Card.
-  cardRow: {
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.lg,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  cardFirst: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopLeftRadius: radius.md,
-    borderTopRightRadius: radius.md,
-    paddingTop: spacing.sm,
-  },
-  cardLast: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomLeftRadius: radius.md,
-    borderBottomRightRadius: radius.md,
-    paddingBottom: spacing.sm,
-  },
+  cardRow: { backgroundColor: colors.surface, paddingHorizontal: spacing.lg },
+  cardFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, paddingTop: spacing.sm },
+  cardLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card, paddingBottom: spacing.sm },
   totals: { flexDirection: 'row', gap: spacing.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   hint: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },

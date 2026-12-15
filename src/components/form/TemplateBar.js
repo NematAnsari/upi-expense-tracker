@@ -35,5 +35,5 @@ export function TemplateBar({ templates, onApply, onLongPress }) {
 
 const styles = StyleSheet.create({
   container: { gap: spacing.sm },
-  title: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
+  title: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted },
 });

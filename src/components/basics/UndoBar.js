@@ -5,7 +5,7 @@ import { colors, fontSize, radius, spacing } from '../../constants/theme';
 const VISIBLE_MS = 6000;
 
 /**
- * A bar at the bottom of the screen: "Added ₹1.00   UNDO".
+ * A bar at the bottom of the screen: "Added ₹1.00   Undo".
  * Shown while `action` is set (only action.message is used); it hides itself after a few seconds.
  */
 export function UndoBar({ action, onUndo, onHide }) {
@@ -26,7 +26,7 @@ export function UndoBar({ action, onUndo, onHide }) {
         {action.message}
       </Text>
       <Pressable accessibilityRole="button" onPress={onUndo} hitSlop={12} style={styles.undo}>
-        <Text style={styles.undoText}>UNDO</Text>
+        <Text style={styles.undoText}>Undo</Text>
       </Pressable>
     </View>
   );

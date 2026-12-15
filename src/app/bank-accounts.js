@@ -8,7 +8,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { AccountRow } from '../components/rows/AccountRow';
 import { Button } from '../components/basics/Button';
 import { EmptyState, ErrorState, LoadingState } from '../components/basics/ScreenStates';
-import { TextField } from '../components/basics/TextField';
+import { AddNameBox } from '../components/form/AddNameBox';
 import { colors, fontSize, spacing } from '../constants/theme';
 import { createAccount, listAccounts, renameAccount } from '../db/accounts';
 import { MAX_ACCOUNT_NAME_LENGTH } from '../domain/validation';
@@ -27,9 +27,6 @@ export default function BankAccountsScreen() {
   const loader = useCallback(() => listAccounts(db), [db]);
   const { data: accounts, error, reload } = useFocusQuery(loader);
   const [adding, setAdding] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [addError, setAddError] = useState(null);
-  const [saving, setSaving] = useState(false);
 
   async function handleRename(account, nickname) {
     try {
@@ -41,27 +38,12 @@ export default function BankAccountsScreen() {
     }
   }
 
-  function closeAdd() {
+  // Throws with a message on failure; the box shows it.
+  async function handleAdd(name) {
+    await createAccount(db, name);
+    showMessage('Account added');
     setAdding(false);
-    setNewName('');
-    setAddError(null);
-  }
-
-  async function handleAdd() {
-    if (saving) {
-      return;
-    }
-    setSaving(true);
-    try {
-      await createAccount(db, newName);
-      showMessage('Account added');
-      closeAdd();
-      reload();
-    } catch (createError) {
-      setAddError(createError.message || 'Could not add the account.');
-    } finally {
-      setSaving(false);
-    }
+    reload();
   }
 
   if (error) {
@@ -74,32 +56,16 @@ export default function BankAccountsScreen() {
   // A plain element (not a component made here), so the text box keeps focus while typing.
   const header = (
     <View style={styles.header}>
-      <Text style={styles.note}>
-        Accounts from your bank SMS are added automatically; only the bank name and the last 4 digits are stored. You
-        can also add one yourself.
-      </Text>
+      <Text style={styles.note}>Found in bank SMS (last 4 digits only), or add one.</Text>
       {adding ? (
-        <View style={styles.addBlock}>
-          <TextField
-            value={newName}
-            onChangeText={(text) => {
-              setNewName(text);
-              setAddError(null);
-            }}
-            placeholder="Account name, e.g. SBI Salary"
-            maxLength={MAX_ACCOUNT_NAME_LENGTH}
-            autoFocus
-            returnKeyType="done"
-            onSubmitEditing={handleAdd}
-            error={addError}
-            accessibilityLabel="New account name"
-          />
-          {addError ? <Text style={styles.error}>{addError}</Text> : null}
-          <View style={styles.addButtons}>
-            <Button label="Cancel" variant="secondary" onPress={closeAdd} style={styles.flex} />
-            <Button label="Add" onPress={handleAdd} loading={saving} style={styles.flex} />
-          </View>
-        </View>
+        <AddNameBox
+          placeholder="For example: SBI Salary"
+          spokenLabel="New account name"
+          maxLength={MAX_ACCOUNT_NAME_LENGTH}
+          failText="Could not add the account."
+          onAdd={handleAdd}
+          onCancel={() => setAdding(false)}
+        />
       ) : (
         <Button label="+ Add account" variant="secondary" onPress={() => setAdding(true)} />
       )}
@@ -130,11 +96,7 @@ export default function BankAccountsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, paddingBottom: spacing.xl },
-  flex: { flex: 1 },
   header: { gap: spacing.md, marginBottom: spacing.md },
   note: { fontSize: fontSize.sm, color: colors.textMuted },
-  addBlock: { gap: spacing.sm },
-  addButtons: { flexDirection: 'row', gap: spacing.md },
-  error: { fontSize: fontSize.sm, color: colors.danger },
   separator: { height: spacing.md },
 });

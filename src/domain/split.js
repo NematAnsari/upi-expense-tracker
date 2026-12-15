@@ -33,7 +33,7 @@ export function validateSplits(totalPaise, splits) {
   const othersPaise = parts.reduce((sum, part) => sum + part.amountPaise, 0);
   const myPaise = totalPaise - othersPaise;
   if (myPaise <= 0) {
-    return { error: 'Their shares add up to the whole amount or more. Use "I gave" if none of it was yours.' };
+    return { error: 'Their shares add up to the whole amount or more. Use "Gave" if none of it was yours.' };
   }
   return { parts, myPaise };
 }

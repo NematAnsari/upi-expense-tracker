@@ -1,8 +1,9 @@
 // Reports > Year: a year at a glance (design "Bars + list").
 //   Card: "Spent in 2026", the year's total, 12 bars of each month's spending
-//   (teal; an empty month is a thin grey line) with month initials under them.
+//   (red; an empty month is a thin grey line) with month initials under them.
 //   Then one line per month, newest first: spent, then received, given and
-//   taken, then the top category. Tapping a bar or a line opens that month.
+//   taken (the ₹0 ones left out), then the top category. Tapping a bar or a
+//   line (with its ›) opens that month.
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Amount } from '../basics/Amount';
@@ -64,9 +65,22 @@ function Bar({ month, maxPaise, isFuture, onOpenMonth }) {
   );
 }
 
-/** One month line; "Nothing" in grey when the month has no entries at all. */
+/** "Received ₹500.00 · Taken ₹200.00": the month's other totals, leaving out the ₹0 ones. */
+function otherTotalsText(month) {
+  return [
+    ['Received', month.receivedPaise],
+    ['Given', month.givenPaise],
+    ['Taken', month.takenPaise],
+  ]
+    .filter(([, paise]) => paise > 0)
+    .map(([label, paise]) => `${label} ${formatINR(paise)}`)
+    .join(' · ');
+}
+
+/** One month line with a › to open it; "Nothing" in grey when the month has no entries at all. */
 function MonthLine({ month, onOpenMonth }) {
   const name = monthName(month.monthKey);
+  const otherTotals = otherTotalsText(month);
   return (
     <Pressable
       accessibilityRole="button"
@@ -74,23 +88,24 @@ function MonthLine({ month, onOpenMonth }) {
       onPress={() => onOpenMonth(month.monthKey)}
       style={({ pressed }) => [styles.monthLine, styles.divider, pressed && styles.pressed]}
     >
-      {hasAnything(month) ? (
-        <>
+      <View style={styles.monthText}>
+        {hasAnything(month) ? (
+          <>
+            <View style={styles.rowBetween}>
+              <Text style={styles.monthName}>{name}</Text>
+              <Amount paise={month.spentPaise} direction="debit" />
+            </View>
+            {otherTotals ? <Text style={styles.muted}>{otherTotals}</Text> : null}
+            {month.topCategoryName ? <Text style={styles.muted}>{`Most on ${month.topCategoryName}`}</Text> : null}
+          </>
+        ) : (
           <View style={styles.rowBetween}>
             <Text style={styles.monthName}>{name}</Text>
-            <Amount paise={month.spentPaise} direction="debit" />
+            <Text style={styles.muted}>Nothing</Text>
           </View>
-          <Text style={styles.muted}>
-            {`Received ${formatINR(month.receivedPaise)} · Given ${formatINR(month.givenPaise)} · Taken ${formatINR(month.takenPaise)}`}
-          </Text>
-          {month.topCategoryName ? <Text style={styles.muted}>{`Most on ${month.topCategoryName}`}</Text> : null}
-        </>
-      ) : (
-        <View style={styles.rowBetween}>
-          <Text style={styles.monthName}>{name}</Text>
-          <Text style={styles.muted}>Nothing</Text>
-        </View>
-      )}
+        )}
+      </View>
+      <Text style={styles.chevron}>›</Text>
     </Pressable>
   );
 }
@@ -131,7 +146,6 @@ export function YearReport({ year, months, thisMonthKey, onOpenMonth }) {
           <MonthLine key={month.monthKey} month={month} onOpenMonth={onOpenMonth} />
         ))}
       </View>
-      <Text style={styles.hint}>Tip: tap a month to open it.</Text>
     </Card>
   );
 }
@@ -146,24 +160,23 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     padding: spacing.md,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderRadius: radius.card,
   },
   selectorYear: { flex: 1, fontSize: fontSize.lg, fontWeight: '600', color: colors.text },
   arrows: { flexDirection: 'row', gap: spacing.sm },
   // Bars.
   chart: { height: 120, flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: spacing.md },
   chartColumn: { flex: 1, height: '100%', justifyContent: 'flex-end' },
-  chartBar: { backgroundColor: colors.primary, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
+  chartBar: { backgroundColor: colors.expense, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
   emptyBar: { height: 2, backgroundColor: colors.border },
   chartLabels: { flexDirection: 'row', gap: 4, marginTop: spacing.xs },
   chartLabel: { flex: 1, textAlign: 'center', fontSize: fontSize.xs, color: colors.textMuted },
   // Month lines.
   lines: { marginTop: spacing.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  monthLine: { paddingVertical: spacing.sm, gap: 2 },
+  monthLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  monthText: { flex: 1, gap: 2 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   monthName: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  hint: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center', marginTop: spacing.sm },
+  chevron: { fontSize: fontSize.lg, color: colors.textMuted },
 });

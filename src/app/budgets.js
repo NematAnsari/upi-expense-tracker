@@ -1,23 +1,30 @@
 // Budgets: a monthly limit for all spending and for each spending category.
-// A box is saved when you leave it; an empty box means no limit.
+// A box is saved when you leave it, tap Done, or leave the screen; an empty box
+// (or 0) means no limit.
 
+import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Card } from '../components/basics/Card';
 import { ErrorState, LoadingState } from '../components/basics/ScreenStates';
+import { TextField } from '../components/basics/TextField';
 import { INCOME } from '../constants/categories';
-import { colors, fontSize, radius, spacing } from '../constants/theme';
+import { colors, fontSize, spacing } from '../constants/theme';
 import { listBudgets, setBudget } from '../db/budgets';
 import { listCategories } from '../db/categories';
+import { parseLimit } from '../domain/budgets';
 import { findCategory, pickableCategories } from '../domain/transactionForm';
 import { useFocusQuery } from '../hooks/useFocusQuery';
-import { paiseToInputString, parseOptionalAmount } from '../utils/money';
+import { paiseToInputString } from '../utils/money';
 import { showError } from '../utils/notify';
 
 // The key of the all-spending row (categories use their id).
 const ALL = 'all';
+
+// How long "Saved" shows under a box after its limit is saved.
+const SAVED_NOTE_MS = 2000;
 
 export default function BudgetsScreen() {
   const db = useSQLiteContext();
@@ -47,31 +54,68 @@ export default function BudgetsScreen() {
   // What is typed in each box, before and after saving; the saved limit shows until then.
   const [texts, setTexts] = useState({});
   const [errors, setErrors] = useState({});
+  // The box that was just saved, for a short "Saved" under it.
+  const [savedKey, setSavedKey] = useState(null);
+  const savedTimer = useRef(null);
+  useEffect(() => () => clearTimeout(savedTimer.current), []);
+  // The same typed text without waiting for a render, and what was last saved for each
+  // box, so leaving the screen can save what is still unsaved (and nothing twice).
+  const typed = useRef({});
+  const saved = useRef({});
+  const rows = useRef([]);
+  useEffect(() => {
+    rows.current = data?.rows ?? [];
+  }, [data]);
 
   const textOf = (row) => texts[row.key] ?? data.limits[row.key] ?? '';
 
   function changeText(row, text) {
+    typed.current[row.key] = text;
     setTexts((current) => ({ ...current, [row.key]: text }));
     setErrors((current) => ({ ...current, [row.key]: null }));
   }
 
-  // Saved when the box loses focus, so there is no Save button to forget.
-  async function save(row) {
-    if (texts[row.key] == null) {
-      return;
-    }
-    const parsed = parseOptionalAmount(texts[row.key]);
-    if (parsed.error) {
-      setErrors((current) => ({ ...current, [row.key]: parsed.error }));
-      return;
-    }
-    try {
-      await setBudget(db, row.categoryId, parsed.paise);
-      reload();
-    } catch (saveError) {
-      showError('Could not save the limit', saveError);
-    }
-  }
+  // Saved when the box loses focus, on Done, or when leaving the screen, so there is
+  // no Save button to forget. On Android, hiding the keyboard with Back does not
+  // leave the box, so leaving the screen also saves.
+  const save = useCallback(
+    async (row) => {
+      const text = typed.current[row.key];
+      if (text == null || saved.current[row.key] === text) {
+        return;
+      }
+      const parsed = parseLimit(text);
+      if (parsed.error) {
+        setErrors((current) => ({ ...current, [row.key]: parsed.error }));
+        return;
+      }
+      // Marked saved before waiting, so Done and leaving the box (both fire) save once.
+      const previous = saved.current[row.key];
+      saved.current[row.key] = text;
+      try {
+        await setBudget(db, row.categoryId, parsed.paise);
+        setSavedKey(row.key);
+        clearTimeout(savedTimer.current);
+        savedTimer.current = setTimeout(() => setSavedKey(null), SAVED_NOTE_MS);
+        reload();
+      } catch (saveError) {
+        saved.current[row.key] = previous;
+        showError('Could not save the limit', saveError);
+      }
+    },
+    [db, reload],
+  );
+
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        for (const row of rows.current) {
+          save(row);
+        }
+      },
+      [save],
+    ),
+  );
 
   if (error) {
     return <ErrorState onRetry={reload} />;
@@ -94,14 +138,16 @@ export default function BudgetsScreen() {
               <Text style={styles.lineTitle}>{row.name}</Text>
               <View style={styles.setupInput}>
                 <Text style={styles.muted}>₹</Text>
-                <TextInput
+                <TextField
                   value={textOf(row)}
                   onChangeText={(text) => changeText(row, text)}
                   onEndEditing={() => save(row)}
+                  onSubmitEditing={() => save(row)}
+                  returnKeyType="done"
                   placeholder="No limit"
-                  placeholderTextColor={colors.textMuted}
                   keyboardType="decimal-pad"
-                  style={[styles.input, errors[row.key] && styles.inputError]}
+                  error={Boolean(errors[row.key])}
+                  style={styles.input}
                   accessibilityLabel={`Monthly limit for ${row.name}, in rupees`}
                 />
               </View>
@@ -110,10 +156,14 @@ export default function BudgetsScreen() {
               <Text style={styles.error} accessibilityLiveRegion="polite">
                 {errors[row.key]}
               </Text>
+            ) : savedKey === row.key ? (
+              <Text style={styles.savedNote} accessibilityLiveRegion="polite">
+                Saved
+              </Text>
             ) : null}
           </View>
         ))}
-        <Text style={styles.muted}>Each month starts fresh. Leave a box empty for no limit.</Text>
+        <Text style={styles.muted}>Each month starts fresh. Leave a box empty (or 0) for no limit.</Text>
       </Card>
     </KeyboardAwareScrollView>
   );
@@ -128,17 +178,8 @@ const styles = StyleSheet.create({
   setupBlock: { paddingVertical: spacing.sm, gap: spacing.xs },
   setupRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   setupInput: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  input: {
-    minWidth: 96,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    fontSize: fontSize.md,
-    color: colors.text,
-    textAlign: 'right',
-  },
-  inputError: { borderColor: colors.danger },
+  // Compact, right-aligned, still tall enough to tap.
+  input: { minWidth: 96, minHeight: 44, paddingHorizontal: spacing.sm, textAlign: 'right' },
   error: { fontSize: fontSize.sm, color: colors.danger, textAlign: 'right' },
+  savedNote: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'right' },
 });

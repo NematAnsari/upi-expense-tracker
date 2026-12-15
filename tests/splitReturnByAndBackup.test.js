@@ -75,7 +75,7 @@ test('validateSplits: your share is the rest, names and amounts are checked', ()
   assert.deepEqual(ok, { parts: [{ merchant: 'Test Friend', amountPaise: 40000 }], myPaise: 60000 });
   assert.match(validateSplits(100000, [{ merchant: '', amountText: '400' }]).error, /name/);
   assert.match(validateSplits(100000, [{ merchant: 'A', amountText: 'x' }]).error, /^A: /);
-  assert.match(validateSplits(100000, [{ merchant: 'A', amountText: '1000' }]).error, /I gave/);
+  assert.match(validateSplits(100000, [{ merchant: 'A', amountText: '1000' }]).error, /"Gave"/);
   assert.equal(previewMyShare('1000', [{ amountText: '250' }, { amountText: '' }]), 75000);
   assert.equal(previewMyShare('', []), null);
 });
