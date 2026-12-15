@@ -32,19 +32,25 @@ export const SELECT_TRANSACTION = `
 `;
 
 // What each `kind` filter keeps. Expenses and income leave out money given or
-// taken and shop payments.
-const KIND_FILTERS = {
-  regular: [`t.loan_type IS NULL AND ${NOT_SHOP_PAYMENT}`],
-  paid: [`t.loan_type IS NULL AND ${NOT_SHOP_PAYMENT} AND t.direction = ?`, 'debit'],
-  received: [`t.loan_type IS NULL AND ${NOT_SHOP_PAYMENT} AND t.direction = ?`, 'credit'],
-  given: ["t.loan_type IN ('lent', 'lent_repaid')"],
-  taken: ["t.loan_type IN ('borrowed', 'borrowed_repaid')"],
-};
+// taken, and shop payments unless withShopPayments (History lists them so they
+// can be found and fixed).
+function kindFilter(kind, withShopPayments) {
+  const plain = withShopPayments ? 't.loan_type IS NULL' : `t.loan_type IS NULL AND ${NOT_SHOP_PAYMENT}`;
+  const filters = {
+    regular: [plain],
+    paid: [`${plain} AND t.direction = ?`, 'debit'],
+    received: [`${plain} AND t.direction = ?`, 'credit'],
+    given: ["t.loan_type IN ('lent', 'lent_repaid')"],
+    taken: ["t.loan_type IN ('borrowed', 'borrowed_repaid')"],
+  };
+  return filters[kind] ?? null;
+}
 
 /**
  * Lists entries, newest first unless sort is 'asc'. All filters are optional:
  * - startMs, endMs: time range (end not included)
  * - kind: 'regular' (expenses and income), 'paid', 'received', 'given' or 'taken'
+ * - withShopPayments: 'regular' and 'paid' also keep payments to shop accounts
  * - categoryId, accountId, paymentMethod, direction: one of each
  * - search: part of the purpose or name, any case
  * - minPaise, maxPaise: amount at least / at most (both included)
@@ -67,6 +73,7 @@ export async function listTransactions(db, filters = {}) {
     loansOnly,
     person,
     kind,
+    withShopPayments = false,
     sort = 'desc',
     limit,
   } = filters;
@@ -112,8 +119,9 @@ export async function listTransactions(db, filters = {}) {
   if (person != null) {
     add('lower(trim(t.merchant)) = lower(trim(?))', person);
   }
-  if (KIND_FILTERS[kind]) {
-    add(...KIND_FILTERS[kind]);
+  const kindCondition = kindFilter(kind, withShopPayments);
+  if (kindCondition) {
+    add(...kindCondition);
   }
 
   const order = sort === 'asc' ? 'ASC' : 'DESC';

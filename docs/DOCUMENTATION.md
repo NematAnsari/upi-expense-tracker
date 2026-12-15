@@ -5,7 +5,7 @@ Everything about the app is defined here. When the app changes, this file change
 
 | | |
 | --- | --- |
-| Last updated | 2026-12-01 |
+| Last updated | 2026-12-15 |
 | Database schema version | 10 |
 | Automated tests | 188, all passing |
 | Platform | Android only |
@@ -161,7 +161,7 @@ Display only. Every purchase stays its own transaction, so totals, UPI matching,
 
 ### 4.6 History
 
-Opened from Expenses ("View all") and More. Lists expenses and income only: money given or taken and shop payments are not here (except in the day view below).
+Opened from Expenses ("View all") and More. Lists expenses, income and **payments to shop accounts** (under All and Paid, row "Payment to XYZ Tea"), so a wrong shop payment can be found and edited or deleted here like any entry (tap or swipe right to edit, swipe left to delete; Pay's limit still applies). Shop payments are never counted in Spent. Money given or taken is not here (except in the day view below). Done with `withShopPayments: true` on `listTransactions`; the Expenses tab and reports still leave shop payments out.
 
 - Search by name, shop or purpose (plain substring match, so `%` and `_` are not wildcards).
 - Month selector, or **All months** from the Filters sheet.
@@ -603,7 +603,7 @@ The JS side loads it with `requireOptionalNativeModule`, so the app still runs w
 
 ## 11. Testing
 
-`npm test` runs **191 tests** (Node test runner, no phone needed). They use only made-up data.
+`npm test` runs **192 tests** (Node test runner, no phone needed). They use only made-up data.
 
 | File | Covers |
 | --- | --- |
@@ -738,6 +738,7 @@ Ideas not built (put on hold by the owner): CSV export; "Add" inside the payment
 | 2026-11-15 | Return by reminders: notifications at 9 AM the day before and on the day (More > Reminders), overdue lines in the Expenses to-do card (153 tests). Needs a new build: native package `expo-notifications` |
 | 2026-11-15 | Categories & templates (rename, hide, merge, delete; edit templates), the double-entry check on Save and on Review, and a Year view in Reports (schema 10, 176 tests) |
 | 2026-11-30 | Add / Edit: all six kinds from anywhere (picked design 3): Paid \| Received, then What is it? (Expense, I gave, Returned / Income, I took, Received back). Returned and Received back typed by hand offer only the people with money open, with what is left. A bank payment shows only What is it?; a shop purchase now shows its type as text. Temporary preview removed |
+| 2026-12-15 | History now lists payments to shop accounts under All and Paid (picked "Show shop payments in History"), so a payment made by mistake (for example ₹1,000 instead of ₹300) can be found and edited or deleted from History, not only from the shop's Statement page. They are not counted in Spent. New `withShopPayments` option on `listTransactions` (192 tests) |
 | 2026-12-01 | Amount filter on History, Expenses and Given & Taken (picked "Quick chips + own range"): an Amount row at the bottom of each Filters sheet with four range chips and Min / Max boxes; counts as one filter on the Filters button; Clear all and Clear filters reset it. The Filters sheet now stays above the keyboard. Code: `src/domain/amountFilter.js`, `AmountFilter` in `FilterSheet.js` (191 tests) |
 | 2026-12-01 | Design pass over every screen and form (two code reviews, all fixes applied): rounder borderless cards and pill buttons everywhere; calm section labels; one set of type words (Spent / Gave / Paid back, Income / Took / Got back) on the form, the Review full card and the cards; "Record" became Got back / Paid back; More: a white Review row with a count badge and shorter subtitles; History: Paid / Received tabs, rows in a card, "All months ✕" and "Showing <day> ✕" chips, "entries" wording; Reports: "Days", › on tappable rows instead of tip lines, zero parts left out of year lines, red spending bars; person page: icon buttons like the cards, ring color follows the side; message sheet: shorter labels without hint lines, "Duplicate"; budgets: taller box and a short "Saved"; Payment detection: Shop for money paid; shorter intros on Shops, Repeating, Bank accounts, Backup and App lock; "Delete entry"; fixes: a name typed on a Review card is used by the full card and Edit, hidden suggested category still shown on the full card, Reminders shows an error with retry, Backup's Save spinner (188 tests) |
 | 2026-12-01 | Money back (Received back / Returned): the person is now chosen from one clean field that opens a sheet of only the people with money open and what is left (picked "Person field + list sheet"), on the Add / Edit form and on the waiting payment cards (Got back / Paid back); the typed name box and the pile of "Name · ₹amount" chips are gone |

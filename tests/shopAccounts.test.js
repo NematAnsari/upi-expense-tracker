@@ -155,3 +155,28 @@ test('a shop purchase or payment can carry a purpose; the category stays the sho
   assert.equal(entries[1].purpose, null, 'still optional');
   assert.ok(entries.every((entry) => entry.categoryId === food));
 });
+
+test('History lists shop payments (to find and fix them); Expenses lists leave them out', async () => {
+  const { db } = await createTestDatabase();
+  const food = (await listCategories(db)).find((category) => category.name === 'Food & Dining').id;
+  const id = await createShopAccount(db, { name: 'XYZ Tea', categoryId: food, openingDuePaise: 200000 });
+  const account = await getShopAccount(db, id);
+  await addShopPurchase(db, id, 4000, at(11, 3));
+  await addShopPayment(db, account, {
+    amountPaise: 100000,
+    accountId: null,
+    purpose: null,
+    occurredAt: at(11, 4),
+    paymentMethod: 'UPI',
+    reference: null,
+    notes: null,
+  });
+  const entries = async (filters) =>
+    (await listTransactions(db, filters)).map((entry) => `${entry.shopEntry}:${entry.amountPaise}`).sort();
+
+  assert.deepEqual(await entries({ kind: 'regular' }), ['purchase:4000']);
+  assert.deepEqual(await entries({ kind: 'paid' }), ['purchase:4000']);
+  assert.deepEqual(await entries({ kind: 'regular', withShopPayments: true }), ['payment:100000', 'purchase:4000']);
+  assert.deepEqual(await entries({ kind: 'paid', withShopPayments: true }), ['payment:100000', 'purchase:4000']);
+  assert.deepEqual(await entries({ kind: 'received', withShopPayments: true }), []);
+});
