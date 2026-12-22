@@ -18,7 +18,7 @@ This file is the single source of truth. Update it **in the same change** as the
 | If you change... | Update these sections |
 | --- | --- |
 | A screen, button, label or flow | 4 (Features) and, if it affects counting, 5 (Money rules) |
-| On-screen wording | 2 (Wording rules) and the section that shows it |
+| On-screen wording | 3 (Wording rules) and the section that shows it |
 | The database (any new migration) | 6 (Data model), the version in the table above, and 10 if backup is affected |
 | A package, command or build step | 7 (Technology) and 12 (Build and run) |
 | Payment detection, parsing or the native module | 8 and 9 |
@@ -202,7 +202,7 @@ Nov: carried over ₹1,000 + taken ₹1,500 - paid ₹0     = ₹2,500 due
 | Entry | Spending | Expenses list and History | Statement |
 | --- | --- | --- | --- |
 | Item taken (purchase) | Yes, on its day | Yes, as "Pay later" | Yes |
-| Payment to the shop | No | No | Yes |
+| Payment to the shop | No | History only ("Payment to ..."), not the Expenses list | Yes |
 | Already due | No | No | Carried over |
 
 Items taken need no purpose, so they never appear under "Need a purpose". Both sheets (**+ ₹40** / Add and **Pay**) have an optional **Purpose** box ("For example: tea, biscuits", "For example: October bill"); it is saved on the entry, and the category stays the shop's.
@@ -324,7 +324,7 @@ What counts where. This is the most important table in this document.
 | Money received back | No | No | No | Yes | No |
 | Money returned | No | No | No | Yes | No |
 | Shop item taken | Yes | No | Yes ("Pay later") | No | Yes |
-| Shop payment | No | No | No | No | Yes |
+| Shop payment | No | No | History only (not the Expenses list) | No | Yes |
 
 Other rules:
 

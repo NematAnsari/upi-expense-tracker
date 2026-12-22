@@ -1,6 +1,5 @@
 // Second round of fixes (2026-11-11): shop accounts that cannot go below zero
-// and can be edited, Undo that keeps an edit, split parts that stay together,
-// old names with double spaces. Made-up names and messages, not real data.
+// and can be edited, Undo that keeps an edit, old names with double spaces. Made-up names and messages, not real data.
 
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
