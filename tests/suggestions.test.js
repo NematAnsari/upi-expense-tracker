@@ -5,10 +5,9 @@ import { createCategory, listCategories } from '../src/db/categories.js';
 import { LATEST_VERSION, MIGRATIONS, migrateDbIfNeeded } from '../src/db/migrations.js';
 import { getDashboardData } from '../src/db/reports.js';
 import { getLastPaymentMethod, suggestMerchants, suggestPurposes } from '../src/db/suggestions.js';
-import { deleteTemplate, listTemplates, markTemplateUsed, saveTemplate } from '../src/db/templates.js';
 import { createTransaction, listTransactions } from '../src/db/transactions.js';
-import { applyTemplate, templateNameFor, emptyTransactionForm } from '../src/domain/transactionForm.js';
-import { validateCategoryName, validateTemplateForm } from '../src/domain/validation.js';
+import { emptyTransactionForm } from '../src/domain/transactionForm.js';
+import { validateCategoryName } from '../src/domain/validation.js';
 import { createTestDatabase, wrapDatabase } from './helpers/testDatabase.js';
 
 const oct = (day, hour = 12) => new Date(2026, 9, day, hour).getTime();
@@ -63,7 +62,6 @@ test('upgrading a Phase 1 database keeps existing expenses', async () => {
   assert.equal(rows.length, 1);
   assert.equal(rows[0].purpose, 'October rent');
   assert.equal(rows[0].amountPaise, 1500000);
-  assert.deepEqual(await listTemplates(db), []);
 });
 
 test('merchant suggestions: case-insensitive, most used first, latest spelling and category', async () => {
@@ -126,76 +124,6 @@ test('last payment method follows the most recently entered expense', async () =
   assert.equal(await getLastPaymentMethod(db), 'Cash');
   assert.equal(emptyTransactionForm('Cash').paymentMethod, 'Cash');
   assert.equal(emptyTransactionForm(null).paymentMethod, 'UPI');
-});
-
-test('templates: save, update by name, usage order, delete', async () => {
-  const { db, categoryId } = await setup();
-  const petrol = await saveTemplate(db, {
-    name: 'Petrol',
-    amountPaise: null,
-    categoryId: categoryId('Petrol & Transport'),
-    purpose: 'Petrol',
-    merchant: 'Indian Oil',
-    paymentMethod: 'UPI',
-  });
-  const tea = await saveTemplate(db, {
-    name: 'Tea',
-    amountPaise: 2000,
-    categoryId: categoryId('Food & Dining'),
-    purpose: 'Tea',
-    merchant: null,
-    paymentMethod: 'Cash',
-  });
-  assert.equal(petrol.categoryName, 'Petrol & Transport');
-
-  // Same name, different case: updates instead of duplicating.
-  await saveTemplate(db, { ...petrol, name: 'PETROL', amountPaise: 50000 });
-  let templates = await listTemplates(db);
-  assert.equal(templates.length, 2);
-  assert.equal(templates.find((t) => t.id === petrol.id).amountPaise, 50000);
-
-  await markTemplateUsed(db, tea.id);
-  templates = await listTemplates(db);
-  assert.equal(templates[0].name, 'Tea');
-
-  await deleteTemplate(db, tea.id);
-  assert.deepEqual(
-    (await listTemplates(db)).map((t) => t.name),
-    ['Petrol'],
-  );
-});
-
-test('applying a template fills the form and keeps a typed amount when it has none', () => {
-  const form = { ...emptyTransactionForm('UPI'), amountText: '730', notes: 'keep me' };
-  const filled = applyTemplate(form, {
-    amountPaise: null,
-    categoryId: 3,
-    purpose: 'Petrol',
-    merchant: null,
-    paymentMethod: 'Card',
-  });
-  assert.equal(filled.amountText, '730');
-  assert.equal(filled.categoryId, 3);
-  assert.equal(filled.merchant, '');
-  assert.equal(filled.paymentMethod, 'Card');
-  assert.equal(filled.notes, 'keep me');
-
-  assert.equal(applyTemplate(form, { amountPaise: 2050, categoryId: 1, paymentMethod: 'UPI' }).amountText, '20.50');
-  assert.equal(templateNameFor({ purpose: null, merchant: 'Indian Oil' }, 'Petrol & Transport'), 'Indian Oil');
-  assert.equal(templateNameFor({ purpose: null, merchant: null }, 'Rent'), 'Rent');
-});
-
-test('template validation: category required, amount optional but must be valid', () => {
-  assert.ok(validateTemplateForm({ amountText: '', categoryId: null }).errors.category);
-  assert.ok(validateTemplateForm({ amountText: 'abc', categoryId: 1 }).errors.amount);
-  const ok = validateTemplateForm({ amountText: '', categoryId: 1, purpose: ' Tea ', paymentMethod: 'Cash' });
-  assert.deepEqual(ok.template, {
-    amountPaise: null,
-    categoryId: 1,
-    purpose: 'Tea',
-    merchant: null,
-    paymentMethod: 'Cash',
-  });
 });
 
 test('custom categories: trimmed, unique ignoring case, listed A to Z', async () => {

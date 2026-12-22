@@ -108,11 +108,10 @@ function DateTimeLine({ value, onChange, error }) {
 
 /**
  * Payment method and Bank account, each a line you tap to show its choices.
- * Shared by the form and the repeating entry setup.
  * values: { paymentMethod, accountId }; onChange(field, value); errors: { paymentMethod }.
  * onCreateAccount(name) saves a new account and returns it; it is then selected.
  */
-export function PaymentLines({ values, onChange, accounts = [], onCreateAccount, errors = {} }) {
+function PaymentLines({ values, onChange, accounts = [], onCreateAccount, errors = {} }) {
   // Which line shows its choices: 'method', 'account' or null.
   const [openLine, setOpenLine] = useState(null);
   const [addingAccount, setAddingAccount] = useState(false);

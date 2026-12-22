@@ -53,7 +53,7 @@ export function isReturnType(loanType) {
   return loanType === 'lent_repaid' || loanType === 'borrowed_repaid';
 }
 
-/** I gave or I took: the types that start an amount and can have a "return by" date. */
+/** I gave or I took: the types that start an amount. */
 export function takesDueDate(loanType) {
   return loanType === 'lent' || loanType === 'borrowed';
 }

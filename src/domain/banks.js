@@ -2,7 +2,8 @@
 // in the text. Detection works for every bank; this list only sets the label
 // ("PNB ••1234"). Sender IDs vary, so the name in the text is the fallback.
 
-import { UPI_ID } from '../utils/maskText.js';
+// "name@bank": a UPI ID, never a bank or app name.
+const UPI_ID = /[\w.-]+@[a-z][a-z0-9]*/gi;
 
 export const BANKS = [
   // Public sector banks

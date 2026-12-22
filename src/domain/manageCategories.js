@@ -1,4 +1,4 @@
-// Rules for More > Categories & templates: which categories are built in,
+// Rules for More > Categories: which categories are built in,
 // what a default category was first called, and the words on the menu.
 
 import { DEFAULT_CATEGORIES, INCOME, LOANS_CATEGORY, UNCATEGORIZED } from '../constants/categories.js';
@@ -25,14 +25,12 @@ export function defaultNameOf(category) {
 }
 
 /**
- * What uses a category, in words: "21 entries", "21 entries and 1 template",
- * or '' when nothing does. uses: { entries, templates, repeating, shops }.
+ * What uses a category, in words: "21 entries", "21 entries and 1 shop account",
+ * or '' when nothing does. uses: { entries, shops }.
  */
 export function usesText(uses) {
   const parts = [
     uses.entries > 0 ? plural(uses.entries, 'entry', 'entries') : null,
-    uses.templates > 0 ? plural(uses.templates, 'template', 'templates') : null,
-    uses.repeating > 0 ? plural(uses.repeating, 'repeating entry', 'repeating entries') : null,
     uses.shops > 0 ? plural(uses.shops, 'shop account', 'shop accounts') : null,
   ].filter(Boolean);
   if (parts.length <= 1) {

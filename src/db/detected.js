@@ -8,8 +8,6 @@ import { closestSamePayment, SAME_PAYMENT_WINDOW_MS } from '../domain/doubleEntr
 import { findCategory, pickableCategoryId } from '../domain/transactionForm.js';
 import { findPossibleOriginal } from './detectedCapture.js';
 import { listRememberedNames, rememberName } from './nameMemory.js';
-import { markRepeatingAdded } from './repeating.js';
-import { insertSplitPayment } from './splitPayments.js';
 import { createTransaction } from './transactions.js';
 
 const SELECT_DETECTED = `
@@ -122,37 +120,7 @@ export async function getPendingDetected(db, id, categories) {
   return row ? withSuggestions(db, row, categories, await listRememberedNames(db)) : null;
 }
 
-/** One captured message of any status, or null. */
-export async function getDetected(db, id) {
-  return db.getFirstAsync(`${SELECT_DETECTED} WHERE d.id = ?`, [id]);
-}
-
-/**
- * The saved entry a duplicate repeats: the one with the same UPI reference and
- * amount (for a split, its first part when the parts add up to the amount).
- * Returns its id, or null when there is none (the first copy may still be waiting).
- */
-export async function findDuplicateEntryId(db, { reference, amountPaise }) {
-  if (!reference) {
-    return null;
-  }
-  const entry = await db.getFirstAsync(
-    'SELECT id FROM transactions WHERE reference = ? AND amount_paise = ? ORDER BY occurred_at, id LIMIT 1',
-    [reference, amountPaise],
-  );
-  if (entry) {
-    return entry.id;
-  }
-  const split = await db.getFirstAsync(
-    `SELECT MIN(id) AS id FROM transactions
-     WHERE split_group IS NOT NULL AND reference = ?
-     GROUP BY split_group HAVING SUM(amount_paise) = ? LIMIT 1`,
-    [reference, amountPaise],
-  );
-  return split?.id ?? null;
-}
-
-/** Recent captures of every status, for the Payment detection screen. */
+/** Recent captures of every status, newest first (Payment detection reads the newest). */
 export async function listRecentDetected(db, limit = 50) {
   return db.getAllAsync(`${SELECT_DETECTED} ORDER BY d.posted_at DESC LIMIT ?`, [limit]);
 }
@@ -163,34 +131,25 @@ export async function listRecentDetected(db, limit = 50) {
  * Fails if the payment was already handled, so a double tap cannot add it
  * twice. Returns the new entry's id.
  */
-async function saveLinkedEntry(txn, detectedId, values, split, repeating) {
+async function saveLinkedEntry(txn, detectedId, values) {
   const row = await txn.getFirstAsync('SELECT status, counterparty FROM detected_payments WHERE id = ?', [detectedId]);
   if (row?.status !== 'pending') {
     throw new Error('This payment was already handled.');
   }
-  const transactionId = split
-    ? await insertSplitPayment(txn, values, split.parts, split.loansCategoryId)
-    : await createTransaction(txn, values);
+  const transactionId = await createTransaction(txn, values);
   await rememberName(txn, row.counterparty, values);
   await txn.runAsync("UPDATE detected_payments SET status = 'added', transaction_id = ? WHERE id = ?", [
     transactionId,
     detectedId,
   ]);
-  if (repeating) {
-    await markRepeatingAdded(txn, repeating.repeatingId, repeating.monthKey, transactionId);
-  }
   return transactionId;
 }
 
-/**
- * Saves a bank payment as an entry and marks it added.
- * split: { parts, loansCategoryId } to save it as a split payment.
- * repeating: { repeatingId, monthKey } also marks that repeating entry added for the month.
- */
-export async function addDetectedAsTransaction(db, detectedId, values, split = null, repeating = null) {
+/** Saves a bank payment as an entry and marks it added. */
+export async function addDetectedAsTransaction(db, detectedId, values) {
   let transactionId = null;
   await db.withExclusiveTransactionAsync(async (txn) => {
-    transactionId = await saveLinkedEntry(txn, detectedId, { ...values, source: 'notification' }, split, repeating);
+    transactionId = await saveLinkedEntry(txn, detectedId, { ...values, source: 'notification' });
   });
   return transactionId;
 }
@@ -225,9 +184,9 @@ export async function findWaitingMatch(db, entry) {
 /**
  * "Yes, same" on Save: saves the typed entry linked to the bank payment, so
  * the payment leaves Review. An empty UPI reference or bank account is filled
- * from the bank payment. split and repeating as in addDetectedAsTransaction.
+ * from the bank payment.
  */
-export async function saveAsSamePayment(db, detectedId, values, split = null, repeating = null) {
+export async function saveAsSamePayment(db, detectedId, values) {
   let transactionId = null;
   await db.withExclusiveTransactionAsync(async (txn) => {
     const bank = await txn.getFirstAsync(
@@ -239,7 +198,7 @@ export async function saveAsSamePayment(db, detectedId, values, split = null, re
       reference: values.reference || bank?.reference || null,
       accountId: values.accountId ?? bank?.accountId ?? null,
     };
-    transactionId = await saveLinkedEntry(txn, detectedId, filled, split, repeating);
+    transactionId = await saveLinkedEntry(txn, detectedId, filled);
   });
   return transactionId;
 }
@@ -350,15 +309,15 @@ export async function undoLinkDetected(db, detectedId, filled) {
 }
 
 /**
- * Adds payments one by one ([{ id, values, repeating }]; repeating is optional, see above). Stops at the first failure and
+ * Adds payments one by one ([{ id, values }]). Stops at the first failure and
  * returns it instead of throwing, so what was added can still be undone.
  * Returns { addedIds, error }.
  */
 export async function addDetectedBatch(db, entries) {
   const addedIds = [];
-  for (const { id, values, repeating = null } of entries) {
+  for (const { id, values } of entries) {
     try {
-      await addDetectedAsTransaction(db, id, values, null, repeating);
+      await addDetectedAsTransaction(db, id, values);
       addedIds.push(id);
     } catch (error) {
       return { addedIds, error };
@@ -368,7 +327,7 @@ export async function addDetectedBatch(db, entries) {
 }
 
 /**
- * Undoes an Add: deletes the entry (all parts of a split) and puts the payment
+ * Undoes an Add: deletes the entry and puts the payment
  * back on Review. An entry you changed after adding it is kept, so Undo never
  * throws away an edit.
  */
@@ -383,18 +342,15 @@ export async function undoAddDetected(db, detectedId) {
     }
     if (row.transactionId != null) {
       const edited = await txn.getFirstAsync(
-        'SELECT id FROM transactions WHERE (id = ? OR split_group = ?) AND updated_at <> created_at LIMIT 1',
-        [row.transactionId, row.transactionId],
+        'SELECT id FROM transactions WHERE id = ? AND updated_at <> created_at LIMIT 1',
+        [row.transactionId],
       );
       if (edited) {
         throw new Error(
           'You changed this entry after adding it, so it was kept. Delete it from the list if you no longer want it.',
         );
       }
-      await txn.runAsync("DELETE FROM transactions WHERE (id = ? OR split_group = ?) AND source = 'notification'", [
-        row.transactionId,
-        row.transactionId,
-      ]);
+      await txn.runAsync("DELETE FROM transactions WHERE id = ? AND source = 'notification'", [row.transactionId]);
     }
     await txn.runAsync("UPDATE detected_payments SET status = 'pending', transaction_id = NULL WHERE id = ?", [
       detectedId,

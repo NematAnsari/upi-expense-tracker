@@ -4,7 +4,6 @@
 
 import {
   balanceStatus,
-  currentDueAt,
   findReturnProblem,
   maxReturnPaise,
   netChange,
@@ -128,13 +127,13 @@ function addToPerson(person, entry) {
  * Returns { people, toReceivePaise, toReturnPaise, givenTodayPaise, takenTodayPaise }.
  * Each person: { person, netPaise, status, amountPaise, lastAt, count, givenPaise,
  * receivedBackPaise, takenPaise, returnedPaise, openSinceAt, settledAt,
- * settledFromAt, dueAt }. "Today" is by `now`.
+ * settledFromAt }. "Today" is by `now`.
  */
 export async function getPeopleBalances(db, now = new Date()) {
   // `key` comes from SQLite so people are grouped exactly as the other queries match them.
   const entries = await db.getAllAsync(
     `SELECT t.id, lower(trim(t.merchant)) AS key, t.merchant, t.loan_type AS loanType,
-            t.amount_paise AS amountPaise, t.occurred_at AS occurredAt, t.due_at AS dueAt
+            t.amount_paise AS amountPaise, t.occurred_at AS occurredAt
      FROM transactions t WHERE ${HAS_PERSON}`,
   );
   const byKey = new Map();
@@ -157,10 +156,11 @@ export async function getPeopleBalances(db, now = new Date()) {
   }
 
   const people = sortPeople(
-    [...byKey.values()].map(({ entries: own, lastId, ...person }) => {
-      const dates = settlementDates(own);
-      return { ...person, ...balanceStatus(person.netPaise), ...dates, dueAt: currentDueAt(own, dates.openSinceAt) };
-    }),
+    [...byKey.values()].map(({ entries: own, lastId, ...person }) => ({
+      ...person,
+      ...balanceStatus(person.netPaise),
+      ...settlementDates(own),
+    })),
   );
 
   const today = getDayRange(now);

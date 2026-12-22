@@ -75,7 +75,7 @@ export default function HistoryScreen() {
   // Start of the one day being shown, or null for the normal month view.
   const [dayStart, setDayStart] = useState(null);
 
-  // Links from Expenses (missing purpose, a budget ring) and Reports (a category or a day) set filters.
+  // Links from Expenses (missing purpose) and Reports (a category or a day) set filters.
   // Applied while rendering, not in an effect, so the old list never flashes.
   const [appliedLinkAt, setAppliedLinkAt] = useState(null);
   if (params.filter && params.at !== appliedLinkAt) {
@@ -86,8 +86,8 @@ export default function HistoryScreen() {
       setMonthKey(getMonthKey(new Date(linkedDay)));
       setAllMonths(false);
     }
-    // A category or a budget's "All" ring shows money paid only.
-    setKind(params.filter === 'category' || params.filter === 'spending' ? 'paid' : 'regular');
+    // A category shows money paid only.
+    setKind(params.filter === 'category' ? 'paid' : 'regular');
     setPaymentFilters(
       params.filter === 'category' ? { ...NO_FILTERS, categoryId: Number(params.categoryId) } : NO_FILTERS,
     );

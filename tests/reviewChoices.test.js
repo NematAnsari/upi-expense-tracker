@@ -4,6 +4,7 @@ import {
   canAddInBatch,
   loanTypeOf,
   shopOf,
+  startKind,
   suggestionNote,
   transactionFor,
   typeOf,
@@ -97,4 +98,14 @@ test('the suggestion note shows only while the suggestion is picked', () => {
   );
   assert.equal(suggestionNote(suggested, { ...noChoices, types: { 1: null } }, data), null);
   assert.equal(suggestionNote(item(), noChoices, data), null);
+});
+
+test('a waiting payment starts on the suggested kind, else Expense or Income', () => {
+  assert.equal(startKind({ direction: 'debit' }), 'paid');
+  assert.equal(startKind({ direction: 'credit' }), 'received');
+  assert.equal(startKind({ direction: 'credit', suggestion: { loanType: 'lent_repaid' } }), 'back');
+  assert.equal(startKind({ direction: 'debit', rememberedLoanType: 'lent' }), 'gave');
+  assert.equal(startKind({ direction: 'debit', rememberedLoanType: 'lent', possibleDuplicate: 1 }), 'paid');
+  // A remembered type for the other side is never used.
+  assert.equal(startKind({ direction: 'credit', rememberedLoanType: 'lent' }), 'received');
 });

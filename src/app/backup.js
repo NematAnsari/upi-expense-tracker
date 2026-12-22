@@ -203,7 +203,7 @@ export default function BackupScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Card title="Save a backup">
         <Text style={styles.text}>
-          {`One file with all ${entriesText(data.entries)}, categories, accounts and templates. Keep it off the phone: Google Drive, WhatsApp or email.`}
+          {`One file with all ${entriesText(data.entries)}, categories and accounts. Keep it off the phone: Google Drive, WhatsApp or email.`}
         </Text>
         <Text style={styles.muted}>
           {data.lastBackupAt

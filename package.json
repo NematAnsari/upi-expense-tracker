@@ -25,8 +25,6 @@
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.13",
     "expo-linking": "~58.0.17",
-    "expo-local-authentication": "~58.0.2",
-    "expo-notifications": "~58.1.10",
     "expo-router": "~58.0.33",
     "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.15",

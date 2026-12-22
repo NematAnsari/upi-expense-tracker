@@ -8,7 +8,6 @@ import { listCategories } from '../../db/categories';
 import { rememberEditedName } from '../../db/nameMemory';
 import { checkPeopleChange, checkReturnAmount, listPeopleNames } from '../../db/people';
 import { checkShopChange, checkShopPayment } from '../../db/shopAccounts';
-import { updateSplitShared } from '../../db/splitPayments';
 import { getTransaction, updateTransaction } from '../../db/transactions';
 import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
@@ -52,10 +51,6 @@ export default function EditTransactionScreen() {
 
   async function handleSubmit(values) {
     await updateTransaction(db, transactionId, values);
-    // A split is one payment: its date, method, bank account and reference follow on every part.
-    if (data.transaction.splitGroup != null) {
-      await updateSplitShared(db, data.transaction.splitGroup, transactionId, values);
-    }
     // A fix to a bank payment's name is remembered; the form does not edit shop fields, so they are added.
     const valuesWithShop = {
       ...values,
@@ -97,7 +92,6 @@ export default function EditTransactionScreen() {
         amountText: paiseToInputString(transaction.amountPaise),
         direction: transaction.direction,
         loanType: transaction.loanType,
-        dueAt: transaction.dueAt,
         // Shop entries keep their account; the form only needs to know which kind it is.
         shopEntry: transaction.shopEntry,
         shopName: transaction.shopName,

@@ -14,7 +14,7 @@ import { Chip } from '../basics/Chip';
 import { LineIcon } from '../basics/LineIcon';
 import { SegmentedControl } from '../basics/SegmentedControl';
 import { TextLink } from '../basics/TextLink';
-import { ICONS, METHOD_ICONS, OutlineIcon } from '../icons/icons';
+import { ICONS, METHOD_ICONS } from '../icons/icons';
 
 /** "Same as ₹1.00 paid at 4:37 PM. Safe to ignore." */
 function describeOriginal(original) {
@@ -50,7 +50,6 @@ function InfoLine({ draw, label, value, last }) {
  * onCreateCategory(name) saves a new category and returns it (or throws).
  * loanType: a loan type, 'shop' (a payment to a shop account) or null.
  * shopAccounts / shopAccount / onChangeShopAccount(id): for the Shop choice.
- * repeatingNote: "Looks like your Rent..." when it matches a repeating entry, under the name.
  * handNote: "You may have added this already: ..." when it matches an entry typed by hand,
  * with Same (onSame: link it, no new entry) and Not the same (onNotSame: never ask again).
  */
@@ -63,7 +62,6 @@ export function DetectedPaymentCard({
   loanType,
   onChangeLoanType,
   suggestionNote,
-  repeatingNote = null,
   handNote = null,
   onSame,
   onNotSame,
@@ -119,13 +117,6 @@ export function DetectedPaymentCard({
         </View>
         <Amount paise={item.amountPaise} direction={item.direction} size="xl" showSign />
       </View>
-
-      {repeatingNote ? (
-        <View style={styles.matchNote}>
-          <OutlineIcon draw={ICONS.back} color={colors.primary} size={14} />
-          <Text style={styles.matchText}>{repeatingNote}</Text>
-        </View>
-      ) : null}
 
       {duplicate && item.original ? <Text style={styles.duplicateText}>{describeOriginal(item.original)}</Text> : null}
 
@@ -259,16 +250,6 @@ const styles = StyleSheet.create({
   handNoteText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.warning },
   handButtons: { flexDirection: 'row', gap: spacing.sm },
   handButton: { flex: 1 },
-  // A payment that looks like a repeating entry (Rent...).
-  matchNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    padding: spacing.sm,
-    borderRadius: radius.sm,
-    backgroundColor: colors.primarySoft,
-  },
-  matchText: { flex: 1, fontSize: fontSize.sm, color: colors.primary },
   block: { gap: spacing.sm },
   sectionLabel: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted },
   required: { color: colors.danger },

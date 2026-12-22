@@ -8,9 +8,8 @@ import { createAccount } from '../../db/accounts';
 import { createCategory } from '../../db/categories';
 import { getPeopleBalances } from '../../db/people';
 import { suggestMerchants, suggestPurposes } from '../../db/suggestions';
-import { isReturnType, LOAN_TYPES, takesDueDate } from '../../domain/entryTypes';
+import { isReturnType, LOAN_TYPES } from '../../domain/entryTypes';
 import { findSimilarPeople, openPeopleFor } from '../../domain/people';
-import { validateSplits } from '../../domain/split';
 import {
   ACTIVITIES,
   activityFor,
@@ -25,19 +24,14 @@ import { Button } from '../basics/Button';
 import { Card } from '../basics/Card';
 import { Chip } from '../basics/Chip';
 import { SegmentedControl } from '../basics/SegmentedControl';
-import { TextLink } from '../basics/TextLink';
 import { CategoryIconRow } from './CategoryIconRow';
 import { DetailLine } from './DetailLine';
-import { DueDateInput } from './DueDateInput';
 import { parseAmountToPaise } from '../../utils/money';
 import { byName } from '../../utils/text';
 import { KIND_CHOICES, SIDE_CHOICES, titleFor, typePickerFor } from './formChoices';
 import { MoreDetailsCard } from './MoreDetailsCard';
 import { PersonLeftLine, PersonPicker } from './PersonPicker';
-import { SplitCard, SplitToggle } from './SplitCard';
 import { SuggestionChips } from './SuggestionChips';
-import { TemplateBar } from './TemplateBar';
-import { useTemplates } from './useTemplates';
 
 // The name line's label for money back.
 const RETURN_LABELS = { lent_repaid: 'Received from', borrowed_repaid: 'Paid back to' };
@@ -58,22 +52,19 @@ const ERROR_KEY_FOR_FIELD = { amountText: 'amount', categoryId: 'category' };
  * fixed at the bottom. Where the form was opened only sets the starting type.
  *
  * categories: all categories. accounts: bank accounts ("+ New" adds one).
- * templates: an array (even empty) shows templates; Add passes it, Edit does not.
  * initialValues: the form to start with. submitLabel: the Save button's text.
- * onSubmit(values, split): saves and navigates away; if it throws, the error is shown and the form is kept.
+ * onSubmit(values): saves and navigates away; if it throws, the error is shown and the form is kept.
  * onDelete: shows "Delete entry" (Edit only).
  * lockPerson: the name and the type cannot be changed (money back opened from a person's page).
  * amountHint: a line under the amount, such as what is left to return.
- * checkBeforeSave(values, split): database checks and questions; returns field errors or null
+ * checkBeforeSave(values): database checks and questions; returns field errors or null
  * (an empty object keeps the form without showing an error, such as a closed question).
  * knownPeople: names already used for money given and taken, to ask "Same person as ...?".
  * mode: 'add' or 'edit', for the screen title.
- * allowSplit: offer "Split with someone" on an expense; split is { parts, loansCategoryId } or null.
  * lockSide: Paid | Received is hidden, only "What is it?" shows (a bank payment already says paid or received).
  */
 export function TransactionForm({
   categories,
-  templates,
   accounts = [],
   initialValues,
   submitLabel,
@@ -84,7 +75,6 @@ export function TransactionForm({
   checkBeforeSave,
   knownPeople = [],
   mode = 'add',
-  allowSplit = false,
   lockSide = false,
 }) {
   const db = useSQLiteContext();
@@ -99,29 +89,16 @@ export function TransactionForm({
   const picker = typePickerFor({ shopEntry: initialValues.shopEntry, lockPerson, lockSide });
   // A ref updates instantly, unlike state, so a fast double tap cannot save twice.
   const savingRef = useRef(false);
-  const { templateList, pickTemplate, confirmDeleteTemplate, saveFormAsTemplate } = useTemplates({
-    db,
-    templates,
-    form,
-    setForm,
-    setErrors,
-    categories: categoryList,
-  });
 
   const received = form.direction === 'credit';
   const loan = form.loanType ? LOAN_TYPES[form.loanType] : null;
   const activity = activityFor(form);
   const returning = isReturnType(form.loanType);
-  const paying = activity?.key === 'paid';
-  // Templates are saved expenses, so they only fit "Paid".
-  const showTemplates = templates != null && paying;
   const personLabel =
     RETURN_LABELS[form.loanType] ?? (loan ? "Person's name" : received ? 'Received from whom?' : 'Paid to whom?');
   // "Rahul" when "Rahul Kumar" exists: probably the same person, so offer the existing name.
   // (Not for money back: those offer only the people with money open, below.)
   const similarPeople = loan && !returning && !lockPerson ? findSimilarPeople(form.merchant, knownPeople) : [];
-  const splits = form.splits ?? [];
-  const splitting = allowSplit && paying && splits.length > 0;
 
   const loadMerchantSuggestions = useCallback(() => suggestMerchants(db, form.merchant), [db, form.merchant]);
   const loadPurposeSuggestions = useCallback(
@@ -218,30 +195,18 @@ export function TransactionForm({
       return;
     }
 
-    // A split payment saves your share as the expense and the rest as money given.
-    let split = null;
-    if (splitting) {
-      const checked = validateSplits(result.values.amountPaise, splits);
-      if (checked.error) {
-        setErrors({ splits: checked.error });
-        return;
-      }
-      result.values.amountPaise = checked.myPaise;
-      split = { parts: checked.parts, loansCategoryId: categoryIdForSave({ loanType: 'lent' }, categoryList) };
-    }
-
     savingRef.current = true;
     setSaving(true);
     try {
       // Checks that need the database (such as the remaining amount) return field errors.
-      const databaseErrors = checkBeforeSave ? await checkBeforeSave(result.values, split) : null;
+      const databaseErrors = checkBeforeSave ? await checkBeforeSave(result.values) : null;
       if (databaseErrors) {
         setErrors(databaseErrors);
         savingRef.current = false;
         setSaving(false);
         return;
       }
-      await onSubmit(result.values, split);
+      await onSubmit(result.values);
       // On success the screen navigates away, so the button stays disabled.
     } catch (error) {
       console.error(error);
@@ -263,10 +228,6 @@ export function TransactionForm({
         keyboardShouldPersistTaps="handled"
         bottomOffset={SAVE_BAR_SPACE}
       >
-        {showTemplates ? (
-          <TemplateBar templates={templateList} onApply={pickTemplate} onLongPress={confirmDeleteTemplate} />
-        ) : null}
-
         <View>
           <View style={styles.amountRow}>
             <Text style={[styles.rupee, { color: amountColor(form.direction) }]}>₹</Text>
@@ -287,12 +248,6 @@ export function TransactionForm({
             </Text>
           ) : amountHint ? (
             <Text style={[styles.hint, styles.centered]}>{amountHint}</Text>
-          ) : null}
-          {/* Splitting belongs with the amount: part of it was paid for someone else. */}
-          {allowSplit && paying ? (
-            <View style={styles.splitToggle}>
-              <SplitToggle splits={splits} onChange={(next) => setField('splits', next)} />
-            </View>
           ) : null}
         </View>
 
@@ -319,15 +274,6 @@ export function TransactionForm({
             <Text style={styles.hint}>Lowers what is due at this shop. Not counted as spending again.</Text>
           ) : null}
         </View>
-
-        {splitting ? (
-          <SplitCard
-            splits={splits}
-            onChange={(next) => setField('splits', next)}
-            totalText={form.amountText}
-            error={errors.splits}
-          />
-        ) : null}
 
         {/* Money given and taken is saved under "Loans", so there is no category to choose. */}
         {loan || shopPayment ? null : (
@@ -395,15 +341,6 @@ export function TransactionForm({
               </View>
             ) : null}
           </DetailLine>
-          {takesDueDate(form.loanType) ? (
-            <DetailLine label="Return by" error={errors.dueAt}>
-              <DueDateInput
-                value={form.dueAt ?? null}
-                minimumMs={form.occurredAt}
-                onChange={(value) => setField('dueAt', value)}
-              />
-            </DetailLine>
-          ) : null}
           <DetailLine label={loan ? 'Note' : 'What for?'} last>
             <TextInput
               value={form.purpose}
@@ -432,7 +369,6 @@ export function TransactionForm({
           errors={errors}
         />
 
-        {showTemplates ? <TextLink label="Save as template" onPress={saveFormAsTemplate} disabled={saving} /> : null}
         {onDelete ? <Button label="Delete entry" variant="danger" onPress={onDelete} disabled={saving} /> : null}
       </KeyboardAwareScrollView>
 
@@ -463,7 +399,6 @@ const styles = StyleSheet.create({
   rupee: { fontSize: fontSize.xxl, fontWeight: '600', marginRight: spacing.xs },
   amount: { fontSize: AMOUNT_FONT_SIZE, fontWeight: '700', minWidth: 80, textAlign: 'center' },
   centered: { textAlign: 'center' },
-  splitToggle: { marginTop: spacing.sm },
   typeBlock: { gap: spacing.sm },
   fixedType: { fontSize: fontSize.lg, fontWeight: '700', color: colors.people, textAlign: 'center' },
   hint: { fontSize: fontSize.sm, color: colors.textMuted },

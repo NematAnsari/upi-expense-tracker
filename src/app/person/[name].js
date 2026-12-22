@@ -19,7 +19,6 @@ import { colors, fontSize, radius, spacing } from '../../constants/theme';
 import { getPeopleBalances, renamePerson } from '../../db/people';
 import { listTransactions } from '../../db/transactions';
 import {
-  dueText,
   LEFT_TEXT,
   leftText,
   personKey,
@@ -31,7 +30,6 @@ import {
 } from '../../domain/people';
 import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
-import { syncReturnReminders } from '../../services/returnReminders';
 import { showError, showMessage } from '../../utils/notify';
 import { formatINR } from '../../utils/money';
 import { cleanName, initials } from '../../utils/text';
@@ -68,8 +66,6 @@ export default function PersonScreen() {
   const [nameError, setNameError] = useState(null);
 
   const loader = useCallback(async () => {
-    // Entries may have changed: keep the return by reminders up to date.
-    syncReturnReminders(db);
     const [balances, entries] = await Promise.all([
       getPeopleBalances(db),
       listTransactions(db, { loansOnly: true, person: personName }),
@@ -166,7 +162,6 @@ export default function PersonScreen() {
   const returnType = returnTypeFor(balance.status);
   const remainingAfter = remainingAfterEach(entries);
   const timeline = timelineText(balance);
-  const due = dueText(balance);
   const summary = personSummary(balance, entries);
   // Oldest first, like a passbook. Entries arrive newest first.
   const statement = [...entries].reverse();
@@ -218,7 +213,6 @@ export default function PersonScreen() {
             </>
           )}
           {timeline ? <Text style={styles.heroDate}>{`${timeline.date} · ${timeline.duration}`}</Text> : null}
-          {due ? <Text style={[styles.heroDue, due.overdue && styles.overdue]}>{due.text}</Text> : null}
         </View>
 
         {/* Always two totals side by side; a side with nothing yet shows a grey ₹0. */}
@@ -306,8 +300,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
   muted: { fontSize: fontSize.sm, color: colors.textMuted },
-  heroDue: { fontSize: fontSize.sm, fontWeight: '600', color: colors.textMuted },
-  overdue: { color: colors.danger },
   zero: { fontSize: fontSize.md, fontWeight: '600', color: colors.textMuted },
   error: { fontSize: fontSize.sm, color: colors.danger },
   hint: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },

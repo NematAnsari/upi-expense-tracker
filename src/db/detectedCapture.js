@@ -40,17 +40,6 @@ async function isReferenceAlreadySaved(db, reference, amountPaise, selfId) {
   if (saved) {
     return true;
   }
-  // A split is saved as its shares, so compare with each split's total too.
-  const split = await db.getFirstAsync(
-    `SELECT t.split_group FROM transactions t
-     WHERE t.split_group IS NOT NULL AND t.reference = ? AND t.split_group ${NOT_FROM_SELF}
-     GROUP BY t.split_group HAVING SUM(t.amount_paise) = ?
-     LIMIT 1`,
-    [reference, selfId ?? -1, amountPaise],
-  );
-  if (split) {
-    return true;
-  }
   const detected = await db.getFirstAsync(
     `SELECT id FROM detected_payments
      WHERE reference = ? AND amount_paise = ? AND id <> ?
@@ -111,21 +100,7 @@ export async function findPossibleOriginal(db, { direction, amountPaise, referen
      LIMIT 1`,
     [direction, amountPaise, from, to, ref, selfId ?? -1],
   );
-  if (saved) {
-    return saved;
-  }
-  // A split is saved as its shares (₹125 + ₹125) but the bank reports ₹250.
-  return db.getFirstAsync(
-    `SELECT 'saved' AS kind, t.direction, SUM(t.amount_paise) AS amountPaise, MIN(t.occurred_at) AS at,
-            a.nickname AS accountName, NULL AS sourcePackage, 'added' AS status
-     FROM transactions t
-     LEFT JOIN accounts a ON a.id = t.account_id
-     WHERE t.split_group IS NOT NULL AND t.direction = ? AND t.occurred_at BETWEEN ? AND ?
-       AND (t.reference IS NULL OR ? IS NULL) AND t.split_group ${NOT_FROM_SELF}
-     GROUP BY t.split_group HAVING SUM(t.amount_paise) = ?
-     LIMIT 1`,
-    [direction, from, to, ref, selfId ?? -1, amountPaise],
-  );
+  return saved ?? null;
 }
 
 /**

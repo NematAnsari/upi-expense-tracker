@@ -4,7 +4,7 @@
 
 import { maxReturnPaise } from './people.js';
 import { shopPaymentValues } from './shopAccounts.js';
-import { SHOP_LABEL, activitiesFor, categoryIdForSave } from './transactionForm.js';
+import { ACTIVITIES, SHOP_LABEL, activitiesFor, categoryIdForSave } from './transactionForm.js';
 import { formatINR } from '../utils/money.js';
 import { paymentSourceText } from '../utils/sourceApps.js';
 
@@ -17,6 +17,17 @@ export const TYPE_CHOICES = {
   debit: typeChoices('debit'),
   credit: typeChoices('credit'),
 };
+
+/**
+ * The kind a waiting payment starts on ("What is it?"): the money back
+ * suggestion, else last time's choice for this name, else Expense or Income.
+ * A possible duplicate always starts plain. Returns an ACTIVITIES key.
+ */
+export function startKind(item) {
+  const loanType = item.suggestion?.loanType ?? (item.possibleDuplicate ? null : (item.rememberedLoanType ?? null));
+  const match = ACTIVITIES.find((activity) => activity.direction === item.direction && activity.loanType === loanType);
+  return match?.key ?? (item.direction === 'credit' ? 'received' : 'paid');
+}
 
 // Paying a shop account (tea taken now, paid later). Offered for money paid,
 // once you have a shop account.

@@ -35,7 +35,6 @@ test('only the newest automatic backups stay, and other files are never touched'
 
 test("this phone's own settings never go into a backup file, and a restore keeps them", async () => {
   const { db } = await createTestDatabase();
-  await setPhoneSetting(db, PHONE_KEYS.appLock, '1');
   await setPhoneSetting(db, PHONE_KEYS.autoBackupOn, '1');
   await setPhoneSetting(db, PHONE_KEYS.autoBackupFolder, 'content://test/folder');
   await setPhoneSetting(db, PHONE_KEYS.autoBackupLastAt, at(12, 0, 5));
@@ -45,19 +44,19 @@ test("this phone's own settings never go into a backup file, and a restore keeps
   const keys = backup.tables.settings.map((row) => row.key);
   assert.deepEqual(keys, ['small_note'], 'only shared settings travel');
 
-  // Another phone with its own lock and folder: a restore leaves them alone.
+  // Another phone with its own backup switch and folder: a restore leaves them alone.
   const { db: other } = await createTestDatabase();
-  await setPhoneSetting(other, PHONE_KEYS.appLock, '1');
+  await setPhoneSetting(other, PHONE_KEYS.autoBackupOn, '1');
   await setPhoneSetting(other, PHONE_KEYS.autoBackupFolder, 'content://other/folder');
   await restoreBackup(other, backup);
-  assert.equal(await getPhoneSetting(other, PHONE_KEYS.appLock), '1');
+  assert.equal(await getPhoneSetting(other, PHONE_KEYS.autoBackupOn), '1');
   assert.equal(await getPhoneSetting(other, PHONE_KEYS.autoBackupFolder), 'content://other/folder');
   assert.equal(await getPhoneSetting(other, 'small_note'), 'kept');
 
   // A file that does carry a phone setting (made by hand, say) cannot plant it.
-  const planted = { ...backup, tables: { ...backup.tables, settings: [{ key: PHONE_KEYS.appLock, value: '' }] } };
+  const planted = { ...backup, tables: { ...backup.tables, settings: [{ key: PHONE_KEYS.autoBackupOn, value: '' }] } };
   await restoreBackup(other, planted);
-  assert.equal(await getPhoneSetting(other, PHONE_KEYS.appLock), '1');
+  assert.equal(await getPhoneSetting(other, PHONE_KEYS.autoBackupOn), '1');
 });
 
 test('automatic backup settings read back as one object', async () => {

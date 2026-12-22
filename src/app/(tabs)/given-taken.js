@@ -26,7 +26,6 @@ import {
   sortPeople,
 } from '../../domain/people';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
-import { syncReturnReminders } from '../../services/returnReminders';
 import { formatINR } from '../../utils/money';
 import { plural } from '../../utils/text';
 import { getPeopleBalances } from '../../db/people';
@@ -56,11 +55,7 @@ export default function GivenTakenScreen() {
   const [sort, setSort] = useState('latest');
   const [amount, setAmount] = useState(NO_AMOUNT);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const loader = useCallback(() => {
-    // Balances may have changed: keep the return by reminders up to date.
-    syncReturnReminders(db);
-    return getPeopleBalances(db);
-  }, [db]);
+  const loader = useCallback(() => getPeopleBalances(db), [db]);
   const { data, error, reload } = useFocusQuery(loader);
 
   function openPerson(balance) {

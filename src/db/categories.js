@@ -20,16 +20,14 @@ export async function listCategories(db) {
 }
 
 /**
- * Categories for More > Categories & templates, with what uses each one:
- * entries, templates, repeating (entries) and shops (accounts). Loans is left
+ * Categories for More > Categories, with what uses each one: entries and
+ * shops (accounts). Loans is left
  * out: it is set by the app and never managed by hand.
  */
 export async function listCategoriesToManage(db) {
   return db.getAllAsync(
     `SELECT c.id, c.name, c.is_hidden AS isHidden, c.is_default AS isDefault, c.sort_order AS sortOrder,
        (SELECT COUNT(*) FROM transactions t WHERE t.category_id = c.id) AS entries,
-       (SELECT COUNT(*) FROM templates tp WHERE tp.category_id = c.id) AS templates,
-       (SELECT COUNT(*) FROM repeating_entries r WHERE r.category_id = c.id) AS repeating,
        (SELECT COUNT(*) FROM shop_accounts s WHERE s.category_id = c.id) AS shops
      FROM categories c
      WHERE c.name <> ?
@@ -94,9 +92,9 @@ export async function setCategoryHidden(db, id, hidden) {
 
 /**
  * Moves everything that points at one category to another, then deletes the
- * first, all in one transaction: entries, templates, budgets, repeating
- * entries, shop accounts and remembered names. If both have a budget, the
- * target's limit is kept.
+ * first, all in one transaction: entries, shop accounts and remembered names.
+ * Rows of removed features (templates, budgets, repeating entries) still in
+ * older data move too, so nothing points at a deleted category.
  */
 export async function mergeCategory(db, fromId, intoId) {
   if (fromId === intoId) {
@@ -124,8 +122,8 @@ export async function mergeCategory(db, fromId, intoId) {
 }
 
 /**
- * Deletes a category nothing uses. One with entries, templates, repeating
- * entries or shop accounts must be merged into another first (mergeCategory).
+ * Deletes a category nothing uses. One with entries or shop accounts must be
+ * merged into another first (mergeCategory).
  */
 export async function deleteCategory(db, id) {
   await getChangeableCategory(db, id);
@@ -133,16 +131,17 @@ export async function deleteCategory(db, id) {
     const used = await txn.getFirstAsync(
       `SELECT
          EXISTS (SELECT 1 FROM transactions WHERE category_id = ?)
-         OR EXISTS (SELECT 1 FROM templates WHERE category_id = ?)
-         OR EXISTS (SELECT 1 FROM repeating_entries WHERE category_id = ?)
          OR EXISTS (SELECT 1 FROM shop_accounts WHERE category_id = ?) AS used`,
-      [id, id, id, id],
+      [id, id],
     );
     if (used.used) {
       throw new Error('This category is in use. Move what uses it to another category first.');
     }
-    // Its budget goes with it; a remembered name simply forgets the category.
+    // Old rows of removed features (templates, budgets, repeating entries) go with it;
+    // a remembered name simply forgets the category.
+    await txn.runAsync('DELETE FROM templates WHERE category_id = ?', [id]);
     await txn.runAsync('DELETE FROM budgets WHERE category_id = ?', [id]);
+    await txn.runAsync('DELETE FROM repeating_entries WHERE category_id = ?', [id]);
     await txn.runAsync('UPDATE name_memory SET category_id = NULL WHERE category_id = ?', [id]);
     await txn.runAsync('DELETE FROM categories WHERE id = ?', [id]);
   });

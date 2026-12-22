@@ -1,4 +1,4 @@
-// The Categories list on More > Categories & templates: "+ Add category" on
+// The Categories list on More > Categories: "+ Add category" on
 // top, then each category (A to Z) with how many entries use it. Hidden ones wait in a last line, "Hidden (1): Gifts",
 // with "Show ›" to list them.
 

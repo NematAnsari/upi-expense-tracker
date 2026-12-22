@@ -1,4 +1,4 @@
-// The sheet that opens when you tap a category on More > Categories & templates:
+// The sheet that opens when you tap a category on More > Categories:
 // Rename, Hide from the pickers, Merge into another category, Delete. Rename
 // and the "move to" list open inside the same sheet.
 

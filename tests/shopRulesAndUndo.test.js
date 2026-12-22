@@ -21,7 +21,6 @@ import {
 } from '../src/db/shopAccounts.js';
 import { createTransaction, getTransaction, listTransactions, updateTransaction } from '../src/db/transactions.js';
 import { createTestDatabase, wrapDatabase } from './helpers/testDatabase.js';
-import { createSplitPayment, updateSplitShared } from '../src/db/splitPayments.js';
 import { getPeopleBalances } from '../src/db/people.js';
 import { getLastDetectedAt, syncCapturedNotifications } from '../src/db/detectedCapture.js';
 import { detectedToTransaction } from '../src/domain/reviewChoices.js';
@@ -123,36 +122,6 @@ test('Undo keeps an entry you changed after adding it', async () => {
 
   await assert.rejects(() => undoAddDetected(db, item.id), /changed this entry/);
   assert.equal((await getTransaction(db, transactionId)).purpose, 'Groceries');
-});
-
-test('the parts of a split keep the same date and payment details', async () => {
-  const { db } = await createTestDatabase();
-  const { travel, loans } = await ids(db);
-  const shareId = await createSplitPayment(
-    db,
-    {
-      ...payment({ amountPaise: 60000, occurredAt: posted, paymentMethod: 'UPI' }),
-      direction: 'debit',
-      loanType: null,
-      categoryId: travel,
-      merchant: 'Test Cafe',
-    },
-    [{ merchant: 'Test Friend', amountPaise: 40000 }],
-    loans,
-  );
-  const earlier = posted - 86400000;
-  await updateSplitShared(db, shareId, shareId, {
-    occurredAt: earlier,
-    paymentMethod: 'Cash',
-    accountId: null,
-    reference: 'REF1',
-  });
-  const other = (await listTransactions(db)).find((row) => row.id !== shareId);
-  assert.equal(other.occurredAt, earlier);
-  assert.equal(other.paymentMethod, 'Cash');
-  assert.equal(other.reference, 'REF1');
-  assert.equal(other.amountPaise, 40000, "amounts stay each part's own");
-  assert.equal(other.merchant, 'Test Friend');
 });
 
 test('upgrading to version 7 joins names that differed only by extra spaces', async () => {

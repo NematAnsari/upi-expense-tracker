@@ -1,5 +1,4 @@
 import { PAYMENT_METHODS } from '../constants/categories.js';
-import { getDayRange } from '../utils/dates.js';
 import { parseAmountToPaise } from '../utils/money.js';
 import { cleanName } from '../utils/text.js';
 import { isValidLoanType } from './entryTypes.js';
@@ -9,7 +8,6 @@ const FUTURE_TOLERANCE_MS = 60 * 1000;
 
 export const MAX_CATEGORY_NAME_LENGTH = 30;
 export const MAX_ACCOUNT_NAME_LENGTH = 40;
-export const MAX_TEMPLATE_NAME_LENGTH = 40;
 
 // 'debit' = money paid (an expense). 'credit' = money received (income).
 const DIRECTIONS = ['debit', 'credit'];
@@ -64,13 +62,6 @@ export function validateTransactionForm(form, now = Date.now()) {
     errors.occurredAt = 'Date and time cannot be in the future.';
   }
 
-  // An optional "return by" date, only for money given or taken.
-  const takesDueDate = loanType === 'lent' || loanType === 'borrowed';
-  const dueAt = takesDueDate && Number.isFinite(form.dueAt) ? form.dueAt : null;
-  if (dueAt != null && Number.isFinite(form.occurredAt) && dueAt < getDayRange(new Date(form.occurredAt)).startMs) {
-    errors.dueAt = 'Return by cannot be before the date of this entry.';
-  }
-
   if (Object.keys(errors).length > 0) {
     return { errors, values: null };
   }
@@ -81,7 +72,6 @@ export function validateTransactionForm(form, now = Date.now()) {
       amountPaise: amount.paise,
       direction,
       loanType,
-      dueAt,
       accountId: Number.isInteger(form.accountId) ? form.accountId : null,
       purpose: optionalText(form.purpose),
       categoryId: form.categoryId,
@@ -93,53 +83,6 @@ export function validateTransactionForm(form, now = Date.now()) {
       sourceText: optionalText(form.sourceText),
     },
   };
-}
-
-/**
- * A template needs a category. The amount is optional (useful when it varies,
- * like petrol), but if one is entered it must be valid.
- */
-export function validateTemplateForm(form) {
-  const errors = {};
-  let amountPaise = null;
-
-  if (String(form.amountText ?? '').trim() !== '') {
-    const amount = parseAmountToPaise(form.amountText);
-    if (amount.error) {
-      errors.amount = amount.error;
-    } else {
-      amountPaise = amount.paise;
-    }
-  }
-  if (!Number.isInteger(form.categoryId)) {
-    errors.category = 'Choose a category to save a template.';
-  }
-  if (Object.keys(errors).length > 0) {
-    return { errors, template: null };
-  }
-
-  return {
-    errors,
-    template: {
-      amountPaise,
-      categoryId: form.categoryId,
-      purpose: optionalText(form.purpose),
-      merchant: optionalName(form.merchant),
-      paymentMethod: PAYMENT_METHODS.includes(form.paymentMethod) ? form.paymentMethod : PAYMENT_METHODS[0],
-    },
-  };
-}
-
-/** A template's name: one space between words, not empty, unique is checked when saving. */
-export function validateTemplateName(rawName) {
-  const name = cleanName(rawName);
-  if (name === '') {
-    return { error: 'Enter a template name.' };
-  }
-  if (name.length > MAX_TEMPLATE_NAME_LENGTH) {
-    return { error: `Keep it under ${MAX_TEMPLATE_NAME_LENGTH} characters.` };
-  }
-  return { name };
 }
 
 export function validateCategoryName(rawName) {

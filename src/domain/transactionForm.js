@@ -2,19 +2,13 @@
 // they can be tested on their own.
 
 import { DEFAULT_PAYMENT_METHOD, INCOME, LOANS_CATEGORY, PAYMENT_METHODS } from '../constants/categories.js';
-import { paiseToInputString } from '../utils/money.js';
 import { defaultNameOf } from './manageCategories.js';
-import { MAX_TEMPLATE_NAME_LENGTH } from './validation.js';
 
 export function emptyTransactionForm(lastPaymentMethod) {
   return {
     amountText: '',
     direction: 'debit',
     loanType: null,
-    // "Return by" for money given or taken (ms), or null.
-    dueAt: null,
-    // Other people's shares of a split payment (see domain/split.js).
-    splits: [],
     accountId: null,
     purpose: '',
     categoryId: null,
@@ -114,21 +108,4 @@ export function categoryAfterTypeChange(categoryId, next, categories) {
     return categoryId;
   }
   return next.direction === 'credit' ? (findCategory(categories, INCOME)?.id ?? null) : null;
-}
-
-/** Fills the form from a template. Keeps a typed amount if the template has none. */
-export function applyTemplate(form, template) {
-  return {
-    ...form,
-    amountText: template.amountPaise != null ? paiseToInputString(template.amountPaise) : form.amountText,
-    categoryId: template.categoryId,
-    purpose: template.purpose ?? '',
-    merchant: template.merchant ?? '',
-    paymentMethod: template.paymentMethod,
-  };
-}
-
-/** A short name for a template: its purpose, else merchant, else category. */
-export function templateNameFor(template, categoryName) {
-  return (template.purpose || template.merchant || categoryName).slice(0, MAX_TEMPLATE_NAME_LENGTH);
 }

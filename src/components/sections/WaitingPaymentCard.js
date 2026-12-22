@@ -8,9 +8,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fontSize, radius, spacing } from '../../constants/theme';
 import { handSavedNote } from '../../domain/doubleEntry';
 import { isReturnType } from '../../domain/entryTypes';
-import { startKind } from '../../domain/messageActions';
+import { startKind } from '../../domain/reviewChoices';
 import { openPeopleFor } from '../../domain/people';
-import { repeatingMatchNote } from '../../domain/repeating';
 import { ACTIVITIES, SHOP_LABEL, activitiesFor, pickableCategories } from '../../domain/transactionForm';
 import { formatShortDate, formatTime, getDayKey } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
@@ -40,16 +39,13 @@ function whenText(ms) {
   return getDayKey(ms) === getDayKey(Date.now()) ? formatTime(ms) : `${formatShortDate(ms)}, ${formatTime(ms)}`;
 }
 
-/** A short note when something needs a look: a possible repeat, an entry you typed, a repeating entry. */
+/** A short note when something needs a look: a possible repeat, or an entry you typed. */
 function cardNote(item) {
   if (item.handMatch) {
     return `${handSavedNote(item.handMatch, item.postedAt)}. Tap ⓘ to link it.`;
   }
   if (item.possibleDuplicate) {
     return 'May be a repeat of a payment already in your list.';
-  }
-  if (item.repeatingMatch) {
-    return repeatingMatchNote(item.repeatingMatch);
   }
   return null;
 }

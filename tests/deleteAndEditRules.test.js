@@ -18,7 +18,6 @@ import { createTransaction, deleteTransactions, listTransactions } from '../src/
 import { pickableCategoryId } from '../src/domain/transactionForm.js';
 import { validateTransactionForm } from '../src/domain/validation.js';
 import { createTestDatabase } from './helpers/testDatabase.js';
-import { createSplitPayment, listSplitParts } from '../src/db/splitPayments.js';
 import { checkPeopleChange } from '../src/db/people.js';
 import { syncCapturedNotifications } from '../src/db/detectedCapture.js';
 import { detectedToTransaction } from '../src/domain/reviewChoices.js';
@@ -168,60 +167,6 @@ test('3. the hidden Loans category is never suggested for an expense', async () 
   // The form's suggestions use the same rule.
   assert.equal(pickableCategoryId(categories, loans), null);
   assert.equal(pickableCategoryId(categories, travel), travel);
-});
-
-test('4. a split entered by hand is recognized when its bank SMS arrives', async () => {
-  const { db } = await createTestDatabase();
-  const { categories, travel, loans } = await categoryIds(db);
-  // ₹250 paid: ₹125 yours, ₹125 for a friend.
-  await createSplitPayment(
-    db,
-    entry(travel, { amountPaise: 12500, merchant: 'Test Cafe', paymentMethod: 'UPI' }),
-    [{ merchant: 'Test Friend', amountPaise: 12500 }],
-    loans,
-  );
-  await syncCapturedNotifications(db, queue([sms('s1', 250, 'TEST CAFE', '600000000901', posted + 5 * 60000)]));
-  const [item] = await listPendingDetected(db, categories);
-  assert.equal(item.possibleDuplicate, 1);
-  assert.equal(item.original.kind, 'saved');
-  assert.equal(item.original.amountPaise, 25000);
-});
-
-test('4. a split with the same UPI reference is a duplicate of its bank SMS', async () => {
-  const { db } = await createTestDatabase();
-  const { travel, loans } = await categoryIds(db);
-  await createSplitPayment(
-    db,
-    entry(travel, { amountPaise: 12500, merchant: 'Test Cafe', reference: '600000000902' }),
-    [{ merchant: 'Test Friend', amountPaise: 12500 }],
-    loans,
-  );
-  await syncCapturedNotifications(db, queue([sms('s2', 250, 'TEST CAFE', '600000000902')]));
-  assert.equal((await listRecentDetected(db))[0].status, 'duplicate');
-});
-
-test('5. a split can be deleted as a whole, and the bank payment behind it goes back to review', async () => {
-  const { db } = await createTestDatabase();
-  const { categories, travel, loans } = await categoryIds(db);
-  await syncCapturedNotifications(db, queue([sms('x1', 1000, 'TEST CAFE', '600000000903')]));
-  const [item] = await listPendingDetected(db, categories);
-  const shareId = await addDetectedAsTransaction(
-    db,
-    item.id,
-    { ...detectedToTransaction(item, travel), amountPaise: 60000 },
-    { parts: [{ merchant: 'Test Friend', amountPaise: 40000 }], loansCategoryId: loans },
-  );
-
-  const parts = await listSplitParts(db, shareId);
-  assert.equal(parts.length, 2);
-  assert.equal(parts[0].id, shareId, 'your share first');
-
-  await deleteTransactions(
-    db,
-    parts.map((part) => part.id),
-  );
-  assert.equal((await listTransactions(db)).length, 0);
-  assert.equal(await countPendingDetected(db), 1);
 });
 
 test('7. a name is saved with single spaces, so one person is not split in two', () => {

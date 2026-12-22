@@ -7,7 +7,6 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { useAppLock } from '../../components/wrappers/AppLockProvider';
 import { ICONS } from '../../components/icons/icons';
 import { LIST_ROW_ICON_SIZE, ListRow } from '../../components/basics/ListRow';
 import { colors, radius, spacing } from '../../constants/theme';
@@ -17,20 +16,6 @@ import { useFocusQuery } from '../../hooks/useFocusQuery';
 // The rows under Review payments, in order, with their icons (shared drawings from icons.js).
 const MENU_ROWS = [
   { key: 'history', icon: ICONS.oldest, title: 'History', subtitle: 'Search past entries', route: '/history' },
-  {
-    key: 'budgets',
-    icon: ICONS.budget,
-    title: 'Budgets',
-    subtitle: 'Monthly limits for your spending',
-    route: '/budgets',
-  },
-  {
-    key: 'repeating',
-    icon: ICONS.repeat,
-    title: 'Repeating entries',
-    subtitle: 'Rent, recharge, subscriptions',
-    route: '/repeating',
-  },
   { key: 'shops', icon: ICONS.cup, title: 'Shop accounts', subtitle: 'Pay-later shops', route: '/shops' },
   { key: 'banks', icon: ICONS.bank, title: 'Bank accounts', subtitle: 'Name your accounts', route: '/bank-accounts' },
   {
@@ -41,19 +26,10 @@ const MENU_ROWS = [
     route: '/payment-detection',
   },
   { key: 'backup', icon: ICONS.download, title: 'Backup & restore', subtitle: 'Save or restore', route: '/backup' },
-  // Its line says whether the lock is on (see lockSubtitle).
-  { key: 'lock', icon: ICONS.lock, title: 'App lock', subtitle: '', route: '/app-lock' },
-  {
-    key: 'reminders',
-    icon: ICONS.clock,
-    title: 'Reminders',
-    subtitle: 'Return-by alerts, 9 AM',
-    route: '/reminders',
-  },
   {
     key: 'categories',
     icon: ICONS.reference,
-    title: 'Categories & templates',
+    title: 'Categories',
     subtitle: 'Rename, hide, merge or delete',
     route: '/categories',
   },
@@ -65,8 +41,6 @@ export default function MoreScreen() {
   const loader = useCallback(async () => ({ pendingCount: await countPendingDetected(db) }), [db]);
   const { data } = useFocusQuery(loader);
 
-  const { enabled: lockOn } = useAppLock();
-  const lockSubtitle = lockOn ? 'On' : 'Off';
   const pendingCount = data?.pendingCount ?? 0;
   const waiting = pendingCount > 0;
 
@@ -89,12 +63,7 @@ export default function MoreScreen() {
           <View key={row.key}>
             {/* The line starts at the text, not under the icon. */}
             {index > 0 ? <View style={styles.divider} /> : null}
-            <ListRow
-              icon={row.icon}
-              title={row.title}
-              subtitle={row.key === 'lock' ? lockSubtitle : row.subtitle}
-              onPress={() => router.push(row.route)}
-            />
+            <ListRow icon={row.icon} title={row.title} subtitle={row.subtitle} onPress={() => router.push(row.route)} />
           </View>
         ))}
       </View>

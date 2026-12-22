@@ -3,7 +3,6 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { listBudgets, setBudget } from '../src/db/budgets.js';
 import {
   createCategory,
   deleteCategory,
@@ -14,9 +13,7 @@ import {
   setCategoryHidden,
 } from '../src/db/categories.js';
 import { listRememberedNames, rememberName } from '../src/db/nameMemory.js';
-import { createRepeatingEntry, getRepeatingEntry } from '../src/db/repeating.js';
 import { createShopAccount, getShopAccount } from '../src/db/shopAccounts.js';
-import { deleteTemplate, getTemplate, listTemplates, saveTemplate, updateTemplate } from '../src/db/templates.js';
 import { createTransaction, getTransaction } from '../src/db/transactions.js';
 import { suggestCategoryName } from '../src/domain/categorize.js';
 import { deleteLabel, entriesText, moveQuestion, usesText } from '../src/domain/manageCategories.js';
@@ -42,14 +39,12 @@ const expense = (categoryId, extra = {}) => ({
   ...extra,
 });
 
-const template = (name, categoryId, amountPaise = 1500) => ({
-  name,
-  amountPaise,
-  categoryId,
-  purpose: null,
-  merchant: null,
-  paymentMethod: 'UPI',
-});
+// A template row left in older data (templates were removed from the app).
+const addOldTemplate = (db, name, categoryId) =>
+  db.runAsync("INSERT INTO templates (name, category_id, payment_method, created_at) VALUES (?, ?, 'UPI', 0)", [
+    name,
+    categoryId,
+  ]);
 
 test('rename cleans the name, keeps it unique ignoring case, and refuses built-in categories', async () => {
   const { db, idOf } = await setup();
@@ -117,46 +112,30 @@ test('the manage list leaves out Loans and counts what uses each category', asyn
   const food = idOf('Food & Dining');
   await createTransaction(db, expense(food));
   await createTransaction(db, expense(food));
-  await saveTemplate(db, template('Tea', food));
+  await createShopAccount(db, { name: 'Tea Stall', categoryId: food });
   const list = await listCategoriesToManage(db);
   assert.ok(!list.some((category) => category.name === 'Loans'));
   const row = list.find((category) => category.id === food);
-  assert.deepEqual([row.entries, row.templates, row.repeating, row.shops], [2, 1, 0, 0]);
+  assert.deepEqual([row.entries, row.shops], [2, 1]);
 });
 
 test('merge moves every reference to the target and deletes the category', async () => {
   const { db, idOf } = await setup();
   const groceries = idOf('Groceries');
   const food = idOf('Food & Dining');
-  const shopping = idOf('Shopping');
 
   const entry = await createTransaction(db, expense(groceries));
-  await saveTemplate(db, template('Milk', groceries));
-  await setBudget(db, groceries, 300000);
-  const repeatingId = await createRepeatingEntry(db, {
-    name: 'Milk delivery',
-    amountPaise: 90000,
-    categoryId: groceries,
-    paymentMethod: 'UPI',
-    dayOfMonth: 1,
-  });
+  await addOldTemplate(db, 'Milk', groceries);
   const shopId = await createShopAccount(db, { name: 'Corner Store', categoryId: groceries });
   await rememberName(db, 'CORNER STORE', { merchant: 'Corner Store', categoryId: groceries, loanType: null });
 
   await mergeCategory(db, groceries, food);
 
   assert.equal((await getTransaction(db, entry)).categoryId, food);
-  assert.equal((await listTemplates(db)).find((item) => item.name === 'Milk').categoryId, food);
-  assert.deepEqual(await listBudgets(db), [{ categoryId: food, limitPaise: 300000 }], 'the budget moved');
-  assert.equal((await getRepeatingEntry(db, repeatingId)).categoryId, food);
+  assert.equal((await db.getFirstAsync("SELECT category_id AS id FROM templates WHERE name = 'Milk'")).id, food);
   assert.equal((await getShopAccount(db, shopId)).categoryId, food);
   assert.equal((await listRememberedNames(db)).get('corner store').categoryId, food);
   assert.ok(!(await listCategories(db)).some((category) => category.id === groceries), 'deleted');
-
-  // When both have a budget, the target's is kept.
-  await setBudget(db, shopping, 100000);
-  await mergeCategory(db, food, shopping);
-  assert.deepEqual(await listBudgets(db), [{ categoryId: shopping, limitPaise: 100000 }]);
 });
 
 test('merge refuses built-in categories, itself and Loans as the target', async () => {
@@ -173,14 +152,15 @@ test('merge refuses built-in categories, itself and Loans as the target', async 
 
 test('delete removes an unused category and refuses one in use', async () => {
   const { db, idOf } = await setup();
+  // Rows of removed features (here an old template) do not count as a use.
   const gifts = await createCategory(db, 'Gifts');
-  await setBudget(db, gifts.id, 50000);
+  await addOldTemplate(db, 'Flowers', gifts.id);
   await deleteCategory(db, gifts.id);
   assert.ok(!(await listCategories(db)).some((category) => category.name === 'Gifts'));
-  assert.deepEqual(await listBudgets(db), [], 'its budget went with it');
+  assert.equal((await db.getFirstAsync('SELECT COUNT(*) AS n FROM templates')).n, 0, 'its old template went too');
 
   const health = idOf('Health');
-  await saveTemplate(db, template('Medicine', health));
+  await createTransaction(db, expense(health));
   await assert.rejects(() => deleteCategory(db, health), /in use/);
   await assert.rejects(() => deleteCategory(db, idOf('Loans')), /built-in/);
 });
@@ -188,58 +168,15 @@ test('delete removes an unused category and refuses one in use', async () => {
 test('menu words: entries, uses, delete label and the move question', () => {
   assert.equal(entriesText(0), 'Not used yet');
   assert.equal(entriesText(48), '48 entries');
-  const uses = { entries: 21, templates: 0, repeating: 0, shops: 0 };
+  const uses = { entries: 21, shops: 0 };
   assert.equal(deleteLabel(uses), 'Delete (moves its 21 entries first)');
-  assert.equal(deleteLabel({ entries: 0, templates: 0, repeating: 0, shops: 0 }), 'Delete');
+  assert.equal(deleteLabel({ entries: 0, shops: 0 }), 'Delete');
   assert.equal(
     moveQuestion('Groceries', 'Food & Dining', uses),
     'Move 21 entries from Groceries to Food & Dining and delete Groceries?',
   );
-  assert.equal(
-    usesText({ entries: 1, templates: 2, repeating: 1, shops: 0 }),
-    '1 entry, 2 templates and 1 repeating entry',
-  );
-  for (const text of [
-    deleteLabel(uses),
-    moveQuestion('A', 'B', uses),
-    usesText({ entries: 0, templates: 0, repeating: 0, shops: 3 }),
-  ]) {
+  assert.equal(usesText({ entries: 1, shops: 2 }), '1 entry and 2 shop accounts');
+  for (const text of [deleteLabel(uses), moveQuestion('A', 'B', uses), usesText({ entries: 0, shops: 3 })]) {
     assert.doesNotMatch(text, /loan|lend|borrow|owe|repay/i);
   }
-});
-
-test('templates can be renamed, changed and deleted', async () => {
-  const { db, idOf } = await setup();
-  const food = idOf('Food & Dining');
-  const travel = idOf('Travel');
-  const tea = await saveTemplate(db, template('Tea', food));
-  await saveTemplate(db, template('Petrol', travel, null));
-
-  let saved = await updateTemplate(db, tea.id, { name: '  Masala   Tea ', amountPaise: 2000, categoryId: food });
-  assert.equal(saved.name, 'Masala Tea');
-  assert.equal(saved.amountPaise, 2000);
-
-  saved = await updateTemplate(db, tea.id, { name: 'Masala Tea', amountPaise: null, categoryId: travel });
-  assert.equal(saved.amountPaise, null, 'amount typed each time');
-  assert.equal(saved.categoryName, 'Travel');
-
-  await assert.rejects(
-    () => updateTemplate(db, tea.id, { name: 'petrol', amountPaise: null, categoryId: travel }),
-    /already exists/,
-  );
-  await assert.rejects(
-    () => updateTemplate(db, tea.id, { name: ' ', amountPaise: null, categoryId: travel }),
-    /Enter a template name/,
-  );
-  await assert.rejects(
-    () => updateTemplate(db, tea.id, { name: 'Tea', amountPaise: 0, categoryId: travel }),
-    /more than/,
-  );
-
-  await deleteTemplate(db, tea.id);
-  assert.equal(await getTemplate(db, tea.id), null);
-  assert.deepEqual(
-    (await listTemplates(db)).map((item) => item.name),
-    ['Petrol'],
-  );
 });

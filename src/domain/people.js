@@ -3,10 +3,9 @@
 // you have money to return to them, 0 is fully settled. See entryTypes.js for
 // the kinds of entry.
 
-import { daysBetween, formatDuration, formatOrdinalDate, formatShortDate } from '../utils/dates.js';
+import { formatDuration, formatOrdinalDate } from '../utils/dates.js';
 import { formatINR } from '../utils/money.js';
-import { plural } from '../utils/text.js';
-import { isReturnType, takesDueDate } from './entryTypes.js';
+import { isReturnType } from './entryTypes.js';
 
 /** A remaining amount in words. Keys are the statuses from balanceStatus. */
 export const BALANCE_TEXT = {
@@ -158,33 +157,6 @@ export function timelineText(person, now = Date.now()) {
     return { status: 'settled', date, duration, spoken: `Settled on ${date}, took ${duration}` };
   }
   return null;
-}
-
-/**
- * The "return by" date that counts now: the latest one set since the open
- * amount started. A date from an earlier, settled round no longer counts.
- * entries: [{ loanType, occurredAt, dueAt }].
- */
-export function currentDueAt(entries, openSinceAt) {
-  if (openSinceAt == null) {
-    return null;
-  }
-  const dates = entries
-    .filter((entry) => takesDueDate(entry.loanType) && entry.occurredAt >= openSinceAt && entry.dueAt != null)
-    .map((entry) => entry.dueAt);
-  return dates.length > 0 ? Math.max(...dates) : null;
-}
-
-/** "Return by 15 Nov" or, once late, "Overdue by 3 days". null with no date or nothing left. */
-export function dueText(person, now = Date.now()) {
-  if (!person.dueAt || person.status === 'settled') {
-    return null;
-  }
-  if (now <= person.dueAt) {
-    return { overdue: false, text: `Return by ${formatShortDate(person.dueAt, new Date(now))}` };
-  }
-  const days = Math.max(daysBetween(person.dueAt, now), 1);
-  return { overdue: true, text: `Overdue by ${plural(days, 'day', 'days')}` };
 }
 
 /** "₹57,000.00 left to receive", "₹6,000.00 left to return" or "Fully settled". */
