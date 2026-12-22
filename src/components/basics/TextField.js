@@ -1,5 +1,5 @@
 import { StyleSheet, TextInput } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, radius, size, spacing, type } from '../../constants/theme';
 
 /** The app's standard text box. Pass `error` to show a red border. */
 export function TextField({ error, style, ...props }) {
@@ -14,14 +14,13 @@ export function TextField({ error, style, ...props }) {
 
 const styles = StyleSheet.create({
   input: {
-    minHeight: 48,
+    minHeight: size.field,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: radius.field,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.md,
-    fontSize: fontSize.md,
-    color: colors.text,
+    ...type.body,
   },
   inputError: { borderColor: colors.danger },
 });

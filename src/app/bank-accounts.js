@@ -9,7 +9,7 @@ import { AccountRow } from '../components/rows/AccountRow';
 import { Button } from '../components/basics/Button';
 import { EmptyState, ErrorState, LoadingState } from '../components/basics/ScreenStates';
 import { AddNameBox } from '../components/form/AddNameBox';
-import { colors, fontSize, spacing } from '../constants/theme';
+import { colors, spacing, type } from '../constants/theme';
 import { createAccount, listAccounts, renameAccount } from '../db/accounts';
 import { MAX_ACCOUNT_NAME_LENGTH } from '../domain/validation';
 import { useFocusQuery } from '../hooks/useFocusQuery';
@@ -97,6 +97,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, paddingBottom: spacing.xl },
   header: { gap: spacing.md, marginBottom: spacing.md },
-  note: { fontSize: fontSize.sm, color: colors.textMuted },
+  note: type.muted,
   separator: { height: spacing.md },
 });

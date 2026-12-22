@@ -1,6 +1,6 @@
 import { Children } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, size, spacing, type } from '../../constants/theme';
 
 /**
  * A labelled line inside the form's Details card: label on the left, the first
@@ -31,7 +31,7 @@ const styles = StyleSheet.create({
   detail: { paddingVertical: spacing.sm, gap: spacing.sm },
   border: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 40 },
-  label: { width: 130, fontSize: fontSize.sm, color: colors.textMuted },
+  label: { width: size.labelColumn, ...type.muted },
   required: { color: colors.danger },
-  error: { fontSize: fontSize.sm, color: colors.danger },
+  error: type.error,
 });

@@ -4,7 +4,7 @@
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { Card } from '../basics/Card';
 import { TextLink } from '../basics/TextLink';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, spacing, type } from '../../constants/theme';
 import { AUTO_BACKUPS_KEPT } from '../../domain/autoBackupSchedule';
 import { folderName } from '../../services/autoBackup';
 import { formatOrdinalDate, formatTime } from '../../utils/dates';
@@ -25,7 +25,7 @@ export function AutoBackupCard({ autoBackup, busy, onToggle, onChangeFolder }) {
           value={autoBackup.on}
           onValueChange={onToggle}
           disabled={busy}
-          trackColor={{ true: colors.primary }}
+          trackColor={{ false: colors.border, true: colors.primary }}
           accessibilityLabel="Back up every day"
         />
       </View>
@@ -56,9 +56,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   folderLine: { marginTop: spacing.md },
-  label: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  folder: { fontSize: fontSize.md, color: colors.text },
-  note: { fontSize: fontSize.sm, color: colors.textMuted },
+  label: type.rowTitle,
+  folder: type.body,
+  note: type.muted,
   gapTop: { marginTop: spacing.sm },
-  error: { fontSize: fontSize.sm, color: colors.danger, marginTop: spacing.xs },
+  error: { ...type.error, marginTop: spacing.xs },
 });

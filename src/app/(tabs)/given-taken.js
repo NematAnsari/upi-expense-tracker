@@ -14,7 +14,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/basics/Sc
 import { SearchFilterBar } from '../../components/sections/SearchFilterBar';
 import { SwipeableRow } from '../../components/basics/SwipeableRow';
 import { TotalTile } from '../../components/sections/TotalTile';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, layout, spacing, type } from '../../constants/theme';
 import { amountBounds, inAmountBounds, isAmountOn, NO_AMOUNT } from '../../domain/amountFilter';
 import {
   BALANCE_TEXT,
@@ -221,8 +221,8 @@ export default function GivenTakenScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl },
+  content: layout.screen,
   totals: { flexDirection: 'row', gap: spacing.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  hint: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
+  hint: type.hint,
 });

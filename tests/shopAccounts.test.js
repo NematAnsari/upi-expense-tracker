@@ -15,7 +15,7 @@ import {
   getShopAccount,
   listShopAccounts,
 } from '../src/db/shopAccounts.js';
-import { listTransactions } from '../src/db/transactions.js';
+import { createTransaction, listTransactions } from '../src/db/transactions.js';
 import { groupRepeats } from '../src/domain/repeats.js';
 import { shopStatement, shopPaymentValues } from '../src/domain/shopAccounts.js';
 import { createTestDatabase } from './helpers/testDatabase.js';
@@ -92,6 +92,7 @@ test('teas are spending on their day; paying the shop is not counted again', asy
   assert.equal(report.totalPaise, 8000);
   const dashboard = await getDashboardData(db, '2026-11', NOV_15);
   assert.equal(dashboard.monthTotals.count, 2);
+  assert.equal(dashboard.shopSpentPaise, 8000, 'Expenses says how much of Spent came from shops');
   assert.equal(dashboard.missingPurposeCount, 0, 'teas on an account need no purpose');
   const regular = await listTransactions(db, { kind: 'regular' });
   assert.equal(regular.length, 2, 'the payment is not in the expenses list');
@@ -156,7 +157,7 @@ test('a shop purchase or payment can carry a purpose; the category stays the sho
   assert.ok(entries.every((entry) => entry.categoryId === food));
 });
 
-test('History lists shop payments (to find and fix them); Expenses lists leave them out', async () => {
+test('Expenses and History leave out shop entries; a day from Reports still lists them', async () => {
   const { db } = await createTestDatabase();
   const food = (await listCategories(db)).find((category) => category.name === 'Food & Dining').id;
   const id = await createShopAccount(db, { name: 'XYZ Tea', categoryId: food, openingDuePaise: 200000 });
@@ -174,9 +175,34 @@ test('History lists shop payments (to find and fix them); Expenses lists leave t
   const entries = async (filters) =>
     (await listTransactions(db, filters)).map((entry) => `${entry.shopEntry}:${entry.amountPaise}`).sort();
 
-  assert.deepEqual(await entries({ kind: 'regular' }), ['purchase:4000']);
-  assert.deepEqual(await entries({ kind: 'paid' }), ['purchase:4000']);
-  assert.deepEqual(await entries({ kind: 'regular', withShopPayments: true }), ['payment:100000', 'purchase:4000']);
-  assert.deepEqual(await entries({ kind: 'paid', withShopPayments: true }), ['payment:100000', 'purchase:4000']);
+  // One normal expense, to show it stays in every list.
+  await createTransaction(db, {
+    amountPaise: 5000,
+    direction: 'debit',
+    categoryId: food,
+    occurredAt: at(11, 5),
+    paymentMethod: 'UPI',
+    purpose: 'Lunch',
+    merchant: null,
+    reference: null,
+    notes: null,
+  });
+
+  assert.deepEqual(await entries({ kind: 'regular' }), ['null:5000', 'purchase:4000']);
+  assert.deepEqual(await entries({ kind: 'paid' }), ['null:5000', 'purchase:4000']);
+  // Expenses and History: no shop entries at all.
+  assert.deepEqual(await entries({ kind: 'regular', withoutShops: true }), ['null:5000']);
+  assert.deepEqual(await entries({ kind: 'paid', withoutShops: true }), ['null:5000']);
+  // A day opened from Reports: shop purchases and payments too.
+  assert.deepEqual(await entries({ kind: 'regular', withShopPayments: true }), [
+    'null:5000',
+    'payment:100000',
+    'purchase:4000',
+  ]);
+  assert.deepEqual(await entries({ kind: 'paid', withShopPayments: true }), [
+    'null:5000',
+    'payment:100000',
+    'purchase:4000',
+  ]);
   assert.deepEqual(await entries({ kind: 'received', withShopPayments: true }), []);
 });

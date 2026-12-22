@@ -1,5 +1,5 @@
 // More: the less frequent screens, kept off the main tabs so they stay simple.
-//   Review payments sits on top in its own white card: teal icon and a teal
+//   Review payments sits on top in its own white card: green icon and a green
 //   count while payments wait, plain "All caught up" otherwise.
 //   Below it, one card of rows: round icon, title and a short description.
 
@@ -9,7 +9,9 @@ import { useCallback } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ICONS } from '../../components/icons/icons';
 import { LIST_ROW_ICON_SIZE, ListRow } from '../../components/basics/ListRow';
-import { colors, radius, spacing } from '../../constants/theme';
+import Animated from 'react-native-reanimated';
+import { cardEnter } from '../../constants/motion';
+import { colors, layout, radius, shadow, spacing } from '../../constants/theme';
 import { countPendingDetected } from '../../db/detected';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
 
@@ -46,7 +48,7 @@ export default function MoreScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <View style={styles.card}>
+      <Animated.View entering={cardEnter} style={styles.card}>
         <ListRow
           icon={ICONS.envelope}
           iconOff={!waiting}
@@ -56,9 +58,9 @@ export default function MoreScreen() {
           accessibilityLabel={`Review payments, ${waiting ? `${pendingCount} waiting` : 'all caught up'}`}
           onPress={() => router.push('/review-payments')}
         />
-      </View>
+      </Animated.View>
 
-      <View style={styles.card}>
+      <Animated.View entering={cardEnter} style={styles.card}>
         {MENU_ROWS.map((row, index) => (
           <View key={row.key}>
             {/* The line starts at the text, not under the icon. */}
@@ -66,15 +68,15 @@ export default function MoreScreen() {
             <ListRow icon={row.icon} title={row.title} subtitle={row.subtitle} onPress={() => router.push(row.route)} />
           </View>
         ))}
-      </View>
+      </Animated.View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.md },
-  card: { backgroundColor: colors.surface, borderRadius: radius.card, paddingHorizontal: spacing.md },
+  content: layout.screen,
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, ...shadow.card, paddingHorizontal: spacing.md },
   divider: {
     height: StyleSheet.hairlineWidth,
     marginLeft: LIST_ROW_ICON_SIZE + spacing.md,

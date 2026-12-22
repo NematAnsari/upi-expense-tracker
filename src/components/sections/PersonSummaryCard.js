@@ -4,7 +4,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Card } from '../basics/Card';
-import { amountColor, colors, fontSize, radius, spacing } from '../../constants/theme';
+import { amountColor, colors, fontSize, radius, spacing, type } from '../../constants/theme';
 import { formatShortDate } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
 import { plural } from '../../utils/text';
@@ -78,12 +78,12 @@ export function PersonSummaryCard({ summary }) {
 }
 
 const styles = StyleSheet.create({
-  summaryLine: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
+  summaryLine: type.rowTitle,
   ringRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginTop: spacing.md },
   ring: { width: RING_SIZE, height: RING_SIZE, alignItems: 'center', justifyContent: 'center' },
   ringCenter: { position: 'absolute', alignItems: 'center' },
-  ringPercent: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
-  ringCaption: { fontSize: fontSize.xs, color: colors.textMuted },
+  ringPercent: type.title,
+  ringCaption: type.caption,
   facts: { flex: 1, gap: spacing.sm },
   fact: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   factIcon: {

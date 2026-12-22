@@ -1,7 +1,9 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { cardEnter } from '../../constants/motion';
+import { colors, fontSize, radius, shadow, spacing, type } from '../../constants/theme';
 import { addShopPayment, addShopPurchase, checkShopPayment } from '../../db/shopAccounts';
 import { showMessage } from '../../utils/notify';
 import { formatShortMonth, shiftMonth } from '../../utils/dates';
@@ -91,41 +93,6 @@ function useAddAndPaySheets(account, onChanged) {
 }
 
 /**
- * The shop account on the Expenses tab, one slim line:
- *   (cup) XYZ Tea                         [ + ₹40 ]
- *         ₹2,500.00 due · 38 this month ›
- * "+ ₹40" adds one with the last amount (changeable in the sheet); tap the
- * rest for the Statement page, where Pay and the months are.
- */
-export function ShopAccountRow({ account, onChanged, onOpenStatement }) {
-  const { openSheet, sheets, addLabel } = useAddAndPaySheets(account, onChanged);
-  const count = account.month.count;
-  return (
-    <View style={styles.strip}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${account.name}, ${account.duePaise > 0 ? `${formatINR(account.duePaise)} due` : 'nothing due'}, ${count} this month. Open the statement`}
-        onPress={() => onOpenStatement(account)}
-        style={({ pressed }) => [styles.stripMain, pressed && styles.pressed]}
-      >
-        <CategoryIcon categoryName={account.categoryName} direction="debit" />
-        <View style={styles.flex}>
-          <Text style={styles.name} numberOfLines={1}>
-            {account.name}
-          </Text>
-          <Text style={styles.muted} numberOfLines={1}>
-            {account.duePaise > 0 ? <Amount paise={account.duePaise} direction="debit" size="sm" /> : 'Nothing'}
-            {` due · ${count} this month ›`}
-          </Text>
-        </View>
-      </Pressable>
-      <Button label={addLabel} onPress={() => openSheet('add')} style={styles.stripAdd} />
-      {sheets}
-    </View>
-  );
-}
-
-/**
  * The top of the Statement page:
  *   (cup) XYZ Tea
  *            ₹2,500.00
@@ -143,7 +110,7 @@ export function ShopAccountHeader({ account, onChanged }) {
   const paid = month.paidPaise > 0 ? ` − ${formatINRShort(month.paidPaise)} paid` : '';
   const breakdown = `${carried}${formatINRShort(month.purchasesPaise)} in ${formatShortMonth(month.monthKey)}${paid}`;
   return (
-    <View style={styles.hero}>
+    <Animated.View entering={cardEnter} style={styles.hero}>
       <View style={styles.heroTop}>
         <CategoryIcon categoryName={account.categoryName} direction="debit" />
         <Text style={styles.name} numberOfLines={1}>
@@ -174,34 +141,21 @@ export function ShopAccountHeader({ account, onChanged }) {
         />
       </View>
       {sheets}
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  pressed: { opacity: 0.6 },
-  muted: { fontSize: fontSize.sm, color: colors.textMuted },
+  muted: type.muted,
   centered: { textAlign: 'center', marginTop: spacing.xs },
   name: { flexShrink: 1, fontSize: fontSize.md, fontWeight: '700', color: colors.text },
-  // Same white card look as the to-do card above it.
-  strip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-  },
-  stripMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
-  stripAdd: { minWidth: 84, minHeight: 40, paddingHorizontal: spacing.md },
   hero: {
     gap: spacing.lg,
     padding: spacing.lg,
     backgroundColor: colors.surface,
     borderRadius: radius.card,
+    ...shadow.card,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   heroAmount: { alignItems: 'center', gap: 2 },

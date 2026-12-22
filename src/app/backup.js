@@ -10,7 +10,7 @@ import { Button } from '../components/basics/Button';
 import { Card } from '../components/basics/Card';
 import { ErrorState, LoadingState } from '../components/basics/ScreenStates';
 import { AutoBackupCard } from '../components/sections/AutoBackupCard';
-import { colors, fontSize, spacing } from '../constants/theme';
+import { colors, layout, spacing, type } from '../constants/theme';
 import { checkBackup, countTransactions, getLastBackupAt, restoreBackup } from '../db/backup';
 import { PHONE_KEYS, getAutoBackupSettings, setPhoneSetting } from '../db/phoneSettings';
 import { useFocusQuery } from '../hooks/useFocusQuery';
@@ -243,8 +243,8 @@ export default function BackupScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  text: { fontSize: fontSize.md, color: colors.text, marginBottom: spacing.md },
+  content: layout.screen,
+  text: { ...type.body, marginBottom: spacing.md },
   undo: { marginTop: spacing.lg },
-  muted: { fontSize: fontSize.sm, color: colors.textMuted, marginBottom: spacing.md },
+  muted: { ...type.muted, marginBottom: spacing.md },
 });

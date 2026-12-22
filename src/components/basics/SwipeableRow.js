@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, opacity, spacing, type } from '../../constants/theme';
 
 const ACTION_WIDTH = 96;
 
@@ -75,6 +75,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
-  pressed: { opacity: 0.8 },
-  actionText: { fontSize: fontSize.md, fontWeight: '700', color: colors.onPrimary, textAlign: 'center' },
+  pressed: { opacity: opacity.pressedFilled },
+  actionText: { ...type.button, color: colors.onPrimary, textAlign: 'center' },
 });

@@ -5,12 +5,15 @@
 
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import Animated from 'react-native-reanimated';
+import { cardEnter } from '../../constants/motion';
+import { colors, fontSize, opacity, radius, shadow, size, spacing, type } from '../../constants/theme';
 import { handSavedNote } from '../../domain/doubleEntry';
 import { isReturnType } from '../../domain/entryTypes';
 import { startKind } from '../../domain/reviewChoices';
 import { openPeopleFor } from '../../domain/people';
 import { ACTIVITIES, SHOP_LABEL, activitiesFor, pickableCategories } from '../../domain/transactionForm';
+import { AnimatedPressable, usePressAnimation } from '../../hooks/usePressAnimation';
 import { formatShortDate, formatTime, getDayKey } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
 import { sourceAppName } from '../../utils/sourceApps';
@@ -95,6 +98,8 @@ export function WaitingPaymentCard({
   const [picking, setPicking] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [error, setError] = useState(null);
+  const ignorePress = usePressAnimation({ dimmed: busy });
+  const addPress = usePressAnimation({ dimmed: busy, pressedOpacity: opacity.pressedFilled });
 
   const paid = item.direction === 'debit';
   const loanType = ACTIVITIES.find((activity) => activity.key === kind)?.loanType ?? null;
@@ -130,7 +135,7 @@ export function WaitingPaymentCard({
   }
 
   return (
-    <View style={styles.card}>
+    <Animated.View entering={cardEnter} style={styles.card}>
       <View style={styles.head}>
         {person || shop ? (
           <View style={styles.personCircle}>
@@ -146,7 +151,7 @@ export function WaitingPaymentCard({
           >
             <CategoryIcon categoryName={category?.name} direction={item.direction} />
             <View style={styles.caret}>
-              <Text style={styles.caretText}>▾</Text>
+              <OutlineIcon draw={ICONS.chevronDown} size={10} strokeWidth={2.6} />
             </View>
           </Pressable>
         )}
@@ -164,7 +169,9 @@ export function WaitingPaymentCard({
             <Text style={styles.name} numberOfLines={1}>
               {shop ? (shopAccount?.name ?? 'Choose a shop') : merchant || (paid ? 'Money paid' : 'Money received')}
             </Text>
-            {(person && !returning) || shop ? <Text style={styles.edit}>✎</Text> : null}
+            {(person && !returning) || shop ? (
+              <OutlineIcon draw={ICONS.pencil} size={size.iconSmall} color={colors.primary} />
+            ) : null}
           </Pressable>
           <Text style={styles.muted} numberOfLines={1}>
             {shop
@@ -184,7 +191,7 @@ export function WaitingPaymentCard({
             accessibilityRole="button"
             accessibilityLabel="Details and more options"
           >
-            <Text style={styles.info}>ⓘ</Text>
+            <OutlineIcon draw={ICONS.info} size={size.iconLarge} color={colors.textMuted} />
           </Pressable>
         </View>
       </View>
@@ -276,31 +283,41 @@ export function WaitingPaymentCard({
       ) : null}
 
       <View style={styles.buttons}>
-        <Pressable
+        <AnimatedPressable
           onPress={() => onIgnore(item)}
+          onPressIn={ignorePress.onPressIn}
+          onPressOut={ignorePress.onPressOut}
           disabled={busy}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.ignore, (pressed || busy) && styles.dim]}
+          style={[styles.ignore, ignorePress.animatedStyle]}
         >
           <Text style={styles.ignoreText}>Ignore</Text>
-        </Pressable>
-        <Pressable
+        </AnimatedPressable>
+        <AnimatedPressable
           onPress={add}
+          onPressIn={addPress.onPressIn}
+          onPressOut={addPress.onPressOut}
           disabled={busy}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.add, (pressed || busy) && styles.dim]}
+          style={[styles.add, addPress.animatedStyle]}
         >
           <Text style={styles.addText}>Add</Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.lg },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    ...shadow.card,
+    padding: spacing.lg,
+    gap: spacing.lg,
+  },
   flex: { flex: 1, gap: 2 },
-  muted: { fontSize: fontSize.sm, color: colors.textMuted },
+  muted: type.muted,
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   caret: {
     position: 'absolute',
@@ -315,7 +332,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  caretText: { fontSize: 10, color: colors.textMuted, lineHeight: 12 },
   personCircle: {
     width: 38,
     height: 38,
@@ -326,10 +342,8 @@ const styles = StyleSheet.create({
   },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   name: { flexShrink: 1, fontSize: fontSize.md, fontWeight: '700', color: colors.text },
-  edit: { fontSize: fontSize.sm, color: colors.primary },
   amountBox: { alignItems: 'flex-end', gap: 2 },
   amount: { fontSize: fontSize.lg, fontWeight: '700' },
-  info: { fontSize: fontSize.md, color: colors.textMuted },
   note: { fontSize: fontSize.sm, color: colors.people, marginTop: -spacing.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   cell: { width: '32%', alignItems: 'center', gap: 4, paddingVertical: spacing.sm, borderRadius: radius.md },
@@ -349,27 +363,26 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   kindCircleOn: { backgroundColor: colors.primary },
-  kindLabel: { fontSize: fontSize.sm, color: colors.textMuted },
+  kindLabel: type.muted,
   kindLabelOn: { color: colors.primary, fontWeight: '700' },
-  error: { fontSize: fontSize.sm, color: colors.danger, textAlign: 'center' },
+  error: { ...type.error, textAlign: 'center' },
   buttons: { flexDirection: 'row', gap: spacing.sm },
   ignore: {
-    minHeight: 46,
+    minHeight: size.control,
     paddingHorizontal: spacing.xl,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.background,
   },
-  ignoreText: { fontSize: fontSize.md, fontWeight: '600', color: colors.textMuted },
+  ignoreText: { ...type.button, color: colors.textMuted },
   add: {
     flex: 1,
-    minHeight: 46,
+    minHeight: size.control,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary,
   },
-  addText: { fontSize: fontSize.md, fontWeight: '700', color: colors.onPrimary },
-  dim: { opacity: 0.6 },
+  addText: { ...type.button, color: colors.onPrimary },
 });

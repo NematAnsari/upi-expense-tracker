@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { colors, fontSize } from '../../constants/theme';
+import { type } from '../../constants/theme';
 import { Amount } from '../basics/Amount';
 
 function totalOf(entries, direction) {
@@ -22,5 +22,5 @@ export function TotalsLine({ entries, countText, style }) {
 }
 
 const styles = StyleSheet.create({
-  line: { fontSize: fontSize.sm, color: colors.textMuted },
+  line: type.muted,
 });

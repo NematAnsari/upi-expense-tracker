@@ -14,7 +14,7 @@ import { Card } from '../../components/basics/Card';
 import { ListRow } from '../../components/basics/ListRow';
 import { ErrorState, LoadingState } from '../../components/basics/ScreenStates';
 import { ShopAccountForm } from '../../components/sections/ShopAccountForm';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, layout, spacing, type } from '../../constants/theme';
 import { createCategory, listCategories } from '../../db/categories';
 import { createShopAccount, listShopAccounts } from '../../db/shopAccounts';
 import { pickableCategories } from '../../domain/transactionForm';
@@ -150,7 +150,7 @@ export default function ShopAccountsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl },
-  note: { fontSize: fontSize.sm, color: colors.textMuted },
+  content: layout.screen,
+  note: type.muted,
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });

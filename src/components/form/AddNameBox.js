@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { spacing, type } from '../../constants/theme';
 import { Button } from '../basics/Button';
 import { TextField } from '../basics/TextField';
 
@@ -60,5 +60,5 @@ export function AddNameBox({ placeholder, spokenLabel, maxLength, failText, onAd
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   input: { flex: 1 },
-  error: { fontSize: fontSize.sm, color: colors.danger },
+  error: type.error,
 });

@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ICONS, OutlineIcon } from '../icons/icons';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import Animated from 'react-native-reanimated';
+import { cardEnter } from '../../constants/motion';
+import { colors, opacity, radius, shadow, spacing, type } from '../../constants/theme';
 import { CountPill } from '../basics/CountPill';
 
 // The Expenses tab's to-do card: payments waiting for review, bank messages
@@ -19,7 +21,7 @@ const TODO_ICONS = {
  *   (✉) Payments to review (3)        Review ›
  *   (✎) Need a purpose (5)               Add ›
  * items: [{ key, icon: 'review' | 'detection' | 'purpose' | 'backup', title,
- * count (optional), action, message, onPress }]. Review is teal; the rest have
+ * count (optional), action, message, onPress }]. Review is green; the rest have
  * an amber icon and a grey action.
  */
 export function TodoCard({ items }) {
@@ -27,7 +29,7 @@ export function TodoCard({ items }) {
     return null;
   }
   return (
-    <View style={styles.card}>
+    <Animated.View entering={cardEnter} style={styles.card}>
       {items.map((item, index) => (
         <Pressable
           key={item.key}
@@ -53,21 +55,21 @@ export function TodoCard({ items }) {
           <Text style={[styles.action, item.icon === 'review' && styles.actionReview]}>{`${item.action} ›`}</Text>
         </Pressable>
       ))}
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.6 },
-  card: { backgroundColor: colors.surface, borderRadius: radius.card, paddingHorizontal: spacing.md },
+  pressed: { opacity: opacity.pressed },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, ...shadow.card, paddingHorizontal: spacing.md },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, paddingVertical: spacing.sm },
   border: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   icon: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   iconReview: { backgroundColor: colors.primarySoft },
   iconAmber: { backgroundColor: colors.warningSoft },
   titleWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  title: { flexShrink: 1, fontSize: fontSize.md, color: colors.text },
-  // Only Review's action is teal; the others stay quiet.
-  action: { fontSize: fontSize.md, fontWeight: '600', color: colors.textMuted },
+  title: { flexShrink: 1, ...type.rowTitle },
+  // Only Review's action is green; the others stay quiet.
+  action: { ...type.button, color: colors.textMuted },
   actionReview: { color: colors.primary },
 });

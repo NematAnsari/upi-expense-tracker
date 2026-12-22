@@ -1,5 +1,5 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { colors } from '../../constants/theme';
+import { colors, size as iconSizes } from '../../constants/theme';
 
 // Thin outline icons on a 24 x 24 grid, in the same style as the tab and
 // category icons. Each drawing takes a color and a line width:
@@ -67,6 +67,16 @@ export const ICONS = {
   back: (c, w) => <Path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" {...line(c, w)} />,
   clock: (c, w) => <Path d="M12 7v5l3 2M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z" {...line(c, w)} />,
   tick: (c) => <Path d="M5 12.5l4.5 4.5L19 7.5" {...line(c, 2.6)} />,
+  // Chevrons: › on rows you can open, and the open / closed state of a group.
+  chevronRight: (c, w) => <Path d="M9 5l7 7-7 7" {...line(c, w)} />,
+  chevronDown: (c, w) => <Path d="M5 9l7 7 7-7" {...line(c, w)} />,
+  chevronUp: (c, w) => <Path d="M5 15l7-7 7 7" {...line(c, w)} />,
+  info: (c, w) => (
+    <>
+      <Circle cx={12} cy={12} r={9} {...line(c, w)} />
+      <Path d="M12 11v5M12 7.5h.01" {...line(c, w)} />
+    </>
+  ),
 };
 
 /** One icon per payment method (UPI, Cash, Card, Other). */
@@ -88,5 +98,22 @@ export function OutlineIcon({ draw, color = colors.textMuted, size = 15, strokeW
     <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
       {draw(color, strokeWidth)}
     </Svg>
+  );
+}
+
+const CHEVRONS = { right: ICONS.chevronRight, down: ICONS.chevronDown, up: ICONS.chevronUp };
+
+/**
+ * The › at the end of a row you can open (direction 'right'), or the arrow of
+ * a group that opens and closes ('down' / 'up'). small: next to small text.
+ */
+export function Chevron({ direction = 'right', small = false, color = colors.textMuted }) {
+  return (
+    <OutlineIcon
+      draw={CHEVRONS[direction]}
+      color={color}
+      size={small ? iconSizes.iconSmall : iconSizes.icon}
+      strokeWidth={2}
+    />
   );
 }

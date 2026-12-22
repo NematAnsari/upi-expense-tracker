@@ -23,7 +23,8 @@ import { MonthSelector } from '../../components/sections/MonthSelector';
 import { YearReport, YearSelector } from '../../components/sections/YearReport';
 import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
 import { TextLink } from '../../components/basics/TextLink';
-import { chartOtherColor, colors, fontSize, spacing } from '../../constants/theme';
+import { chartOtherColor, colors, fontSize, layout, opacity, spacing, type } from '../../constants/theme';
+import { Chevron } from '../../components/icons/icons';
 import { getDailyTotals, getMonthlyReport, getYearTotals } from '../../db/reports';
 import { BALANCE_TEXT } from '../../domain/people';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
@@ -102,7 +103,7 @@ function CategoryLine({ category, color, percent, onPress }) {
         <Amount paise={category.totalPaise} direction="debit" />
         <Text style={styles.muted}>{shortPercent(percent)}</Text>
       </View>
-      <Text style={styles.chevron}>›</Text>
+      <Chevron />
     </Pressable>
   );
 }
@@ -318,9 +319,9 @@ export default function ReportsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl },
-  pressed: { opacity: 0.6 },
-  muted: { fontSize: fontSize.sm, color: colors.textMuted },
+  content: layout.screen,
+  pressed: { opacity: opacity.pressed },
+  muted: type.muted,
   dot: { width: 10, height: 10, borderRadius: 5 },
   // Month card.
   headline: { gap: spacing.xs },
@@ -341,13 +342,12 @@ const styles = StyleSheet.create({
   // Where it went.
   section: { gap: spacing.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted },
+  sectionTitle: type.sectionLabel,
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   lineText: { flex: 1, gap: 2 },
-  lineName: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
+  lineName: type.rowTitle,
   lineRight: { alignItems: 'flex-end', gap: 2 },
-  chevron: { fontSize: fontSize.lg, color: colors.textMuted },
   balanceLine: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -355,5 +355,5 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.sm,
   },
-  balanceLabel: { flexShrink: 1, fontSize: fontSize.md, color: colors.text },
+  balanceLabel: { flexShrink: 1, ...type.body },
 });

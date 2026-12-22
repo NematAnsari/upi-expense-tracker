@@ -26,6 +26,16 @@ export async function getSpendingTotals(db, startMs, endMs) {
   return { totalPaise: row?.totalPaise ?? 0, count: row?.count ?? 0 };
 }
 
+/** Paise spent at shop accounts in a time range (already part of the spending total). */
+async function getShopSpendingPaise(db, startMs, endMs) {
+  const row = await db.getFirstAsync(
+    `SELECT COALESCE(SUM(t.amount_paise), 0) AS totalPaise
+     FROM transactions t WHERE ${IS_SPENDING} AND t.shop_entry = 'purchase' AND ${IN_RANGE}`,
+    [startMs, endMs],
+  );
+  return row?.totalPaise ?? 0;
+}
+
 /** { totalPaise, count } of income in a time range. */
 async function getIncomeTotals(db, startMs, endMs) {
   const row = await db.getFirstAsync(
@@ -143,14 +153,16 @@ async function countMissingPurpose(db, startMs, endMs) {
 export async function getDashboardData(db, monthKey, now = new Date()) {
   const month = getMonthRange(monthKey);
   const today = getDayRange(now);
-  const [monthTotals, todayTotals, receivedTotals, todayReceived, missingPurposeCount] = await Promise.all([
-    getSpendingTotals(db, month.startMs, month.endMs),
-    getSpendingTotals(db, today.startMs, today.endMs),
-    getIncomeTotals(db, month.startMs, month.endMs),
-    getIncomeTotals(db, today.startMs, today.endMs),
-    countMissingPurpose(db, month.startMs, month.endMs),
-  ]);
-  return { monthTotals, todayTotals, receivedTotals, todayReceived, missingPurposeCount };
+  const [monthTotals, todayTotals, receivedTotals, todayReceived, missingPurposeCount, shopSpentPaise] =
+    await Promise.all([
+      getSpendingTotals(db, month.startMs, month.endMs),
+      getSpendingTotals(db, today.startMs, today.endMs),
+      getIncomeTotals(db, month.startMs, month.endMs),
+      getIncomeTotals(db, today.startMs, today.endMs),
+      countMissingPurpose(db, month.startMs, month.endMs),
+      getShopSpendingPaise(db, month.startMs, month.endMs),
+    ]);
+  return { monthTotals, todayTotals, receivedTotals, todayReceived, missingPurposeCount, shopSpentPaise };
 }
 
 /** Everything the Reports tab shows for one month, with last month for comparison. */

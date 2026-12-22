@@ -1,6 +1,6 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Platform, Pressable, StyleSheet, Text } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, fontSize, opacity, radius, size, spacing } from '../../constants/theme';
 
 /**
  * Opens Android's own date or time picker. options: { value, mode, ... } as
@@ -20,7 +20,7 @@ export function openPicker(options, onPick) {
   });
 }
 
-/** A small grey pill showing a date or time; tap it to change. empty: teal text, for "Add date". */
+/** A small grey pill showing a date or time; tap it to change. empty: green text, for "Add date". */
 export function DatePill({ text, spokenLabel, onPress, empty = false }) {
   return (
     <Pressable
@@ -36,9 +36,9 @@ export function DatePill({ text, spokenLabel, onPress, empty = false }) {
 }
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: opacity.pressed },
   pill: {
-    minHeight: 36,
+    minHeight: size.chip,
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,

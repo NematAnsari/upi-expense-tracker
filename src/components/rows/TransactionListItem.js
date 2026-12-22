@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, fontSize, opacity, spacing, type } from '../../constants/theme';
+import { Chevron } from '../icons/icons';
 import { paymentText } from '../../domain/entryTypes';
 import { formatShortDate, formatTime } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
@@ -116,7 +117,7 @@ export const TransactionListItem = memo(function TransactionListItem({ group, on
           </Text>
           <View style={styles.line}>
             <Text style={styles.meta}>{when}</Text>
-            <Text style={styles.chevron}>{open ? '▴' : '▾'}</Text>
+            <Chevron direction={open ? 'up' : 'down'} small />
           </View>
         </View>
       </Pressable>
@@ -132,16 +133,15 @@ export const TransactionListItem = memo(function TransactionListItem({ group, on
 }, sameRow);
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: opacity.pressed },
   // Same layout as TransactionRow, so groups and single rows line up.
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.md },
   main: { flex: 1, gap: 2 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   titleWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  title: { flexShrink: 1, fontSize: fontSize.md, fontWeight: '600', color: colors.text },
+  title: { flexShrink: 1, ...type.rowTitle },
   category: { fontSize: fontSize.sm, fontWeight: '500', color: colors.textMuted },
-  meta: { flex: 1, fontSize: fontSize.sm, color: colors.textMuted },
-  chevron: { fontSize: fontSize.sm, color: colors.textMuted },
+  meta: { flex: 1, ...type.muted },
   // Indented under the icon, with a thin line on the left to show they belong together.
   groupItems: {
     marginLeft: 19,
@@ -152,5 +152,5 @@ const styles = StyleSheet.create({
   },
   groupItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
   time: { width: 72, fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
-  payment: { flex: 1, fontSize: fontSize.sm, color: colors.textMuted },
+  payment: { flex: 1, ...type.muted },
 });

@@ -8,7 +8,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { ErrorState, LoadingState } from '../components/basics/ScreenStates';
 import { CategoryManageList } from '../components/sections/CategoryManageList';
 import { CategoryMenuSheet } from '../components/sections/CategoryMenuSheet';
-import { colors, fontSize, spacing } from '../constants/theme';
+import { colors, spacing, type } from '../constants/theme';
 import {
   createCategory,
   deleteCategory,
@@ -138,5 +138,5 @@ export default function CategoriesScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
-  muted: { fontSize: fontSize.sm, color: colors.textMuted },
+  muted: type.muted,
 });

@@ -1,13 +1,13 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
-import { OutlineIcon } from '../icons/icons';
+import { colors, fontSize, opacity, radius, spacing, type } from '../../constants/theme';
+import { Chevron, OutlineIcon } from '../icons/icons';
 
 /**
  * A plain tappable row: optional round icon, title, optional subtitle (text or
- * element), optional teal count badge and a chevron.
+ * element), optional green count badge and a chevron.
  *   (icon) Review payments            (3)  ›
- * icon: a drawing from ICONS; iconOff draws it grey instead of teal.
- * count: shown as a teal badge when above 0.
+ * icon: a drawing from ICONS; iconOff draws it grey instead of green.
+ * count: shown as a green badge when above 0.
  */
 export function ListRow({ title, subtitle, onPress, icon, iconOff = false, count = 0, accessibilityLabel }) {
   return (
@@ -31,7 +31,7 @@ export function ListRow({ title, subtitle, onPress, icon, iconOff = false, count
           <Text style={styles.badgeText}>{count}</Text>
         </View>
       ) : null}
-      <Text style={styles.chevron}>›</Text>
+      <Chevron />
     </Pressable>
   );
 }
@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingVertical: spacing.md,
   },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: opacity.pressed },
   iconCircle: {
     width: LIST_ROW_ICON_SIZE,
     height: LIST_ROW_ICON_SIZE,
@@ -58,8 +58,8 @@ const styles = StyleSheet.create({
   },
   iconCircleOff: { backgroundColor: colors.background },
   main: { flex: 1, gap: 2 },
-  title: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  subtitle: { fontSize: fontSize.sm, color: colors.textMuted },
+  title: type.rowTitle,
+  subtitle: type.muted,
   badge: {
     minWidth: 24,
     height: 22,
@@ -70,5 +70,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   badgeText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.onPrimary, fontVariant: ['tabular-nums'] },
-  chevron: { fontSize: fontSize.lg, color: colors.textMuted },
 });

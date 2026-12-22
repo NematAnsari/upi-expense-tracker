@@ -1,9 +1,11 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { sheetEnter } from '../../constants/motion';
+import { colors, radius, spacing, type } from '../../constants/theme';
+import { AnimatedPressable } from '../../hooks/usePressAnimation';
 
 /**
- * A sheet that slides up from the bottom over a dimmed screen, with a handle
+ * A sheet that slides up from the bottom while the screen behind dims (fades), with a handle
  * and a title. Tapping the dimmed part closes it.
  * closeLabel: what screen readers hear for the dimmed part.
  * aboveKeyboard: keep the sheet above the keyboard (for sheets you type in).
@@ -13,15 +15,15 @@ export function BottomSheet({ visible, title, onClose, closeLabel = 'Close', abo
   const backdrop = (
     <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={closeLabel}>
       {/* Taps inside the sheet must not close it. */}
-      <Pressable style={[styles.sheet, style]} onPress={() => {}}>
+      <AnimatedPressable entering={sheetEnter} style={[styles.sheet, style]} onPress={() => {}}>
         <View style={styles.handle} />
         <Text style={styles.title}>{title}</Text>
         {children}
-      </Pressable>
+      </AnimatedPressable>
     </Pressable>
   );
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       {aboveKeyboard ? (
         <KeyboardAvoidingView behavior="padding" style={styles.flex}>
           {backdrop}
@@ -35,7 +37,7 @@ export function BottomSheet({ visible, title, onClose, closeLabel = 'Close', abo
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17, 24, 39, 0.4)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop },
   sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.md * 2,
@@ -44,5 +46,5 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border },
-  title: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
+  title: type.title,
 });

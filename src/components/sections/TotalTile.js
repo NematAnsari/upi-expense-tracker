@@ -1,5 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { cardEnter } from '../../constants/motion';
+import { colors, fontSize, radius, shadow, spacing } from '../../constants/theme';
+import { AnimatedPressable, usePressAnimation } from '../../hooks/usePressAnimation';
 import { Amount } from '../basics/Amount';
 import { CountPill } from '../basics/CountPill';
 
@@ -34,12 +36,16 @@ export function TotalTile({ label, count, paise, direction, action, zeroText, su
   const color = direction === 'credit' ? colors.income : colors.expense;
   const soft = direction === 'credit' ? colors.incomeSoft : colors.expenseSoft;
   const showSub = paise > 0 && Boolean(subText);
+  const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
   return (
-    <Pressable
+    <AnimatedPressable
+      entering={cardEnter}
       accessibilityRole="button"
       accessibilityLabel={`${label}${count > 0 ? `, ${count} this month` : ''}, ${action}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      style={[styles.tile, animatedStyle]}
     >
       <CornerPlus color={color} soft={soft} />
       <View style={styles.header}>
@@ -63,7 +69,7 @@ export function TotalTile({ label, count, paise, direction, action, zeroText, su
         </Text>
         {showSub && subCount > 0 ? <CountPill count={subCount} /> : null}
       </View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -74,10 +80,8 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
-    // Clips the corner tab to the tile's rounded corner.
-    overflow: 'hidden',
+    ...shadow.card,
   },
-  pressed: { opacity: 0.7 },
   // Room for a two-line title, clear of the corner +.
   header: { minHeight: 36, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs, paddingRight: 32 },
   label: { flexShrink: 1, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
@@ -85,8 +89,17 @@ const styles = StyleSheet.create({
   zero: { fontSize: fontSize.md, fontWeight: '600', color: colors.textMuted },
   subLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, height: 18 },
   subText: { flexShrink: 1, fontSize: fontSize.sm, lineHeight: 18, color: colors.textMuted },
-  // A quarter circle: the bottom-left radius equals the size.
-  cornerTab: { position: 'absolute', top: 0, right: 0, width: 42, height: 42, borderBottomLeftRadius: 42 },
+  // A quarter circle: the bottom-left radius equals the size. Its top-right corner
+  // follows the tile's rounded corner (no clipping, so the tile's shadow shows).
+  cornerTab: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 42,
+    height: 42,
+    borderBottomLeftRadius: 42,
+    borderTopRightRadius: radius.card,
+  },
   plusMark: {
     position: 'absolute',
     top: 8,

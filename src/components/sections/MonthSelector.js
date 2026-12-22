@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import Animated from 'react-native-reanimated';
+import { cardEnter } from '../../constants/motion';
+import { colors, fontSize, opacity, radius, shadow, spacing, type } from '../../constants/theme';
 import {
   MONTH_NAMES,
   formatMonthLabel,
@@ -120,7 +122,7 @@ export function MonthSelector({ monthKey, onChange }) {
   const [gridOpen, setGridOpen] = useState(false);
 
   return (
-    <View style={styles.row}>
+    <Animated.View entering={cardEnter} style={styles.row}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${formatMonthLabel(monthKey)}. Choose a month`}
@@ -157,7 +159,7 @@ export function MonthSelector({ monthKey, onChange }) {
           onPress={() => onChange(shiftMonth(monthKey, 1))}
         />
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -169,8 +171,9 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     backgroundColor: colors.surface,
     borderRadius: radius.card,
+    ...shadow.card,
   },
-  // The calendar tile: a teal strip with the month, the year below.
+  // The calendar tile: a green strip with the month, the year below.
   calendarTile: {
     width: 48,
     borderRadius: radius.sm,
@@ -184,17 +187,17 @@ const styles = StyleSheet.create({
   calendarYear: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text, paddingVertical: spacing.xs },
   monthButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   label: { flex: 1, fontSize: fontSize.lg, fontWeight: '600', color: colors.text },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: spacing.lg },
-  dialog: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
+  backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', padding: spacing.lg },
+  dialog: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
   yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  year: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
+  year: type.title,
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm },
   cell: { width: '25%', alignItems: 'center', paddingVertical: spacing.md, borderRadius: radius.pill },
   cellSelected: { backgroundColor: colors.primary },
-  cellText: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
+  cellText: type.rowTitle,
   cellTextSelected: { color: colors.onPrimary },
   thisMonth: { alignItems: 'center', paddingVertical: spacing.sm },
-  thisMonthText: { fontSize: fontSize.md, fontWeight: '600', color: colors.primary },
+  thisMonthText: { ...type.button, color: colors.primary },
   arrows: { flexDirection: 'row', gap: spacing.sm },
   arrow: {
     width: 36,
@@ -206,6 +209,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.background,
   },
-  disabled: { opacity: 0.3 },
-  pressed: { opacity: 0.6 },
+  disabled: { opacity: opacity.disabled },
+  pressed: { opacity: opacity.pressed },
 });

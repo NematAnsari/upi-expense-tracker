@@ -1,5 +1,6 @@
-// Expenses tab: Spent and Received tiles, a to-do card, shop accounts, then the month's expenses and income with All / Paid / Received
-// tabs, search and Filters.
+// Expenses tab: Spent and Received tiles, a to-do card, then the month's expenses and income with All / Paid / Received
+// tabs, search and Filters. Shop account entries are not listed (each shop has its own page under More);
+// Spent still counts what was taken at shops, and a line under the list says how much.
 
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -19,18 +20,16 @@ import { SegmentedControl } from '../../components/basics/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
 import { TransactionListItem } from '../../components/rows/TransactionListItem';
 import { SearchFilterBar } from '../../components/sections/SearchFilterBar';
-import { ShopAccountRow } from '../../components/sections/ShopAccountCards';
 import { TextLink } from '../../components/basics/TextLink';
 import { TodoCard } from '../../components/sections/TodoCard';
 import { TotalTile } from '../../components/sections/TotalTile';
 import { TotalsLine } from '../../components/sections/TotalsLine';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, radius, spacing, type } from '../../constants/theme';
 import { listAccounts } from '../../db/accounts';
 import { countTransactions, getLastBackupAt } from '../../db/backup';
 import { listCategories } from '../../db/categories';
 import { countPendingDetected } from '../../db/detected';
 import { getDashboardData } from '../../db/reports';
-import { listShopAccounts } from '../../db/shopAccounts';
 import { listTransactions } from '../../db/transactions';
 import { amountBounds, inAmountBounds, isAmountOn, NO_AMOUNT } from '../../domain/amountFilter';
 import { groupRepeats } from '../../domain/repeats';
@@ -39,7 +38,7 @@ import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
 import { getDaysSinceLastMessage, syncDetectedPayments } from '../../services/detection';
 import { daysBetween, formatMonthLabel, getMonthKey, getMonthRange } from '../../utils/dates';
-import { formatINR } from '../../utils/money';
+import { formatINR, formatINRShort } from '../../utils/money';
 import { plural } from '../../utils/text';
 
 // A backup older than this many days is due again.
@@ -92,15 +91,15 @@ export default function ExpensesScreen() {
     await syncDetectedPayments(db);
     const month = getMonthRange(monthKey);
     const thisMonth = getMonthKey();
-    const [dashboard, pendingCount, entries, categories, accounts, shopAccounts, quietDays, entryCount, lastBackupAt] =
+    const [dashboard, pendingCount, entries, categories, accounts, quietDays, entryCount, lastBackupAt] =
       await Promise.all([
         getDashboardData(db, monthKey),
         countPendingDetected(db),
-        // Expenses and income only (newest first); money given and taken has its own tab.
-        listTransactions(db, { startMs: month.startMs, endMs: month.endMs, kind: 'regular' }),
+        // Expenses and income only (newest first); money given and taken has its own tab,
+        // and shop entries are on each shop's page.
+        listTransactions(db, { startMs: month.startMs, endMs: month.endMs, kind: 'regular', withoutShops: true }),
         listCategories(db),
         listAccounts(db),
-        listShopAccounts(db),
         getDaysSinceLastMessage(db),
         countTransactions(db),
         getLastBackupAt(db),
@@ -111,7 +110,6 @@ export default function ExpensesScreen() {
       entries,
       categories: pickableCategories(categories),
       accounts,
-      shopAccounts,
       quietDays,
       // Today's totals only make sense while looking at the current month.
       isThisMonth: monthKey === thisMonth,
@@ -296,16 +294,6 @@ export default function ExpensesScreen() {
             ].filter(Boolean)}
           />
 
-          {/* Shops where you take now and pay later (More → Shop accounts). */}
-          {data.shopAccounts.map((account) => (
-            <ShopAccountRow
-              key={account.id}
-              account={account}
-              onChanged={reload}
-              onOpenStatement={() => router.push({ pathname: '/shops/[id]', params: { id: account.id } })}
-            />
-          ))}
-
           {data.entries.length > 0 ? (
             <>
               <SegmentedControl options={tabOptions} value={tab} onChange={setTab} />
@@ -342,6 +330,10 @@ export default function ExpensesScreen() {
 
   const footer = data ? (
     <View style={styles.footer}>
+      {/* Spent counts shop entries, but the list does not show them. */}
+      {data.shopSpentPaise > 0 ? (
+        <Text style={styles.hint}>Includes {formatINRShort(data.shopSpentPaise)} from shops</Text>
+      ) : null}
       {shownEntries.length > 0 ? <Text style={styles.hint}>Swipe right to edit, left to delete.</Text> : null}
       {data.entries.length > 0 ? (
         <View style={styles.viewAll}>
@@ -381,6 +373,6 @@ const styles = StyleSheet.create({
   cardLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card, paddingBottom: spacing.sm },
   totals: { flexDirection: 'row', gap: spacing.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  hint: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
+  hint: type.hint,
   viewAll: { alignItems: 'center' },
 });

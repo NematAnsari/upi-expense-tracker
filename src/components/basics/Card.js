@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import Animated from 'react-native-reanimated';
+import { cardEnter } from '../../constants/motion';
+import { colors, radius, shadow, spacing, type } from '../../constants/theme';
 
 /** A white rounded box with an optional title on top. */
 export function Card({ title, children, style }) {
   return (
-    <View style={[styles.card, style]}>
+    <Animated.View entering={cardEnter} style={[styles.card, style]}>
       {title ? (
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
@@ -13,7 +15,7 @@ export function Card({ title, children, style }) {
         </View>
       ) : null}
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -22,6 +24,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.card,
     padding: spacing.lg,
+    ...shadow.card,
   },
   header: {
     flexDirection: 'row',
@@ -29,5 +32,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: spacing.md,
   },
-  title: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted },
+  title: type.sectionLabel,
 });

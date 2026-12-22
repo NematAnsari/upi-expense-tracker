@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, fontSize, opacity, spacing } from '../../constants/theme';
 import { OutlineIcon } from '../icons/icons';
 
 /**
@@ -25,7 +25,7 @@ export function MenuLine({ icon, label, danger = false, turnIcon = false, onPres
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: opacity.pressed },
   turned: { transform: [{ rotate: '45deg' }] },
   text: { flex: 1, fontSize: fontSize.md },
 });

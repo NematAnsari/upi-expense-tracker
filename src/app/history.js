@@ -6,11 +6,10 @@
 // amount (quick ranges or your own Min / Max). While all
 // months is on, an "All months ✕" chip turns it off.
 // Amounts: red paid, green received.
-// Payments to shop accounts are listed too (All and Paid), so a wrong one can be
-// found and fixed here; they are not counted as spending again in the totals.
+// Shop account entries are not listed; each shop has its own page (More → Shop accounts).
 // Money given and taken is not listed here; each person's page has its history.
 // The one exception is a day opened from Reports ("Showing Mon, 3 Nov ✕"), which
-// lists every kind of entry of that day until its chip is tapped.
+// lists every kind of entry of that day, shop ones too, until its chip is tapped.
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -112,7 +111,9 @@ export default function HistoryScreen() {
       listTransactions(db, {
         ...range,
         kind: listKind,
-        withShopPayments: true,
+        // Shop entries live on each shop's page; a day from Reports still shows them.
+        withoutShops: dayStart == null,
+        withShopPayments: dayStart != null,
         search,
         missingPurpose,
         sort,
@@ -224,10 +225,10 @@ export default function HistoryScreen() {
         <TextField
           value={search}
           onChangeText={setSearch}
-          placeholder="Search by name, shop or purpose"
+          placeholder="Search by name or purpose"
           returnKeyType="search"
           clearButtonMode="while-editing"
-          accessibilityLabel="Search by name, shop or purpose"
+          accessibilityLabel="Search by name or purpose"
         />
 
         {allMonths ? null : <MonthSelector monthKey={monthKey} onChange={changeMonth} />}

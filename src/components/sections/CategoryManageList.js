@@ -4,13 +4,13 @@
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, fontSize, opacity, radius, spacing, type } from '../../constants/theme';
 import { MAX_CATEGORY_NAME_LENGTH } from '../../domain/validation';
 import { entriesText } from '../../domain/manageCategories';
 import { Card } from '../basics/Card';
 import { AddNameBox } from '../form/AddNameBox';
 import { CategoryIcon } from '../icons/CategoryIcon';
-import { ICONS, OutlineIcon } from '../icons/icons';
+import { Chevron, ICONS, OutlineIcon } from '../icons/icons';
 
 function CategoryLine({ category, first, onPress }) {
   const subtitle = entriesText(category.entries);
@@ -26,7 +26,7 @@ function CategoryLine({ category, first, onPress }) {
         <Text style={styles.rowTitle}>{category.name}</Text>
         <Text style={styles.muted}>{category.isHidden ? `${subtitle} · Hidden` : subtitle}</Text>
       </View>
-      <Text style={styles.chevron}>›</Text>
+      <Chevron />
     </Pressable>
   );
 }
@@ -106,14 +106,13 @@ export function CategoryManageList({ categories, onOpen, onAdd }) {
 }
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.6 },
-  muted: { fontSize: fontSize.sm, color: colors.textMuted },
+  pressed: { opacity: opacity.pressed },
+  muted: type.muted,
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  chevron: { fontSize: fontSize.lg, color: colors.textMuted },
-  hiddenLabel: { flex: 1, fontSize: fontSize.sm, color: colors.textMuted },
+  rowTitle: type.rowTitle,
+  hiddenLabel: { flex: 1, ...type.muted },
   link: { fontSize: fontSize.sm, fontWeight: '600', color: colors.primary },
   addIcon: {
     width: 28,

@@ -52,7 +52,7 @@ The app never shows the words loan, lend, borrow, owe or repay. The internal nam
 | Money received back, Money returned | repaid |
 | Remaining amount, Fully settled | outstanding, cleared |
 
-Amounts are always colored: money paid is **red**, money received is **green**. This comes from one `Amount` component and `amountColor()` in the theme. Colors for other meaning (teal for actions, amber for warnings) are never used on amounts.
+Amounts are always colored: money paid is **red**, money received is **green**. This comes from one `Amount` component and `amountColor()` in the theme. Colors for other meaning (forest green for actions, amber for warnings) are never used on amounts.
 
 ## 4. Features
 
@@ -60,7 +60,7 @@ Amounts are always colored: money paid is **red**, money received is **green**. 
 
 | Where | Screen | What it is for |
 | --- | --- | --- |
-| Tab | **Expenses** | This month's spending and income, the to-do card, shop accounts, the list |
+| Tab | **Expenses** | This month's spending and income, the to-do card, the list |
 | Tab | **Given & Taken** | People you gave money to or took money from |
 | Tab | **Reports** | Month: total, ring chart by category. Days: a calendar of spent, received, given and taken |
 | Tab | **More** | Review payments and the less frequent screens |
@@ -89,10 +89,10 @@ From top to bottom:
    - "No bank SMS read for N days" (after 3 quiet days, only when payment detection is set up and has read something before): Android may have stopped the reader. Opens Payment detection.
    - "Need a purpose (N)", which opens History filtered to expenses with no purpose.
    - "No backup saved yet" or "Last backup N days ago" (after 7 days, only when there are entries). Opens Backup & restore.
-4. **Shop account strips**, one per shop account (see 4.7).
-5. **All / Paid / Received** switch with a count on each.
-6. **Search** (shown from 6 entries, or while it has text so it can always be cleared; matches name or purpose) and a **Filters** button. Filters is a bottom sheet: Sort by (Latest, Largest), Category, Paid by, Bank account, **Amount** (quick chips Under ₹100, ₹100–500, ₹500–2,000, Over ₹2,000, plus Min ₹ – Max ₹ boxes for your own range; tapping a chip empties the boxes, typing turns the chip off; both ends included; Min and Max are swapped if typed the wrong way round). When filters are on, a line shows the entry count with Spent and Received.
-7. **The list**, one white card. Swipe a row right to edit, left to delete (with confirmation). Repeat purchases share a row (see 4.4). The list only draws the rows on screen, so a busy month stays smooth.
+4. **All / Paid / Received** switch with a count on each.
+5. **Search** (shown from 6 entries, or while it has text so it can always be cleared; matches name or purpose) and a **Filters** button. Filters is a bottom sheet: Sort by (Latest, Largest), Category, Paid by, Bank account, **Amount** (quick chips Under ₹100, ₹100–500, ₹500–2,000, Over ₹2,000, plus Min ₹ – Max ₹ boxes for your own range; tapping a chip empties the boxes, typing turns the chip off; both ends included; Min and Max are swapped if typed the wrong way round). When filters are on, a line shows the entry count with Spent and Received.
+6. **The list**, one white card. Swipe a row right to edit, left to delete (with confirmation). Repeat purchases share a row (see 4.4). The list only draws the rows on screen, so a busy month stays smooth. Shop account entries are not listed (each shop has its own Statement, see 4.7; `withoutShops: true` on `listTransactions`).
+7. **"Includes ₹1,500 from shops"**, a grey line under the list when something was taken at a shop this month. Spent still counts those items, so this line explains why Spent is more than the list adds up to (`shopSpentPaise` from `getDashboardData`).
 8. **View all in History**.
 
 ### 4.3 Add / Edit transaction
@@ -142,9 +142,9 @@ Display only. Every purchase stays its own transaction, so totals, UPI matching,
 
 ### 4.5 History
 
-Opened from Expenses ("View all") and More. Lists expenses, income and **payments to shop accounts** (under All and Paid, row "Payment to XYZ Tea"), so a wrong shop payment can be found and edited or deleted here like any entry (tap or swipe right to edit, swipe left to delete; Pay's limit still applies). Shop payments are never counted in Spent. Money given or taken is not here (except in the day view below). Done with `withShopPayments: true` on `listTransactions`; the Expenses tab and reports still leave shop payments out.
+Opened from Expenses ("View all") and More. Lists expenses and income. **Shop account entries are not here** (items taken and payments): each shop keeps its own history on its Statement page (More > Shop accounts, see 4.7), where a wrong one is edited or deleted. Money given or taken is not here either. Both show only in the day view below. Done with `withoutShops: true` on `listTransactions` (the day view uses `withShopPayments: true` instead). The Spent figure in the summary line adds up the listed entries, so outside the day view it leaves out shop items; the Expenses tile and Reports still count them.
 
-- Search by name, shop or purpose (plain substring match, so `%` and `_` are not wildcards).
+- Search by name or purpose (plain substring match, so `%` and `_` are not wildcards).
 - Month selector, or **All months** from the Filters sheet.
 - **All / Paid / Received** chips.
 - **Filters** sheet: Sort by (Newest, Oldest), Missing purpose, All months, Category, Paid by, Bank account, Amount (the same chips and Min / Max boxes as Expenses; done in the database query, `minPaise` / `maxPaise` on `listTransactions`).
@@ -191,9 +191,9 @@ Nov: carried over ₹1,000 + taken ₹1,500 - paid ₹0     = ₹2,500 due
 
 **Set up:** More > Shop accounts > **+ New shop account**: name, category, usual amount, already due.
 
-**On the Expenses tab:** one slim strip per account: icon, name, "₹2,500.00 due · 38 this month ›" and a **+ ₹40** button. The button opens a sheet with the last amount filled in and a **Date** pill (Today, or pick an earlier day); saving adds the item (shown in lists as "Pay later"). Tap the rest of the strip for the Statement.
+**Kept apart from everyday entries:** shops are opened from More > Shop accounts only. Their entries are not on the Expenses tab or in History; each shop's Statement page is its own history. Items taken still count in Spent and Reports, and the Expenses tab shows a grey line "Includes ₹1,500 from shops" under its list.
 
-**Statement page:** the amount due (big) with a breakdown ("₹1,000 from Oct + ₹1,500 in Nov"), **+ ₹40** and **Pay** (UPI or Cash, with the same Date pill). Under it, **Edit account** opens a card to change the shop name (also written on its entries and remembered names), the usual amount and the amount already due (not below what is already paid); an account with no entries can be removed there. Below, one folding row per month, newest first and open: due at the end, three figures (From last month, Taken · N times, Paid) and the entries by day. Swipe to edit or delete.
+**Statement page:** the amount due (big) with a breakdown ("₹1,000 from Oct + ₹1,500 in Nov"), **+ ₹40** (opens a sheet with the last amount filled in and a **Date** pill: Today, or pick an earlier day) and **Pay** (UPI or Cash, with the same Date pill). Under it, **Edit account** opens a card to change the shop name (also written on its entries and remembered names), the usual amount and the amount already due (not below what is already paid); an account with no entries can be removed there. Below, one folding row per month, newest first and open: due at the end, three figures (From last month, Taken · N times, Paid) and the entries by day. Swipe to edit or delete.
 
 **Paying from a bank SMS:** on the Review card, money paid shows a **Shop** choice (when at least one shop account exists). The bank name is remembered for next time (see 4.9). A payment edited later is titled "Edit Shop Payment" and cannot be turned into something else.
 
@@ -201,8 +201,8 @@ Nov: carried over ₹1,000 + taken ₹1,500 - paid ₹0     = ₹2,500 due
 
 | Entry | Spending | Expenses list and History | Statement |
 | --- | --- | --- | --- |
-| Item taken (purchase) | Yes, on its day | Yes, as "Pay later" | Yes |
-| Payment to the shop | No | History only ("Payment to ..."), not the Expenses list | Yes |
+| Item taken (purchase) | Yes, on its day | No (only a Reports day view, as "Pay later") | Yes |
+| Payment to the shop | No | No (only a Reports day view, "Payment to ...") | Yes |
 | Already due | No | No | Carried over |
 
 Items taken need no purpose, so they never appear under "Need a purpose". Both sheets (**+ ₹40** / Add and **Pay**) have an optional **Purpose** box ("For example: tea, biscuits", "For example: October bill"); it is saved on the entry, and the category stays the shop's.
@@ -215,9 +215,9 @@ A switch at the top picks **Month** (one month at a glance, built to be understo
 - **Where it went:** every category with its color dot, expense count, amount and %. Tap one to see its entries in History for that month.
 - **Given & Taken:** one card with Money to receive and Money to return as full-width lines and a "View all ›" link (shown only when there are people). All time, never part of spending or income.
 - With no expenses in the month, an empty state explains how to add one.
-- **Days:** pick **Spent**, **Received**, **Given** or **Taken**. The month total for that choice and its entry count show on top, then the month as a calendar (weeks start on Sunday). Each day with money shows a short amount (₹950, ₹1.2k, ₹1.5L) on a teal tile; bigger days are a deeper teal. Tap a day to see all four of its totals (only the ones that are not zero). If the day has any entry, **See entries ›** under the totals opens History for that day with every kind of entry (section 4.5). Spent and Received follow the money rules (section 5); Given and Taken count new money given or taken only, not money received back or returned. Changing the month clears the tapped day. Code: `getDailyTotals` in `src/db/reports.js`, `src/components/sections/DayCalendar.js`.
+- **Days:** pick **Spent**, **Received**, **Given** or **Taken**. The month total for that choice and its entry count show on top, then the month as a calendar (weeks start on Sunday). Each day with money shows a short amount (₹950, ₹1.2k, ₹1.5L) on a green tile; bigger days are a deeper green. Tap a day to see all four of its totals (only the ones that are not zero). If the day has any entry, **See entries ›** under the totals opens History for that day with every kind of entry (section 4.5). Spent and Received follow the money rules (section 5); Given and Taken count new money given or taken only, not money received back or returned. Changing the month clears the tapped day. Code: `getDailyTotals` in `src/db/reports.js`, `src/components/sections/DayCalendar.js`.
 
-- **Year:** a year switcher ("‹ 2026 ›", the same round arrows as the month selector; not past the current year, back without limit; it opens on the year of the month you were viewing). A card "Spent in 2026" with the year's spending (red), 12 teal bars (one per month, sized against the biggest month; empty months a thin grey line; month initials below), then one line per month, newest first (the current year stops at the current month): spent (red), "Received ₹x · Given ₹y · Taken ₹z" (grey) and "Most on <category>" (left out with no spending). A month with nothing says "Nothing". Tap a bar or a month line to open it in **Month**. Totals follow the Day by day rules. Code: `getYearTotals` in `src/db/reports.js`, `src/components/sections/YearReport.js`.
+- **Year:** a year switcher ("‹ 2026 ›", the same round arrows as the month selector; not past the current year, back without limit; it opens on the year of the month you were viewing). A card "Spent in 2026" with the year's spending (red), 12 green bars (one per month, sized against the biggest month; empty months a thin grey line; month initials below), then one line per month, newest first (the current year stops at the current month): spent (red), "Received ₹x · Given ₹y · Taken ₹z" (grey) and "Most on <category>" (left out with no spending). A month with nothing says "Nothing". Tap a bar or a month line to open it in **Month**. Totals follow the Day by day rules. Code: `getYearTotals` in `src/db/reports.js`, `src/components/sections/YearReport.js`.
 
 The ring colors were checked for color-blind safety, and every slice is also named with its percentage.
 
@@ -276,12 +276,21 @@ More > Backup & restore.
   - an entry left from an old split payment is deleted alone, like any other entry;
   - money given or taken is refused, with the reason, when deleting it would leave money received back or returned larger than what there was at that time;
   - something taken at a shop is refused when deleting it would leave more paid than taken.
-- **Look shared by every screen (design pass 2026-12-01):** white cards with radius 18 (`radius.card`) and no border on the grey background (`Card.js` and every hand-built card); section labels small, bold, grey, sentence case; buttons are pills 46px tall (`Button.js`: teal main button, a white outlined pill for secondary); teal only for the main action and selections; amounts red for paid, green for received (spending bars and the day calendar follow the kind's color, not teal); chevrons › at `fontSize.lg` on rows you can tap; tap targets at least about 36 to 40px. Short wording: tips like "Swipe right to edit, left to delete."; "entries" instead of "transactions" on screen; "Undo" in the Undo bar.
+- **Look shared by every screen (soft mint look, 2026-12-22):** a pale mint background (`colors.background` `#EEF3EE`) with white cards, radius 20 (`radius.card`), no border and a very soft shadow (`shadow.card`, a `boxShadow` style: Android 9 and newer, older phones show the card flat). The shadow is on `Card.js`, `TotalTile` and every hand-built card; the Expenses and History lists, built row by row, stay flat. Headers are flat on the mint background with no line under them. The tab bar is a floating white pill (`tabBarBackground` with `shadow.raised`) that keeps its place below the screen, so no list hides behind it; the selected tab shows a white icon on a forest green pill, and the labels stay. Section labels small, bold, grey, sentence case; buttons are pills 46px tall (`Button.js`: forest green `#1E6B3A` main button, a white pill with a soft shadow for secondary); chips are white pills, near-black green (`colors.dark`) when selected; in-screen tabs (`SegmentedControl`) are a white pill on a pale green track; small icon circles are mint; pop-up backdrops a dim green (`colors.backdrop`). Text boxes and boxes that look like one (the person picker) share `radius.field` (14). The Undo bar is a dark green rounded bar (`colors.dark`); the Save bar on Add / Edit blends into the mint screen with no line on top; the month picker pop-up uses the card radius. Forest green only for the main action and selections; amounts red for paid, green for received (spending bars and the day calendar follow the kind's color, not the main color); chevrons › at `fontSize.lg` on rows you can tap; tap targets at least about 36 to 40px. Short wording: tips like "Swipe right to edit, left to delete."; "entries" instead of "transactions" on screen; "Undo" in the Undo bar.
+- **Design system (2026-12-22):** every screen takes its look from tokens in `src/constants/theme.js`; screens add layout only (alignment, margins, widths).
+  - **Text roles** (`type`): `title` (17, bold), `sectionLabel` (13, bold, grey), `rowTitle` (15, semi-bold), `body` (15), `muted` (13, grey), `hint` (13, grey, centered), `caption` (11, grey), `error` (13, red), `button` / `buttonSmall` (15 / 13, semi-bold). Bold for titles and section labels, semi-bold for row titles and every button. The phone's own font (no custom font).
+  - **Tap feedback** (`opacity`): 0.6 while pressing rows, links, chips and icons; 0.85 for filled buttons and swipe actions; 0.5 for anything that can't be used right now.
+  - **Sizes** (`size`): buttons 46 tall, small buttons and in-screen tabs 40, text boxes 48, chips 36, the Add / Edit label column 130; icons 14 (small), 16, 20 (large).
+  - **Screen layout** (`layout.screen`): 16 page margin, 16 between sections, 24 at the end. Lists built row by row (Expenses, History, Review, bank accounts) and Categories (its tip sits close to its list) set their own.
+  - **Icons:** SVG line icons only (`src/components/icons/icons.js`), no text symbols. `Chevron` draws the › on rows you can open and the ▾ / ▴ of groups that open and close; `ICONS.info` is the ⓘ (Given & Taken title bar, Review cards); `ICONS.pencil` marks a name you can change on a Review card. Symbols inside a sentence or label ("View all ›", "All months ✕", "▲ ₹500 more") are wording and stay text.
+  - **Switches:** green when on, the border grey when off.
+  - **Motion** (`src/constants/motion.js`, Reanimated): calm and short (250ms), and it follows the phone's "Remove animations" setting (with it on, things just appear). Cards (`Card`, `TotalTile` and the hand-built cards) fade in while rising 8px when they first appear; rows inside lists do not, so nothing replays while scrolling (a Review card may fade in again when scrolled back into view). Buttons, chips, total tiles and the Review / Payment detection buttons shrink to 97% while held and spring back (`usePressAnimation` in `src/hooks/`; it also does the press fade, keeps disabled and busy buttons dimmed, and never delays the tap). Bottom sheets slide up while the screen behind fades dim; closing fades both out. The tab bar keeps React Navigation's soft fade between tabs (the green pill does not slide: that would need a custom tab bar).
+  - **Not styled by the app:** Android's own dialogs (questions like "Delete?", error messages) and the short messages at the bottom; replacing them would change how they behave.
 - **One set of type words** everywhere you choose a type: money paid **Spent · Gave · Paid back** (plus **Shop**), money received **Income · Took · Got back** (`ACTIVITIES` labels in `src/domain/transactionForm.js`, used by the form, the Review full card and the Review cards). The money-back button on Given & Taken and on a person's page says **Got back** or **Paid back**.
 - **Counts and today lines** use a shared grey pill (`CountPill`).
 - **Empty, loading and error states** use shared components (`components/basics/ScreenStates.js`).
 - **Back button from a notification:** a screen opened straight from a notification or link (Review payments from "Payment detected") opens with the tabs underneath, so it has a back arrow and Android's back gesture returns to the app instead of closing it (`unstable_settings.anchor = '(tabs)'` in `src/app/_layout.js`).
-- **App icon and splash screen:** the icon is a white wallet with a ₹ on the app teal (`#0F766E`), also used as the round and themed Android icons. On opening, the splash shows the same wallet on teal; it stays until the database is open (`HideSplash` in `_layout.js`) and then fades out (about 0.4 seconds), so there is no blank white flash. If the database cannot open, the splash hides so the error message shows. Expo Go shows neither: check them in a real build.
+- **App icon and splash screen:** the icon is a white wallet with a ₹ on teal (`#0F766E`, kept on purpose when the app moved to forest green), also used as the round and themed Android icons. On opening, the splash shows the same wallet on teal; it stays until the database is open (`HideSplash` in `_layout.js`) and then fades out (about 0.4 seconds), so there is no blank white flash. If the database cannot open, the splash hides so the error message shows. Expo Go shows neither: check them in a real build.
 
 ### 4.12 Categories
 
@@ -306,7 +315,7 @@ From top to bottom:
    - **Battery:** Unrestricted, or Restricted with **Fix** (opens app info) and the step "open Battery and choose Unrestricted".
    - **Payment alerts:** a switch. Off is your choice, not a problem ("payments still wait in Review"). Turned on but blocked by Android shows **Fix** instead. An old app build says "Needs the latest app build".
    - Long help text shows only for a line that needs fixing. A privacy line at the bottom: only payment notifications are kept, never OTPs; nothing leaves the phone.
-2. **Review N waiting payments ›**, a teal button, only while payments wait. It opens Review payments.
+2. **Review N waiting payments ›**, a green button, only while payments wait. It opens Review payments.
 3. "Pull down to refresh." Before any bank message has arrived, this line says "No bank messages yet. Make a small UPI payment or wait for a bank SMS, then come back here." (or "No bank messages yet. Turn on notification access first.").
 
 The screen refreshes when opened, when the app comes back from Android Settings, and on pull down. In Expo Go it says "Not available in Expo Go".
@@ -323,8 +332,8 @@ What counts where. This is the most important table in this document.
 | I took | No | No | No | Yes | No |
 | Money received back | No | No | No | Yes | No |
 | Money returned | No | No | No | Yes | No |
-| Shop item taken | Yes | No | Yes ("Pay later") | No | Yes |
-| Shop payment | No | No | History only (not the Expenses list) | No | Yes |
+| Shop item taken | Yes | No | No (Reports day view only) | No | Yes |
+| Shop payment | No | No | No (Reports day view only) | No | Yes |
 
 Other rules:
 
@@ -602,6 +611,7 @@ Other limits:
 | Android only, JavaScript only | Required by the owner |
 | Money given and taken is never spending or income | Kept in its own tab, with its own totals |
 | Shop payments are not spending | The items already counted on the day taken; otherwise they would count twice |
+| Shops kept apart | Shop entries are only on each shop's Statement (More > Shop accounts), not on Expenses or in History, at the owner's request on 2026-12-22. Items taken still count in Spent, with a note on Expenses |
 | Each purchase stays one transaction | Grouping repeat purchases is display only, so duplicate checks, edit and Undo keep working |
 | Small spends feature removed | Grouping small purchases across shops, quick-add tiles and automatic adding of small UPI payments were built and then removed at the owner's request on 2026-11-11 |
 | Import and export of statements (CSV) postponed | By the owner |
@@ -640,6 +650,10 @@ Ideas not built (put on hold by the owner): CSV export; "Add" inside the payment
 | 2026-11-15 | Return by reminders: notifications at 9 AM the day before and on the day (More > Reminders), overdue lines in the Expenses to-do card (153 tests). Needs a new build: native package `expo-notifications` |
 | 2026-11-15 | Categories & templates (rename, hide, merge, delete; edit templates), the double-entry check on Save and on Review, and a Year view in Reports (schema 10, 176 tests) |
 | 2026-11-30 | Add / Edit: all six kinds from anywhere (picked design 3): Paid \| Received, then What is it? (Expense, I gave, Returned / Income, I took, Received back). Returned and Received back typed by hand offer only the people with money open, with what is left. A bank payment shows only What is it?; a shop purchase now shows its type as text. Temporary preview removed |
+| 2026-12-22 | Shops kept apart: the shop strips left the Expenses tab, and shop items and payments left the Expenses list and History (each shop's Statement under More > Shop accounts is its history; a Reports day view still lists them). Spent still counts items taken, with a line "Includes ₹X from shops" under the Expenses list. History search hint now "Search by name or purpose". Removed the unused `ShopAccountRow` (155 tests) |
+| 2026-12-22 | Calm motion, visual only: cards fade in and rise as they appear, buttons, chips and total tiles shrink slightly while held, bottom sheets slide up over a fading background; all follow the phone's "Remove animations" setting. Uses the installed Reanimated (no new package). Tab bar keeps its soft fade (picked) |
+| 2026-12-22 | One design system on every screen, visual only (no change to what anything does): shared text roles, tap feedback, control sizes and screen layout in `src/constants/theme.js`; about 100 copied text styles now use them; buttons, the Filters sheet labels, empty-state titles and to-do lines made consistent; the 12 text symbols (› ▾ ▴ ▸ ⌃ ⓘ ✎) are now SVG line icons (new `Chevron`, `ICONS.info`); one label column on Add / Edit; switch off color set (155 tests) |
+| 2026-12-22 | New soft mint look, based on a design the user shared: mint background, white cards with a soft shadow, forest green buttons and selections, dark selected chips, pill in-screen tabs, flat headers and a floating tab bar (labels kept). Colors and the shadow live in `src/constants/theme.js`. App icon and splash stay teal. No change to screens, wording or data (needs a new build) |
 | 2026-12-22 | App made simpler on request: removed Budgets, Repeating entries, App lock, Reminders (and the Return by date with Overdue text), Templates, Split payment, and the Payment detection extras (waiting cards, Earlier list, message sheet, Share masked); Payment detection now shows the health card and a Review button. More menu down to 6 rows. Packages expo-notifications and expo-local-authentication removed (needs a new build). Old data kept: split entries stay as normal entries, tables of removed features stay so old backups restore (155 tests) |
 | 2026-12-15 | History now lists payments to shop accounts under All and Paid (picked "Show shop payments in History"), so a payment made by mistake (for example ₹1,000 instead of ₹300) can be found and edited or deleted from History, not only from the shop's Statement page. They are not counted in Spent. New `withShopPayments` option on `listTransactions` (192 tests) |
 | 2026-12-01 | Amount filter on History, Expenses and Given & Taken (picked "Quick chips + own range"): an Amount row at the bottom of each Filters sheet with four range chips and Min / Max boxes; counts as one filter on the Filters button; Clear all and Clear filters reset it. The Filters sheet now stays above the keyboard. Code: `src/domain/amountFilter.js`, `AmountFilter` in `FilterSheet.js` (191 tests) |

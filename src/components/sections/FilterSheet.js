@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PAYMENT_METHODS } from '../../constants/categories';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, fontSize, opacity, radius, size, spacing, type } from '../../constants/theme';
 import { AMOUNT_RANGES, NO_AMOUNT } from '../../domain/amountFilter';
 import { BottomSheet } from '../basics/BottomSheet';
 import { Button } from '../basics/Button';
@@ -19,7 +19,7 @@ export function countFilters(filters) {
   return [filters.categoryId, filters.paymentMethod, filters.accountId].filter((value) => value != null).length;
 }
 
-/** The "Filters" button that opens the sheet; teal with a count while filters are on. */
+/** The "Filters" button that opens the sheet; green with a count while filters are on. */
 export function FilterButton({ count = 0, onPress }) {
   const on = count > 0;
   return (
@@ -43,7 +43,7 @@ const SPREAD_UP_TO = 4;
  * whole width; more scroll sideways.
  * choices: [{ value, label, draw }] (an icon from icons.js) or
  * [{ value, label, icon: (color) => element }] for a ready-made icon.
- * The selected choice is teal. onSelect(value) is called on tap.
+ * The selected choice is green. onSelect(value) is called on tap.
  */
 export function ChoiceRow({ label, choices, value, onSelect }) {
   const spread = choices.length <= SPREAD_UP_TO;
@@ -186,12 +186,12 @@ export function FilterSheet({ visible, onClose, onClear, showLabel, children }) 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: opacity.pressed },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    minHeight: 40,
+    minHeight: size.controlSmall,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
@@ -200,11 +200,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   buttonOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  buttonText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
+  buttonText: { ...type.buttonSmall, color: colors.text },
   buttonTextOn: { color: colors.primary },
   sheet: { gap: spacing.lg },
   section: { gap: spacing.xs },
-  sectionLabel: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
+  sectionLabel: type.sectionLabel,
   cells: { gap: spacing.xs },
   spreadRow: { flexDirection: 'row' },
   // Equal shares of the row, with no max width.

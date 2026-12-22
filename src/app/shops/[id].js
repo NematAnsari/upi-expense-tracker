@@ -18,7 +18,9 @@ import { TextLink } from '../../components/basics/TextLink';
 import { ShopAccountForm } from '../../components/sections/ShopAccountForm';
 import { ShopAccountHeader } from '../../components/sections/ShopAccountCards';
 import { ShopMonthSection } from '../../components/sections/ShopMonthSection';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import Animated from 'react-native-reanimated';
+import { cardEnter } from '../../constants/motion';
+import { colors, layout, radius, shadow, spacing, type } from '../../constants/theme';
 import { deleteShopAccount, getShopAccount, listShopEntries, updateShopAccount } from '../../db/shopAccounts';
 import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
@@ -173,7 +175,7 @@ export default function ShopStatementScreen() {
         </View>
       )}
 
-      <View style={styles.months}>
+      <Animated.View entering={cardEnter} style={styles.months}>
         {months.map((month, index) => (
           <View key={month.monthKey} style={index > 0 && styles.divider}>
             <ShopMonthSection
@@ -186,7 +188,7 @@ export default function ShopStatementScreen() {
             />
           </View>
         ))}
-      </View>
+      </Animated.View>
       <Text style={styles.hint}>Tip: swipe an entry right to edit it, or left to delete it.</Text>
     </KeyboardAwareScrollView>
   );
@@ -194,10 +196,10 @@ export default function ShopStatementScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl },
+  content: layout.screen,
   editLink: { alignItems: 'center' },
   // All months in one white card, divided by thin lines.
-  months: { backgroundColor: colors.surface, borderRadius: radius.card, paddingHorizontal: spacing.md },
+  months: { backgroundColor: colors.surface, borderRadius: radius.card, ...shadow.card, paddingHorizontal: spacing.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  hint: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
+  hint: type.hint,
 });

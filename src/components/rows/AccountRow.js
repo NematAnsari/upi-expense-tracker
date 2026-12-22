@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { spacing, type } from '../../constants/theme';
 import { Button } from '../basics/Button';
 import { Card } from '../basics/Card';
 import { TextField } from '../basics/TextField';
@@ -44,7 +44,7 @@ export function AccountRow({ account, onSave }) {
 
 const styles = StyleSheet.create({
   card: { gap: spacing.sm },
-  bank: { fontSize: fontSize.sm, color: colors.textMuted },
+  bank: type.muted,
   row: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   input: { flex: 1 },
 });

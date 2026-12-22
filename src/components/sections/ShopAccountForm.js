@@ -6,7 +6,7 @@ import { Button } from '../basics/Button';
 import { Card } from '../basics/Card';
 import { TextField } from '../basics/TextField';
 import { CategoryIconRow } from '../form/CategoryIconRow';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, spacing, type } from '../../constants/theme';
 
 /** A field's label, with a red * when it is needed. */
 function Label({ text, required = false }) {
@@ -89,9 +89,9 @@ export function ShopAccountForm({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   form: { gap: spacing.sm },
-  label: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted, marginTop: spacing.xs },
+  label: { ...type.sectionLabel, marginTop: spacing.xs },
   required: { color: colors.danger },
-  hint: { fontSize: fontSize.sm, color: colors.textMuted },
-  error: { fontSize: fontSize.sm, color: colors.danger },
+  hint: type.muted,
+  error: type.error,
   buttons: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
 });

@@ -32,8 +32,8 @@ export const SELECT_TRANSACTION = `
 `;
 
 // What each `kind` filter keeps. Expenses and income leave out money given or
-// taken, and shop payments unless withShopPayments (History lists them so they
-// can be found and fixed).
+// taken, and shop payments unless withShopPayments (a day opened from Reports
+// lists them).
 function kindFilter(kind, withShopPayments) {
   const plain = withShopPayments ? 't.loan_type IS NULL' : `t.loan_type IS NULL AND ${NOT_SHOP_PAYMENT}`;
   const filters = {
@@ -51,6 +51,7 @@ function kindFilter(kind, withShopPayments) {
  * - startMs, endMs: time range (end not included)
  * - kind: 'regular' (expenses and income), 'paid', 'received', 'given' or 'taken'
  * - withShopPayments: 'regular' and 'paid' also keep payments to shop accounts
+ * - withoutShops: leave out every shop account entry (each shop has its own page)
  * - categoryId, accountId, paymentMethod, direction: one of each
  * - search: part of the purpose or name, any case
  * - minPaise, maxPaise: amount at least / at most (both included)
@@ -74,6 +75,7 @@ export async function listTransactions(db, filters = {}) {
     person,
     kind,
     withShopPayments = false,
+    withoutShops = false,
     sort = 'desc',
     limit,
   } = filters;
@@ -118,6 +120,9 @@ export async function listTransactions(db, filters = {}) {
   }
   if (person != null) {
     add('lower(trim(t.merchant)) = lower(trim(?))', person);
+  }
+  if (withoutShops) {
+    add('t.shop_entry IS NULL');
   }
   const kindCondition = kindFilter(kind, withShopPayments);
   if (kindCondition) {

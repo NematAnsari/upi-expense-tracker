@@ -4,7 +4,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Amount } from '../basics/Amount';
 import { TransactionListItem } from '../rows/TransactionListItem';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, opacity, spacing, type } from '../../constants/theme';
+import { Chevron } from '../icons/icons';
 import { groupRepeats } from '../../domain/repeats';
 import { formatMonthLabel, formatShortMonth, shiftMonth } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
@@ -34,7 +35,7 @@ export function ShopMonthSection({ month, entries, open, onToggle, onEdit, onDel
         onPress={onToggle}
         style={({ pressed }) => [styles.monthHeader, pressed && styles.pressed]}
       >
-        <Text style={styles.chevron}>{open ? '▾' : '▸'}</Text>
+        <Chevron direction={open ? 'down' : 'right'} small />
         <Text style={styles.monthName}>{monthLabel}</Text>
         <Amount paise={month.duePaise} direction="debit" size="sm" />
         <Text style={styles.dueWord}>due</Text>
@@ -67,17 +68,16 @@ export function ShopMonthSection({ month, entries, open, onToggle, onEdit, onDel
 }
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: opacity.pressed },
   month: { paddingVertical: spacing.xs },
   monthHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
-  chevron: { width: 14, fontSize: fontSize.sm, color: colors.textMuted },
-  monthName: { flex: 1, fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  dueWord: { fontSize: fontSize.xs, color: colors.textMuted },
+  monthName: { flex: 1, ...type.rowTitle },
+  dueWord: type.caption,
   // Lines up with the month name, past the chevron.
   monthBody: { paddingLeft: 14 + spacing.sm, paddingBottom: spacing.sm },
   figures: { flexDirection: 'row', gap: spacing.md, paddingBottom: spacing.sm },
   figure: { flex: 1, gap: 2 },
-  figureLabel: { fontSize: fontSize.xs, color: colors.textMuted },
+  figureLabel: type.caption,
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  empty: { fontSize: fontSize.sm, color: colors.textMuted, paddingVertical: spacing.sm },
+  empty: { ...type.muted, paddingVertical: spacing.sm },
 });

@@ -4,7 +4,7 @@
 
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, fontSize, opacity, spacing, type } from '../../constants/theme';
 import { deleteLabel, entriesText, isBuiltInCategory, usesText } from '../../domain/manageCategories';
 import { MAX_CATEGORY_NAME_LENGTH } from '../../domain/validation';
 import { BottomSheet } from '../basics/BottomSheet';
@@ -138,12 +138,12 @@ const styles = StyleSheet.create({
   sheet: { gap: spacing.sm, paddingBottom: spacing.xl },
   note: { fontSize: fontSize.md, color: colors.textMuted, paddingVertical: spacing.sm },
   box: { gap: spacing.sm },
-  error: { fontSize: fontSize.sm, color: colors.danger },
+  error: type.error,
   buttons: { flexDirection: 'row', gap: spacing.sm },
   button: { flex: 1 },
   targets: { maxHeight: 320 },
   targetRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-  targetName: { flex: 1, fontSize: fontSize.md, color: colors.text },
+  targetName: { flex: 1, ...type.body },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: opacity.pressed },
 });

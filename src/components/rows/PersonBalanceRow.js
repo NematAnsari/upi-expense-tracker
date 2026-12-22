@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, fontSize, opacity, radius, spacing, type } from '../../constants/theme';
 import { BALANCE_TEXT, LEFT_TEXT, balanceParts, timelineText } from '../../domain/people';
 import { formatINR } from '../../utils/money';
 import { Amount } from '../basics/Amount';
@@ -71,14 +71,14 @@ export function PersonBalanceRow({ person, onPress }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.md },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: opacity.pressed },
   // Wide enough for "11 months" under the 32 px icon.
   left: { width: 60, alignItems: 'center', gap: spacing.xs },
   duration: { fontSize: fontSize.sm, fontWeight: '700' },
   main: { flex: 1, gap: 2 },
   name: { fontSize: fontSize.md, fontWeight: '700', color: colors.text, marginBottom: 2 },
-  part: { fontSize: fontSize.sm, color: colors.textMuted },
-  date: { fontSize: fontSize.sm, color: colors.textMuted, marginTop: 2 },
+  part: type.muted,
+  date: { ...type.muted, marginTop: 2 },
   right: { alignItems: 'flex-end', gap: spacing.xs },
   // Kept small and light so the amount above stays the main number.
   pill: { paddingHorizontal: spacing.sm, paddingVertical: 1, borderRadius: radius.pill },

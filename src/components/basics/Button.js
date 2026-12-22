@@ -1,51 +1,50 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { colors, opacity, radius, shadow, size, spacing, type } from '../../constants/theme';
+import { AnimatedPressable, usePressAnimation } from '../../hooks/usePressAnimation';
 
 /** variant: 'primary' | 'secondary' | 'danger' */
 export function Button({ label, onPress, variant = 'primary', disabled = false, loading = false, style }) {
   const isDisabled = disabled || loading;
   const variantStyle = styles[variant];
   const textStyle = styles[`${variant}Text`];
+  const { animatedStyle, onPressIn, onPressOut } = usePressAnimation({
+    dimmed: isDisabled,
+    pressedOpacity: opacity.pressedFilled,
+  });
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       disabled={isDisabled}
-      style={({ pressed }) => [
-        styles.base,
-        variantStyle,
-        pressed && styles.pressed,
-        isDisabled && styles.disabled,
-        style,
-      ]}
+      style={[styles.base, variantStyle, style, animatedStyle]}
     >
       {loading ? (
         <ActivityIndicator color={variant === 'primary' ? colors.onPrimary : colors.primary} />
       ) : (
         <Text style={[styles.text, textStyle]}>{label}</Text>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 46,
+    minHeight: size.control,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primary: { backgroundColor: colors.primary },
-  // A quiet outlined pill: reads on a white card and on the grey background.
-  secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  // A quiet white pill with a thin edge and soft shadow: reads on a white card and on the mint background.
+  secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, ...shadow.card },
   danger: { backgroundColor: colors.dangerSoft },
-  pressed: { opacity: 0.85 },
-  disabled: { opacity: 0.5 },
-  text: { fontSize: fontSize.md, fontWeight: '600' },
+  text: type.button,
   primaryText: { color: colors.onPrimary },
   secondaryText: { color: colors.text },
   dangerText: { color: colors.danger },

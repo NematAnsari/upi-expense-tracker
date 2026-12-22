@@ -1,21 +1,21 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PAYMENT_METHODS } from '../../constants/categories';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, opacity, size, spacing, type } from '../../constants/theme';
 import { formatShortDate, formatTime, withDateFrom, withTimeFrom } from '../../utils/dates';
 import { Card } from '../basics/Card';
 import { ChoiceCell, IconInCircle } from '../basics/ChoiceCell';
 import { LineIcon } from '../basics/LineIcon';
 import { SideScrollRow } from '../basics/SideScrollRow';
 import { MAX_ACCOUNT_NAME_LENGTH } from '../../domain/validation';
-import { ICONS, METHOD_ICONS } from '../icons/icons';
+import { Chevron, ICONS, METHOD_ICONS } from '../icons/icons';
 import { AddNameBox } from './AddNameBox';
 import { DatePill, openPicker } from './DatePill';
 
-/** One choice: an icon in a circle and a short label. dashed: the "+ New" choice, always teal. */
+/** One choice: an icon in a circle and a short label. dashed: the "+ New" choice, always green. */
 function IconChoice({ label, selected, draw, dashed, onPress }) {
   return (
-    <ChoiceCell label={label} selected={selected} teal={dashed} onPress={onPress}>
+    <ChoiceCell label={label} selected={selected} accent={dashed} onPress={onPress}>
       <IconInCircle draw={draw} color={selected || dashed ? colors.primary : colors.textMuted} dashed={dashed} />
     </ChoiceCell>
   );
@@ -37,7 +37,7 @@ function ChoiceLine({ icon, label, value, open, onToggle, error, children, below
         <Text style={styles.value} numberOfLines={1}>
           {value}
         </Text>
-        <Text style={styles.chevron}>{open ? '⌃' : '›'}</Text>
+        <Chevron direction={open ? 'up' : 'right'} />
       </Pressable>
       {open ? <SideScrollRow style={styles.choices}>{children}</SideScrollRow> : null}
       {open ? below : null}
@@ -257,14 +257,13 @@ export function MoreDetailsCard({ values, onChange, accounts = [], onCreateAccou
 }
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: opacity.pressed },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 },
   lineBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  label: { width: 120, fontSize: fontSize.sm, color: colors.textMuted },
-  value: { flex: 1, textAlign: 'right', fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  chevron: { width: 16, textAlign: 'center', fontSize: fontSize.lg, color: colors.textMuted },
-  input: { flex: 1, textAlign: 'right', fontSize: fontSize.md, color: colors.text, paddingVertical: spacing.sm },
-  error: { fontSize: fontSize.sm, color: colors.danger, paddingBottom: spacing.sm },
+  label: { width: size.labelColumn, ...type.muted },
+  value: { flex: 1, textAlign: 'right', ...type.rowTitle },
+  input: { flex: 1, textAlign: 'right', ...type.body, paddingVertical: spacing.sm },
+  error: { ...type.error, paddingBottom: spacing.sm },
   choices: { gap: spacing.xs, paddingBottom: spacing.md },
   newAccount: { gap: spacing.xs, paddingBottom: spacing.md },
   newAccountError: { paddingBottom: spacing.sm },

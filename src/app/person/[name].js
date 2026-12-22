@@ -15,7 +15,7 @@ import { ICONS, OutlineIcon } from '../../components/icons/icons';
 import { PersonIcon } from '../../components/sections/PersonIcon';
 import { PersonStatementHeader, PersonStatementRow } from '../../components/sections/PersonStatementRow';
 import { PersonSummaryCard } from '../../components/sections/PersonSummaryCard';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, fontSize, layout, opacity, radius, spacing, type } from '../../constants/theme';
 import { getPeopleBalances, renamePerson } from '../../db/people';
 import { listTransactions } from '../../db/transactions';
 import {
@@ -38,7 +38,7 @@ const sameName = (a, b) => personKey(a) === personKey(b);
 
 /**
  * A round action button with an icon and a label under it, like the kind
- * buttons on a waiting payment; `primary` fills it teal.
+ * buttons on a waiting payment; `primary` fills it green.
  */
 function RoundAction({ label, icon, primary, onPress }) {
   return (
@@ -296,13 +296,13 @@ export default function PersonScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl },
+  content: layout.screen,
   flex: { flex: 1 },
-  pressed: { opacity: 0.6 },
-  muted: { fontSize: fontSize.sm, color: colors.textMuted },
+  pressed: { opacity: opacity.pressed },
+  muted: type.muted,
   zero: { fontSize: fontSize.md, fontWeight: '600', color: colors.textMuted },
-  error: { fontSize: fontSize.sm, color: colors.danger },
-  hint: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
+  error: type.error,
+  hint: type.hint,
   // The card: name row, amount, two totals.
   nameRow: {
     flexDirection: 'row',
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontSize: fontSize.md, fontWeight: '700', color: colors.people },
   nameBlock: { flex: 1, gap: spacing.xs },
-  name: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
+  name: type.title,
   tag: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   roundCirclePrimary: { backgroundColor: colors.primary },
-  roundLabel: { fontSize: fontSize.sm, color: colors.textMuted },
+  roundLabel: type.muted,
   roundLabelPrimary: { color: colors.primary, fontWeight: '700' },
   // Rename.
   renameBody: { gap: spacing.md },

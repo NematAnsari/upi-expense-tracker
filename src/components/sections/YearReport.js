@@ -9,7 +9,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Amount } from '../basics/Amount';
 import { Card } from '../basics/Card';
 import { RoundArrow } from './MonthSelector';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import Animated from 'react-native-reanimated';
+import { cardEnter } from '../../constants/motion';
+import { colors, fontSize, opacity, radius, shadow, spacing, type } from '../../constants/theme';
+import { Chevron } from '../icons/icons';
 import { MONTH_NAMES, parseMonthKey } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
 
@@ -30,7 +33,7 @@ function hasAnything(month) {
 export function YearSelector({ year, currentYear, onChange }) {
   const atCurrentYear = year >= currentYear;
   return (
-    <View style={styles.selector}>
+    <Animated.View entering={cardEnter} style={styles.selector}>
       <Text style={styles.selectorYear} accessibilityLiveRegion="polite">
         {year}
       </Text>
@@ -38,7 +41,7 @@ export function YearSelector({ year, currentYear, onChange }) {
         <RoundArrow direction="left" label="Previous year" onPress={() => onChange(year - 1)} />
         <RoundArrow direction="right" label="Next year" disabled={atCurrentYear} onPress={() => onChange(year + 1)} />
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -105,7 +108,7 @@ function MonthLine({ month, onOpenMonth }) {
           </View>
         )}
       </View>
-      <Text style={styles.chevron}>›</Text>
+      <Chevron />
     </Pressable>
   );
 }
@@ -151,8 +154,8 @@ export function YearReport({ year, months, thisMonthKey, onOpenMonth }) {
 }
 
 const styles = StyleSheet.create({
-  muted: { fontSize: fontSize.sm, color: colors.textMuted },
-  pressed: { opacity: 0.6 },
+  muted: type.muted,
+  pressed: { opacity: opacity.pressed },
   // Year switcher, styled like the month selector.
   selector: {
     flexDirection: 'row',
@@ -161,6 +164,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     backgroundColor: colors.surface,
     borderRadius: radius.card,
+    ...shadow.card,
   },
   selectorYear: { flex: 1, fontSize: fontSize.lg, fontWeight: '600', color: colors.text },
   arrows: { flexDirection: 'row', gap: spacing.sm },
@@ -170,13 +174,12 @@ const styles = StyleSheet.create({
   chartBar: { backgroundColor: colors.expense, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
   emptyBar: { height: 2, backgroundColor: colors.border },
   chartLabels: { flexDirection: 'row', gap: 4, marginTop: spacing.xs },
-  chartLabel: { flex: 1, textAlign: 'center', fontSize: fontSize.xs, color: colors.textMuted },
+  chartLabel: { flex: 1, textAlign: 'center', ...type.caption },
   // Month lines.
   lines: { marginTop: spacing.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   monthLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   monthText: { flex: 1, gap: 2 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  monthName: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  chevron: { fontSize: fontSize.lg, color: colors.textMuted },
+  monthName: type.rowTitle,
 });

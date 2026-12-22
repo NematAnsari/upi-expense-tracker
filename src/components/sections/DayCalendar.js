@@ -3,7 +3,7 @@
 // green received, blue-grey given and taken); tap a day to see its four totals.
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, fontSize, radius, spacing, type } from '../../constants/theme';
 import { formatWeekdayDate } from '../../utils/dates';
 import { formatINRShort } from '../../utils/money';
 import { plural } from '../../utils/text';
@@ -137,11 +137,11 @@ export function DayCalendar({ days, kind, selected, onSelect, onOpenDay }) {
 }
 
 const styles = StyleSheet.create({
-  muted: { fontSize: fontSize.sm, color: colors.textMuted },
+  muted: type.muted,
   kindTotal: { gap: 2 },
   calendar: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, padding: 2 },
-  weekday: { textAlign: 'center', fontSize: fontSize.xs, color: colors.textMuted, paddingBottom: spacing.xs },
+  weekday: { textAlign: 'center', ...type.caption, paddingBottom: spacing.xs },
   day: {
     minHeight: 46,
     borderRadius: radius.sm,
@@ -158,5 +158,5 @@ const styles = StyleSheet.create({
   detailTitle: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },
   detailLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   detailLabel: { width: 72, fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
-  detailCount: { fontSize: fontSize.sm, color: colors.textMuted },
+  detailCount: type.muted,
 });

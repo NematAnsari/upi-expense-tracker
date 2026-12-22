@@ -4,7 +4,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Amount } from '../basics/Amount';
 import { editDeleteActions, SwipeableRow } from '../basics/SwipeableRow';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, fontSize, opacity, spacing, type } from '../../constants/theme';
 import { LOAN_TYPES } from '../../domain/entryTypes';
 import { formatShortDate } from '../../utils/dates';
 
@@ -52,8 +52,8 @@ export function PersonStatementRow({ entry, remainingText, last = false, onEdit,
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  pressed: { opacity: 0.6 },
-  muted: { fontSize: fontSize.sm, color: colors.textMuted },
+  pressed: { opacity: opacity.pressed },
+  muted: type.muted,
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',

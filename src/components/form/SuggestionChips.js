@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, fontSize, opacity, radius, size, spacing } from '../../constants/theme';
 import { SideScrollRow } from '../basics/SideScrollRow';
 
 /** A row of tappable suggestions under a text field. Renders nothing when empty. */
@@ -30,13 +30,13 @@ export function SuggestionChips({ suggestions, onPick, label }) {
 const styles = StyleSheet.create({
   row: { gap: spacing.sm },
   chip: {
-    minHeight: 36,
+    minHeight: size.chip,
     maxWidth: 220,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
     justifyContent: 'center',
   },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: opacity.pressed },
   text: { fontSize: fontSize.sm, color: colors.primary, fontWeight: '600' },
 });

@@ -2,10 +2,13 @@
 // works, with access, battery and alerts as short lines. Only a problem shows
 // a Fix button and its steps. The screen does the checking.
 
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { StyleSheet, Switch, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { cardEnter } from '../../constants/motion';
+import { colors, fontSize, opacity, radius, shadow, size, spacing, type } from '../../constants/theme';
 import { detectionHeadline } from '../../domain/detectionHealth';
 import { formatDateTime } from '../../utils/dates';
+import { AnimatedPressable, usePressAnimation } from '../../hooks/usePressAnimation';
 import { TextLink } from '../basics/TextLink';
 import { ICONS, OutlineIcon } from '../icons/icons';
 
@@ -16,16 +19,19 @@ const LINE_LOOK = {
 };
 
 function FixButton({ label, onPress }) {
+  const { animatedStyle, onPressIn, onPressOut } = usePressAnimation({ pressedOpacity: opacity.pressedFilled });
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       hitSlop={8}
-      style={({ pressed }) => [styles.fixButton, pressed && styles.pressed]}
+      style={[styles.fixButton, animatedStyle]}
     >
       <Text style={styles.fixText}>Fix</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -66,7 +72,7 @@ function SetupLine({ line, first, alertsOn, onFix, onAlertsChange, onOpenAppInfo
           <Switch
             value={alertsOn}
             onValueChange={onAlertsChange}
-            trackColor={{ true: colors.primary }}
+            trackColor={{ false: colors.border, true: colors.primary }}
             accessibilityLabel="Notify me when a payment is detected"
           />
         ) : line.status === 'fix' ? (
@@ -86,7 +92,7 @@ function SetupLine({ line, first, alertsOn, onFix, onAlertsChange, onOpenAppInfo
 export function DetectionHealthCard({ lines, lastMessageAt, alertsOn, onFix, onAlertsChange, onOpenAppInfo }) {
   const problem = lines.some((line) => line.status === 'fix');
   return (
-    <View style={styles.card}>
+    <Animated.View entering={cardEnter} style={styles.card}>
       <View style={styles.top}>
         <View style={[styles.round, styles.big, { backgroundColor: problem ? colors.warningSoft : colors.incomeSoft }]}>
           <OutlineIcon
@@ -118,33 +124,32 @@ export function DetectionHealthCard({ lines, lastMessageAt, alertsOn, onFix, onA
       <Text style={[styles.muted, styles.privacy]}>
         Only payment notifications are kept, never OTPs. Nothing leaves your phone.
       </Text>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: spacing.lg },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, ...shadow.card, padding: spacing.lg },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingBottom: spacing.md },
   headline: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },
   flex: { flex: 1, gap: 2 },
-  muted: { fontSize: fontSize.sm, color: colors.textMuted },
+  muted: type.muted,
   round: { alignItems: 'center', justifyContent: 'center' },
   small: { width: 28, height: 28, borderRadius: 14 },
   big: { width: 44, height: 44, borderRadius: 22 },
   line: { paddingVertical: spacing.md },
   lineTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  lineTitle: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
+  lineTitle: type.rowTitle,
   steps: { gap: spacing.xs, marginTop: spacing.sm, paddingLeft: 28 + spacing.md },
   step: { fontSize: fontSize.sm, color: colors.text },
   fixButton: {
-    minHeight: 40,
+    minHeight: size.controlSmall,
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     backgroundColor: colors.primary,
   },
-  fixText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.onPrimary },
-  pressed: { opacity: 0.7 },
+  fixText: { ...type.buttonSmall, color: colors.onPrimary },
   privacy: { marginTop: spacing.sm },
 });

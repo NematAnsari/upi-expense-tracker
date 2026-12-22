@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, fontSize, radius, spacing, type } from '../../constants/theme';
 import { LOAN_TYPES } from '../../domain/entryTypes';
 import { SHOP_CHOICE, TYPE_CHOICES } from '../../domain/reviewChoices';
 import { pickableCategories } from '../../domain/transactionForm';
@@ -242,8 +242,8 @@ const styles = StyleSheet.create({
   card: { gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
   titleBlock: { flex: 1, gap: 2 },
-  title: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
-  bankName: { fontSize: fontSize.xs, color: colors.textMuted },
+  title: type.title,
+  bankName: type.caption,
   duplicateText: { fontSize: fontSize.sm, color: colors.warning },
   // A payment that may be an entry you already typed by hand.
   handNote: { gap: spacing.sm, padding: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.warningSoft },
@@ -251,16 +251,16 @@ const styles = StyleSheet.create({
   handButtons: { flexDirection: 'row', gap: spacing.sm },
   handButton: { flex: 1 },
   block: { gap: spacing.sm },
-  sectionLabel: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted },
+  sectionLabel: type.sectionLabel,
   required: { color: colors.danger },
   suggestion: { fontSize: fontSize.sm, fontWeight: '600', color: colors.people },
-  note: { fontSize: fontSize.sm, color: colors.textMuted },
+  note: type.muted,
   shops: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // Same look as the form's More details lines, a little shorter.
   lines: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
   lineBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  lineLabel: { width: 110, fontSize: fontSize.sm, color: colors.textMuted },
+  lineLabel: { width: 110, ...type.muted },
   lineValue: { flex: 1, textAlign: 'right', fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
   links: { flexDirection: 'row', justifyContent: 'space-around' },
   message: {
@@ -269,6 +269,6 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  messageTitle: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted },
-  messageText: { fontSize: fontSize.sm, color: colors.textMuted },
+  messageTitle: type.sectionLabel,
+  messageText: type.muted,
 });

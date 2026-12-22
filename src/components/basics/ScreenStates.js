@@ -1,7 +1,7 @@
 // Shared loading, empty and error views, so every screen handles them the same way.
 
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, fontSize, spacing, type } from '../../constants/theme';
 import { Button } from './Button';
 
 export function LoadingState({ message = 'Loading...' }) {
@@ -40,7 +40,7 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     gap: spacing.sm,
   },
-  title: { fontSize: fontSize.lg, fontWeight: '600', color: colors.text, textAlign: 'center' },
+  title: { ...type.title, textAlign: 'center' },
   message: { fontSize: fontSize.md, color: colors.textMuted, textAlign: 'center' },
   action: { marginTop: spacing.md, alignSelf: 'stretch' },
 });

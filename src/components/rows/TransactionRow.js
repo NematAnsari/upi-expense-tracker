@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, fontSize, opacity, spacing, type } from '../../constants/theme';
 
 import { formatDateTime, formatShortDate, formatTime } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
@@ -70,12 +70,12 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     gap: spacing.md,
   },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: opacity.pressed },
   main: { flex: 1, gap: 2 },
   // Lines 1 and 2 are left / right pairs so the right side lines up.
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  title: { flex: 1, fontSize: fontSize.md, fontWeight: '600', color: colors.text },
+  title: { flex: 1, ...type.rowTitle },
   category: { flex: 1, fontSize: fontSize.sm, fontWeight: '500', color: colors.textMuted },
-  meta: { fontSize: fontSize.sm, color: colors.textMuted },
-  subtitle: { fontSize: fontSize.sm, color: colors.textMuted },
+  meta: type.muted,
+  subtitle: type.muted,
 });

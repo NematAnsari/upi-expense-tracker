@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, fontSize, radius, shadow, spacing, type } from '../../constants/theme';
 
 const VISIBLE_MS = 6000;
 
@@ -43,10 +43,12 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.text,
+    // A dark green rounded bar, like the selected chips.
+    borderRadius: radius.card,
+    backgroundColor: colors.dark,
+    ...shadow.raised,
   },
   message: { flex: 1, fontSize: fontSize.md, color: colors.surface },
   undo: { minHeight: 44, justifyContent: 'center' },
-  undoText: { fontSize: fontSize.md, fontWeight: '700', color: colors.primaryOnDark },
+  undoText: { ...type.button, color: colors.primaryOnDark },
 });

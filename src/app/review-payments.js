@@ -7,13 +7,13 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../components/basics/BottomSheet';
 import { EmptyState, ErrorState, LoadingState } from '../components/basics/ScreenStates';
 import { UndoBar } from '../components/basics/UndoBar';
 import { DetectedPaymentCard } from '../components/sections/DetectedPaymentCard';
 import { WaitingPaymentCard } from '../components/sections/WaitingPaymentCard';
-import { colors, fontSize, radius, spacing } from '../constants/theme';
+import { colors, fontSize, opacity, radius, size, spacing, type } from '../constants/theme';
 import { createCategory, listCategories } from '../db/categories';
 import {
   addDetectedAsTransaction,
@@ -34,6 +34,7 @@ import { suggestReturnType } from '../domain/people';
 import { canAddInBatch, loanTypeOf, shopOf, suggestionNote, transactionFor, typeOf } from '../domain/reviewChoices';
 import { ACTIVITIES } from '../domain/transactionForm';
 import { useFocusQuery } from '../hooks/useFocusQuery';
+import { AnimatedPressable, usePressAnimation } from '../hooks/usePressAnimation';
 import { useUndoableAction } from '../hooks/useUndoableAction';
 import { syncDetectedPayments } from '../services/detection';
 import { formatDayLabel } from '../utils/dates';
@@ -101,6 +102,7 @@ export default function ReviewPaymentsScreen() {
   }, [db]);
   const { data, error, reload } = useFocusQuery(loader);
   const { busy, undoAction, runWithUndo, handleUndo, hideUndo } = useUndoableAction(reload);
+  const addAllPress = usePressAnimation({ dimmed: busy, pressedOpacity: opacity.pressedFilled });
 
   const closeSheet = () => setOpenId(null);
 
@@ -284,17 +286,19 @@ export default function ReviewPaymentsScreen() {
                 ) : null}
               </View>
               {ready.length > 0 ? (
-                <Pressable
+                <AnimatedPressable
                   accessibilityRole="button"
                   disabled={busy}
                   onPress={() => handleAddAll(ready)}
+                  onPressIn={addAllPress.onPressIn}
+                  onPressOut={addAllPress.onPressOut}
                   hitSlop={8}
-                  style={({ pressed }) => [styles.addAll, (pressed || busy) && styles.dim]}
+                  style={[styles.addAll, addAllPress.animatedStyle]}
                 >
                   <Text style={styles.addAllText}>
                     {ready.length === data.items.length ? `Add all ${ready.length}` : `Add ${ready.length} ready`}
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               ) : null}
             </View>
           ) : null
@@ -386,20 +390,17 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: 96 },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   summary: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },
-  muted: { fontSize: fontSize.sm, color: colors.textMuted },
+  muted: type.muted,
   addAll: {
-    minHeight: 46,
+    minHeight: size.control,
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
     backgroundColor: colors.primary,
   },
-  addAllText: { fontSize: fontSize.md, fontWeight: '700', color: colors.onPrimary },
-  dim: { opacity: 0.5 },
+  addAllText: { ...type.button, color: colors.onPrimary },
   sectionTitle: {
-    fontSize: fontSize.sm,
-    fontWeight: '700',
-    color: colors.textMuted,
+    ...type.sectionLabel,
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },

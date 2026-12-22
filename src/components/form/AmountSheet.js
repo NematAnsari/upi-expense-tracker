@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, fontSize, spacing } from '../../constants/theme';
+import { colors, fontSize, spacing, type } from '../../constants/theme';
 import { formatShortDate, withDateFrom } from '../../utils/dates';
 import { parseAmountToPaise } from '../../utils/money';
 import { BottomSheet } from '../basics/BottomSheet';
@@ -131,9 +131,9 @@ const styles = StyleSheet.create({
   amountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   rupee: { fontSize: fontSize.xxl, fontWeight: '600', color: colors.expense, marginRight: spacing.xs },
   amount: { fontSize: AMOUNT_FONT_SIZE, fontWeight: '700', minWidth: 80, textAlign: 'center', color: colors.expense },
-  error: { fontSize: fontSize.sm, color: colors.danger, textAlign: 'center' },
-  note: { fontSize: fontSize.sm, color: colors.textMuted },
+  error: { ...type.error, textAlign: 'center' },
+  note: type.muted,
   dateLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dateLabel: { fontSize: fontSize.md, color: colors.text },
+  dateLabel: type.body,
   buttons: { flexDirection: 'row', gap: spacing.md },
 });

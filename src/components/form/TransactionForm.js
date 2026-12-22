@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
-import { amountColor, colors, fontSize, spacing } from '../../constants/theme';
+import { amountColor, colors, fontSize, spacing, type } from '../../constants/theme';
 import { createAccount } from '../../db/accounts';
 import { createCategory } from '../../db/categories';
 import { getPeopleBalances } from '../../db/people';
@@ -401,12 +401,12 @@ const styles = StyleSheet.create({
   centered: { textAlign: 'center' },
   typeBlock: { gap: spacing.sm },
   fixedType: { fontSize: fontSize.lg, fontWeight: '700', color: colors.people, textAlign: 'center' },
-  hint: { fontSize: fontSize.sm, color: colors.textMuted },
-  error: { fontSize: fontSize.sm, color: colors.danger },
+  hint: type.muted,
+  error: type.error,
   required: { color: colors.danger },
   section: { gap: spacing.sm },
-  sectionLabel: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted },
-  detailInput: { flex: 1, textAlign: 'right', fontSize: fontSize.md, color: colors.text, paddingVertical: spacing.sm },
+  sectionLabel: type.sectionLabel,
+  detailInput: { flex: 1, textAlign: 'right', ...type.body, paddingVertical: spacing.sm },
   locked: { color: colors.textMuted },
   similar: { gap: spacing.sm },
   similarText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.people },
@@ -417,8 +417,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    // Blends into the mint screen, like the design's bottom button.
+    backgroundColor: colors.background,
   },
 });

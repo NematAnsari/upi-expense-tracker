@@ -4,7 +4,8 @@
 
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, fontSize, opacity, radius, size, spacing, type } from '../../constants/theme';
+import { Chevron } from '../icons/icons';
 import { LEFT_TEXT, personKey } from '../../domain/people';
 import { formatINR } from '../../utils/money';
 import { initials } from '../../utils/text';
@@ -54,7 +55,7 @@ export function PersonPicker({ people, value, onChange, side, variant = 'inline'
         <Text style={[styles.value, block && styles.valueBlock, !value && styles.placeholder]} numberOfLines={1}>
           {shown}
         </Text>
-        {none ? null : <Text style={styles.caret}>▾</Text>}
+        {none ? null : <Chevron direction="down" small />}
       </Pressable>
 
       <BottomSheet visible={open} title={SHEET_TITLE[side]} onClose={() => setOpen(false)}>
@@ -112,17 +113,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 48,
+    minHeight: size.field,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
+    // Same box as TextField.
+    borderRadius: radius.field,
     borderWidth: 1,
     borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  pressed: { opacity: 0.6 },
-  value: { flexShrink: 1, fontSize: fontSize.md, fontWeight: '600', color: colors.text },
+  pressed: { opacity: opacity.pressed },
+  value: { flexShrink: 1, ...type.rowTitle },
   valueBlock: { flex: 1 },
   placeholder: { fontWeight: '400', color: colors.textMuted },
-  caret: { fontSize: fontSize.sm, color: colors.textMuted },
   avatar: {
     width: 28,
     height: 28,
@@ -144,10 +146,10 @@ const styles = StyleSheet.create({
   },
   rowOn: { backgroundColor: colors.primarySoft, borderRadius: radius.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  rowName: { flex: 1, fontSize: fontSize.md, fontWeight: '600', color: colors.text },
+  rowName: { flex: 1, ...type.rowTitle },
   rowAmount: { alignItems: 'flex-end' },
-  amount: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  left: { fontSize: fontSize.xs, color: colors.textMuted },
-  leftLine: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'right' },
-  hint: { fontSize: fontSize.sm, color: colors.textMuted },
+  amount: type.rowTitle,
+  left: type.caption,
+  leftLine: { ...type.muted, textAlign: 'right' },
+  hint: type.muted,
 });

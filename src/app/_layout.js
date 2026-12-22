@@ -60,7 +60,9 @@ export default function RootLayout() {
               <AutoBackupOnOpen />
               <Stack
                 screenOptions={{
-                  headerStyle: { backgroundColor: colors.surface },
+                  // Flat header on the mint background, no line under it.
+                  headerStyle: { backgroundColor: colors.background },
+                  headerShadowVisible: false,
                   headerTintColor: colors.text,
                   contentStyle: { backgroundColor: colors.background },
                 }}

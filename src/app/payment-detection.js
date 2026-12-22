@@ -19,7 +19,7 @@ import {
 import { Button } from '../components/basics/Button';
 import { EmptyState } from '../components/basics/ScreenStates';
 import { DetectionHealthCard } from '../components/sections/DetectionHealthCard';
-import { colors, fontSize, spacing } from '../constants/theme';
+import { colors, fontSize, layout, spacing, type } from '../constants/theme';
 import { countPendingDetected, listRecentDetected } from '../db/detected';
 import { detectionSetupLines } from '../domain/detectionHealth';
 import { syncDetectedPayments } from '../services/detection';
@@ -162,7 +162,7 @@ export default function PaymentDetectionScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
-  footnote: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
+  content: layout.screen,
+  footnote: type.hint,
   empty: { fontSize: fontSize.md, color: colors.textMuted, textAlign: 'center', paddingVertical: spacing.lg },
 });

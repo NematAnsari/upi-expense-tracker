@@ -1,15 +1,15 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../../constants/theme';
+import { colors, radius, spacing, type } from '../../constants/theme';
 import { OutlineIcon } from '../icons/icons';
 
 /**
  * One choice in a row of icons (categories, payment methods, Filters): the icon
- * (children), then a short label; teal when selected. Grows with its label
+ * (children), then a short label; green when selected. Grows with its label
  * between a min and max width.
  * spokenLabel: what screen readers hear (default: label).
- * teal: teal text without the selected background (the "+ New" choice).
+ * accent: green text without the selected background (the "+ New" choice).
  */
-export function ChoiceCell({ label, spokenLabel = label, selected, teal = false, onPress, style, children }) {
+export function ChoiceCell({ label, spokenLabel = label, selected, accent = false, onPress, style, children }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -19,7 +19,7 @@ export function ChoiceCell({ label, spokenLabel = label, selected, teal = false,
       style={[styles.cell, style, selected && styles.cellSelected]}
     >
       {children}
-      <Text style={[styles.text, (selected || teal) && styles.textTeal]} numberOfLines={1}>
+      <Text style={[styles.text, (selected || accent) && styles.textAccent]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -46,8 +46,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   cellSelected: { backgroundColor: colors.primarySoft },
-  text: { fontSize: fontSize.xs, color: colors.textMuted, textAlign: 'center', paddingHorizontal: 2 },
-  textTeal: { color: colors.primary, fontWeight: '700' },
+  text: { ...type.caption, textAlign: 'center', paddingHorizontal: 2 },
+  textAccent: { color: colors.primary, fontWeight: '700' },
   // Same size as a small CategoryIcon.
   circle: {
     minWidth: 28,
