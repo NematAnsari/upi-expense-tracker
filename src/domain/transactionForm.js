@@ -24,9 +24,9 @@ export function emptyTransactionForm(lastPaymentMethod) {
 
 /**
  * The six kinds of entry the form can save. Each one is a direction plus an
- * optional loan type. key is the value of the form's "What is it?" choice.
- * label: the one short word for it on every type picker (the form, Review and
- * Payment detection cards), plus SHOP_LABEL for a shop payment.
+ * optional loan type. key is the value of the form's Type choice.
+ * label: the one short word for it on the Review and Payment detection cards
+ * (the form says "Received" instead of "Income", see formChoices.js), plus SHOP_LABEL for a shop payment.
  */
 export const ACTIVITIES = [
   { key: 'paid', direction: 'debit', loanType: null, label: 'Spent' },

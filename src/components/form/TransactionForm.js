@@ -1,9 +1,24 @@
+// The add/edit form, in two white cards with Save fixed at the bottom:
+//
+//   ┌──────────────────────────────┐
+//   │            ₹ 250             │  card 1
+//   │ [Spent ▾] [UPI ▾] [Today ▾]  │
+//   └──────────────────────────────┘
+//   ┌──────────────────────────────┐
+//   │  🍔  🛒  ⛽  💡  ➕          │  card 2: category icons, or the person
+//   │ ──────────────────────────── │
+//   │  What for? e.g. groceries    │
+//   │ ──────────────────────────── │
+//   │  More details (2 added)   ›  │  opens its rows here
+//   └──────────────────────────────┘
+//   [             Save             ]
+
 import { Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
-import { amountColor, colors, fontSize, spacing, type } from '../../constants/theme';
+import { amountColor, colors, fontSize, radius, shadow, spacing, type } from '../../constants/theme';
 import { createAccount } from '../../db/accounts';
 import { createCategory } from '../../db/categories';
 import { getPeopleBalances } from '../../db/people';
@@ -20,21 +35,20 @@ import {
 } from '../../domain/transactionForm';
 import { validateTransactionForm } from '../../domain/validation';
 import { useAsyncValue } from '../../hooks/useAsyncValue';
-import { Button } from '../basics/Button';
-import { Card } from '../basics/Card';
-import { Chip } from '../basics/Chip';
-import { SegmentedControl } from '../basics/SegmentedControl';
-import { CategoryIconRow } from './CategoryIconRow';
-import { DetailLine } from './DetailLine';
 import { parseAmountToPaise } from '../../utils/money';
 import { byName } from '../../utils/text';
-import { KIND_CHOICES, SIDE_CHOICES, titleFor, typePickerFor } from './formChoices';
-import { MoreDetailsCard } from './MoreDetailsCard';
+import { Button } from '../basics/Button';
+import { Chip } from '../basics/Chip';
+import { ICONS } from '../icons/icons';
+import { CategoryIconRow } from './CategoryIconRow';
+import { titleFor, typeGroupsFor, typeLabel, typeNote, typePickerFor } from './formChoices';
+import { DetailRow, MoreDetails } from './MoreDetails';
 import { PersonLeftLine, PersonPicker } from './PersonPicker';
 import { SuggestionChips } from './SuggestionChips';
+import { TopPills } from './TopPills';
 
-// The name line's label for money back.
-const RETURN_LABELS = { lent_repaid: 'Received from', borrowed_repaid: 'Paid back to' };
+// The person line's label for money back.
+const RETURN_LABELS = { lent_repaid: 'From', borrowed_repaid: 'To' };
 
 // The big amount at the top (the same size as on the quick add sheet).
 const AMOUNT_FONT_SIZE = 40;
@@ -46,10 +60,10 @@ const SAVE_BAR_SPACE = 100;
 const ERROR_KEY_FOR_FIELD = { amountText: 'amount', categoryId: 'category' };
 
 /**
- * The add/edit form: a big amount, then Paid | Received and "What is it?"
- * (Spent, Gave, Paid back / Income, Took, Got back), category icons
- * (with "+ New"), a Details card (who, what for), a More details card, and Save
- * fixed at the bottom. Where the form was opened only sets the starting type.
+ * The add/edit form. Card 1: the amount, then the Type, Payment mode and Date
+ * pills. Card 2: category icons (with "+ New") or the person, What for?, and
+ * More details. Save is fixed at the bottom. Where the form was opened only
+ * sets the starting type.
  *
  * categories: all categories. accounts: bank accounts ("+ New" adds one).
  * initialValues: the form to start with. submitLabel: the Save button's text.
@@ -61,7 +75,7 @@ const ERROR_KEY_FOR_FIELD = { amountText: 'amount', categoryId: 'category' };
  * (an empty object keeps the form without showing an error, such as a closed question).
  * knownPeople: names already used for money given and taken, to ask "Same person as ...?".
  * mode: 'add' or 'edit', for the screen title.
- * lockSide: Paid | Received is hidden, only "What is it?" shows (a bank payment already says paid or received).
+ * lockSide: the Type sheet offers only its own side (a bank payment already says paid or received).
  */
 export function TransactionForm({
   categories,
@@ -85,7 +99,7 @@ export function TransactionForm({
   const [accountList, setAccountList] = useState(accounts);
   // A payment to a shop account keeps its type: it only lowers what is due there.
   const shopPayment = initialValues.shopEntry === 'payment';
-  // How much of the type can change: 'none', 'kind' (only "What is it?") or 'all'.
+  // How much of the type can change: 'none', 'kind' (only its own side) or 'all'.
   const picker = typePickerFor({ shopEntry: initialValues.shopEntry, lockPerson, lockSide });
   // A ref updates instantly, unlike state, so a fast double tap cannot save twice.
   const savingRef = useRef(false);
@@ -94,8 +108,7 @@ export function TransactionForm({
   const loan = form.loanType ? LOAN_TYPES[form.loanType] : null;
   const activity = activityFor(form);
   const returning = isReturnType(form.loanType);
-  const personLabel =
-    RETURN_LABELS[form.loanType] ?? (loan ? "Person's name" : received ? 'Received from whom?' : 'Paid to whom?');
+  const personLabel = RETURN_LABELS[form.loanType] ?? (loan ? "Person's name" : received ? 'Received from' : 'Paid to');
   // "Rahul" when "Rahul Kumar" exists: probably the same person, so offer the existing name.
   // (Not for money back: those offer only the people with money open, below.)
   const similarPeople = loan && !returning && !lockPerson ? findSimilarPeople(form.merchant, knownPeople) : [];
@@ -153,13 +166,6 @@ export function TransactionForm({
     setFields(changes);
   }
 
-  // Paid | Received starts that side as an expense or income.
-  function changeSide(direction) {
-    if (direction !== form.direction) {
-      changeActivity(direction === 'credit' ? 'received' : 'paid');
-    }
-  }
-
   // Picking a remembered merchant or purpose also fills an empty category.
   function pickSuggestion(field, suggestion) {
     const changes = { [field]: suggestion.value };
@@ -171,7 +177,7 @@ export function TransactionForm({
     setFields(changes);
   }
 
-  // "+ New" in More details: saves the account; the card then selects it.
+  // "+ New" in More details: saves the account; the row then selects it.
   async function handleCreateAccount(name) {
     const account = await createAccount(db, name);
     setAccountList((current) => [...current, account]);
@@ -219,6 +225,93 @@ export function TransactionForm({
     }
   }
 
+  // The person, for money given, taken or back (always needed there).
+  function renderPerson() {
+    if (returning || lockPerson) {
+      const canPick = returning && !lockPerson && balances;
+      return (
+        <View style={styles.personBlock}>
+          <View style={styles.personLine}>
+            <Text style={styles.personLabel}>{personLabel}</Text>
+            {/* Money back: pick one of the people with money open (no typing). */}
+            {canPick ? (
+              <PersonPicker
+                people={openPeople}
+                value={form.merchant}
+                onChange={(name) => setField('merchant', name)}
+                side={leftSide}
+              />
+            ) : (
+              <Text style={styles.locked} numberOfLines={2}>
+                {form.merchant}
+              </Text>
+            )}
+          </View>
+          {canPick ? <PersonLeftLine people={openPeople} value={form.merchant} side={leftSide} /> : null}
+          {errors.merchant ? <Text style={styles.error}>{errors.merchant}</Text> : null}
+        </View>
+      );
+    }
+    return (
+      <View style={styles.personBlock}>
+        <View style={styles.personLine}>
+          <TextInput
+            value={form.merchant}
+            onChangeText={(text) => setField('merchant', text)}
+            placeholder="Person's name"
+            placeholderTextColor={colors.textMuted}
+            maxLength={80}
+            style={styles.input}
+            accessibilityLabel="Person's name, needed"
+          />
+          <Text style={styles.required}>*</Text>
+        </View>
+        <SuggestionChips
+          label="Use name"
+          suggestions={merchantSuggestions}
+          onPick={(suggestion) => pickSuggestion('merchant', suggestion)}
+        />
+        {similarPeople.length > 0 ? (
+          <View style={styles.similar}>
+            <Text style={styles.similarText}>
+              {similarPeople.length === 1 ? `Same person as ${similarPeople[0]}?` : 'Same person as one of these?'}
+            </Text>
+            <View style={styles.chips}>
+              {similarPeople.map((name) => (
+                <Chip key={name} label={`Use ${name}`} onPress={() => setField('merchant', name)} />
+              ))}
+            </View>
+          </View>
+        ) : null}
+        {errors.merchant ? <Text style={styles.error}>{errors.merchant}</Text> : null}
+      </View>
+    );
+  }
+
+  // Expenses and income: Paid to / Received from is the first row of More details.
+  const nameLine = loan ? null : (
+    <DetailRow icon={ICONS.people} label={personLabel} error={errors.merchant}>
+      <TextInput
+        value={form.merchant}
+        onChangeText={(text) => setField('merchant', text)}
+        placeholder="Shop or person"
+        placeholderTextColor={colors.textMuted}
+        maxLength={80}
+        style={styles.detailInput}
+        accessibilityLabel={personLabel}
+      />
+      <SuggestionChips
+        label="Use name"
+        suggestions={merchantSuggestions}
+        onPick={(suggestion) => pickSuggestion('merchant', suggestion)}
+      />
+    </DetailRow>
+  );
+
+  const typeErrors = [errors.loanType, errors.paymentMethod, errors.occurredAt].filter(Boolean);
+  // Money given and taken is saved under "Loans", and a shop payment keeps its category.
+  const withCategory = !loan && !shopPayment;
+
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: titleFor(form, mode) }} />
@@ -228,146 +321,99 @@ export function TransactionForm({
         keyboardShouldPersistTaps="handled"
         bottomOffset={SAVE_BAR_SPACE}
       >
-        <View>
-          <View style={styles.amountRow}>
-            <Text style={[styles.rupee, { color: amountColor(form.direction) }]}>₹</Text>
-            <TextInput
-              value={form.amountText}
-              onChangeText={(text) => setField('amountText', text)}
-              placeholder="0"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="decimal-pad"
-              style={[styles.amount, { color: amountColor(form.direction) }]}
-              accessibilityLabel={received ? 'Amount received in rupees' : 'Amount paid in rupees'}
-              autoFocus={!form.amountText}
-            />
-          </View>
-          {errors.amount ? (
-            <Text style={[styles.error, styles.centered]} accessibilityLiveRegion="polite">
-              {errors.amount}
-            </Text>
-          ) : amountHint ? (
-            <Text style={[styles.hint, styles.centered]}>{amountHint}</Text>
-          ) : null}
-        </View>
-
-        <View style={styles.typeBlock}>
-          {picker === 'none' ? (
-            <Text style={styles.fixedType}>{fixedTypeText(form, loan, received)}</Text>
-          ) : (
-            <>
-              {picker === 'all' ? (
-                <SegmentedControl options={SIDE_CHOICES} value={form.direction ?? 'debit'} onChange={changeSide} />
-              ) : null}
-              <Text style={styles.sectionLabel}>What is it?</Text>
-              <SegmentedControl
-                options={KIND_CHOICES[received ? 'credit' : 'debit']}
-                value={activity?.key}
-                onChange={changeActivity}
-                small
-              />
-            </>
-          )}
-          {errors.loanType ? <Text style={styles.error}>{errors.loanType}</Text> : null}
-          {loan ? <Text style={styles.hint}>{loan.note}</Text> : null}
-          {shopPayment ? (
-            <Text style={styles.hint}>Lowers what is due at this shop. Not counted as spending again.</Text>
-          ) : null}
-        </View>
-
-        {/* Money given and taken is saved under "Loans", so there is no category to choose. */}
-        {loan || shopPayment ? null : (
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>
-              Category<Text style={styles.required}> *</Text>
-            </Text>
-            <CategoryIconRow
-              // A hidden category this entry already uses still shows, so it stays selected.
-              categories={pickableCategories(categoryList, [initialValues.categoryId, form.categoryId])}
-              selectedId={form.categoryId}
-              onSelect={(id) => setField('categoryId', id)}
-              onCreate={handleCreateCategory}
-            />
-            {errors.category ? <Text style={styles.error}>{errors.category}</Text> : null}
-          </View>
-        )}
-
-        <Card>
-          <DetailLine label={personLabel} required={Boolean(loan)} error={errors.merchant}>
-            {/* Money back: pick one of the people with money open (no typing). */}
-            {returning && !lockPerson ? (
-              balances ? (
-                <PersonPicker
-                  people={openPeople}
-                  value={form.merchant}
-                  onChange={(name) => setField('merchant', name)}
-                  side={leftSide}
-                />
-              ) : (
-                <Text style={[styles.detailInput, styles.locked]}>{form.merchant}</Text>
-              )
-            ) : (
+        {/* Card 1: how much, what kind, how and when. */}
+        <View style={styles.card}>
+          <View>
+            <View style={styles.amountRow}>
+              <Text style={[styles.rupee, { color: amountColor(form.direction) }]}>₹</Text>
               <TextInput
-                value={form.merchant}
-                onChangeText={(text) => setField('merchant', text)}
-                placeholder={loan ? "Person's name" : 'Shop or person'}
+                value={form.amountText}
+                onChangeText={(text) => setField('amountText', text)}
+                placeholder="0"
                 placeholderTextColor={colors.textMuted}
-                maxLength={80}
-                editable={!lockPerson}
-                style={[styles.detailInput, lockPerson && styles.locked]}
-                accessibilityLabel={personLabel}
+                keyboardType="decimal-pad"
+                style={[
+                  styles.amount,
+                  { fontSize: amountFontSize(form.amountText), color: amountColor(form.direction) },
+                ]}
+                accessibilityLabel={received ? 'Amount received in rupees' : 'Amount paid in rupees'}
+                autoFocus={!form.amountText}
               />
-            )}
-            {lockPerson || returning ? null : (
-              <SuggestionChips
-                label="Use name"
-                suggestions={merchantSuggestions}
-                onPick={(suggestion) => pickSuggestion('merchant', suggestion)}
-              />
-            )}
-            {returning && !lockPerson && balances ? (
-              <PersonLeftLine people={openPeople} value={form.merchant} side={leftSide} />
+            </View>
+            {errors.amount ? (
+              <Text style={[styles.error, styles.centered]} accessibilityLiveRegion="polite">
+                {errors.amount}
+              </Text>
+            ) : amountHint ? (
+              <Text style={[styles.hint, styles.centered]}>{amountHint}</Text>
             ) : null}
-            {similarPeople.length > 0 ? (
-              <View style={styles.similar}>
-                <Text style={styles.similarText}>
-                  {similarPeople.length === 1 ? `Same person as ${similarPeople[0]}?` : 'Same person as one of these?'}
-                </Text>
-                <View style={styles.chips}>
-                  {similarPeople.map((name) => (
-                    <Chip key={name} label={`Use ${name}`} onPress={() => setField('merchant', name)} />
-                  ))}
-                </View>
-              </View>
-            ) : null}
-          </DetailLine>
-          <DetailLine label={loan ? 'Note' : 'What for?'} last>
-            <TextInput
-              value={form.purpose}
-              onChangeText={(text) => setField('purpose', text)}
-              placeholder={loan ? 'Optional' : received ? 'For example: salary' : 'For example: groceries'}
-              placeholderTextColor={colors.textMuted}
-              maxLength={120}
-              style={styles.detailInput}
-              accessibilityLabel={loan ? 'Note' : 'What was it for?'}
-            />
-            {loan ? null : (
-              <SuggestionChips
-                label="Use purpose"
-                suggestions={purposeSuggestions}
-                onPick={(suggestion) => pickSuggestion('purpose', suggestion)}
-              />
-            )}
-          </DetailLine>
-        </Card>
+          </View>
+          <TopPills
+            typeText={picker === 'none' ? fixedTypeText(form, activity) : (typeLabel(activity?.key) ?? 'Choose type')}
+            typeGroups={typeGroupsFor(picker, form.direction ?? 'debit')}
+            typeValue={activity?.key}
+            onType={changeActivity}
+            method={form.paymentMethod}
+            onMethod={(method) => setField('paymentMethod', method)}
+            occurredAt={form.occurredAt}
+            onDate={(value) => setField('occurredAt', value)}
+          />
+          {typeErrors.map((message) => (
+            <Text key={message} style={[styles.error, styles.centered]}>
+              {message}
+            </Text>
+          ))}
+        </View>
+        {loan ? <Text style={styles.note}>{typeNote(form.loanType)}</Text> : null}
+        {shopPayment ? (
+          <Text style={styles.note}>Lowers what is due at this shop. Not counted as spending again.</Text>
+        ) : null}
 
-        <MoreDetailsCard
-          values={form}
-          onChange={setField}
-          accounts={accountList}
-          onCreateAccount={handleCreateAccount}
-          errors={errors}
-        />
+        {/* Card 2: what it was (category or person), what for, then More details. */}
+        <View style={styles.card}>
+          {loan ? renderPerson() : null}
+          {withCategory ? (
+            <View style={styles.categoryBlock}>
+              <CategoryIconRow
+                // A hidden category this entry already uses still shows, so it stays selected.
+                categories={pickableCategories(categoryList, [initialValues.categoryId, form.categoryId])}
+                selectedId={form.categoryId}
+                onSelect={(id) => setField('categoryId', id)}
+                onCreate={handleCreateCategory}
+              />
+              {errors.category ? <Text style={styles.error}>{errors.category}</Text> : null}
+            </View>
+          ) : null}
+          {loan || withCategory ? <View style={styles.divider} /> : null}
+          <TextInput
+            value={form.purpose}
+            onChangeText={(text) => setField('purpose', text)}
+            placeholder={
+              loan ? 'What for? (optional)' : received ? 'What for? e.g. salary' : 'What for? e.g. groceries'
+            }
+            placeholderTextColor={colors.textMuted}
+            maxLength={120}
+            style={styles.input}
+            accessibilityLabel="What was it for?"
+          />
+          {loan ? null : (
+            <SuggestionChips
+              label="Use purpose"
+              suggestions={purposeSuggestions}
+              onPick={(suggestion) => pickSuggestion('purpose', suggestion)}
+            />
+          )}
+          <View style={styles.divider} />
+          <MoreDetails
+            values={form}
+            onChange={setField}
+            accounts={accountList}
+            onCreateAccount={handleCreateAccount}
+            nameLine={nameLine}
+            filledName={!loan && Boolean(form.merchant)}
+            forceOpen={!loan && Boolean(errors.merchant)}
+          />
+        </View>
 
         {onDelete ? <Button label="Delete entry" variant="danger" onPress={onDelete} disabled={saving} /> : null}
       </KeyboardAwareScrollView>
@@ -380,34 +426,57 @@ export function TransactionForm({
   );
 }
 
-/** The type as text, when it cannot be changed. */
-function fixedTypeText(form, loan, received) {
+/** Smaller digits for a long amount, so it always fits in the card. */
+function amountFontSize(text) {
+  const length = String(text ?? '').length;
+  if (length > 11) {
+    return 26;
+  }
+  return length > 8 ? 32 : AMOUNT_FONT_SIZE;
+}
+
+/**
+ * The type as text, when it cannot be changed. Short, as in the type list
+ * ("Got back", not "Money received back"), so the three pills fit on one line.
+ */
+function fixedTypeText(form, activity) {
   if (form.shopEntry === 'payment') {
     return `Payment to ${form.shopName}`;
   }
   if (form.shopEntry === 'purchase') {
     return `Pay later at ${form.shopName}`;
   }
-  return loan?.choice ?? (received ? 'Received' : 'Paid');
+  return typeLabel(activity?.key) ?? 'Spent';
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   // Room at the end so the fixed Save bar never covers the last field.
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: SAVE_BAR_SPACE + 20 },
-  amountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.sm },
+  card: {
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
+    ...shadow.card,
+  },
+  amountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   rupee: { fontSize: fontSize.xxl, fontWeight: '600', marginRight: spacing.xs },
-  amount: { fontSize: AMOUNT_FONT_SIZE, fontWeight: '700', minWidth: 80, textAlign: 'center' },
+  amount: { fontWeight: '700', minWidth: 80, flexShrink: 1, textAlign: 'center' },
   centered: { textAlign: 'center' },
-  typeBlock: { gap: spacing.sm },
-  fixedType: { fontSize: fontSize.lg, fontWeight: '700', color: colors.people, textAlign: 'center' },
   hint: type.muted,
+  note: { ...type.muted, textAlign: 'center', marginTop: -spacing.sm },
   error: type.error,
-  required: { color: colors.danger },
-  section: { gap: spacing.sm },
-  sectionLabel: type.sectionLabel,
-  detailInput: { flex: 1, textAlign: 'right', ...type.body, paddingVertical: spacing.sm },
-  locked: { color: colors.textMuted },
+  required: { ...type.body, color: colors.danger },
+  categoryBlock: { gap: spacing.sm },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  input: { flex: 1, ...type.body, paddingVertical: spacing.xs },
+  detailInput: { flex: 1, textAlign: 'right', ...type.body, paddingVertical: spacing.xs },
+  personBlock: { gap: spacing.sm },
+  personLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 40 },
+  // The label keeps its width; a long name wraps or shrinks next to it.
+  personLabel: { ...type.muted, flexShrink: 0 },
+  locked: { ...type.rowTitle, flex: 1, textAlign: 'right', color: colors.textMuted },
   similar: { gap: spacing.sm },
   similarText: { fontSize: fontSize.sm, fontWeight: '600', color: colors.people },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

@@ -7,7 +7,7 @@ Everything about the app is defined here. When the app changes, this file change
 | --- | --- |
 | Last updated | 2026-12-22 |
 | Database schema version | 10 |
-| Automated tests | 155, all passing |
+| Automated tests | 157, all passing |
 | Platform | Android only |
 | Personal data | Not included here on purpose: no names, account numbers, project IDs or real messages |
 
@@ -97,20 +97,38 @@ From top to bottom:
 
 ### 4.3 Add / Edit transaction
 
-Order on the form:
+Two white cards on the mint screen, with Save fixed at the bottom:
 
-1. **Amount**, large.
-2. **Type choice** (picked design 3, "Paid / Received, then kind"). Two rows, so any of the six kinds can be saved from anywhere:
-   - **Paid | Received**, then **What is it?**: Spent · Gave · Paid back (paid) or Income · Took · Got back (received). Switching Paid | Received starts that side as Expense or Income.
-   - **Moving an entry:** Edit any entry and change its type to move it between Expenses and Given & Taken, either way (an expense becomes I gave, money taken becomes income...). Money given or taken is saved under the hidden "Loans" category, so moving it to an expense clears the category (you choose one) and to income picks Income; an expense category is kept while you switch back and forth. Moving is refused when it would leave money back larger than what was open (`checkPeopleChange`), for example money given that was already paid back. Rule: `categoryAfterTypeChange` in `src/domain/transactionForm.js`. Shop entries keep their type.
-   - Where the form was opened only sets the starting type: Expenses starts on Expense (Home's "Add income" on Income), Given & Taken on I gave or I took. Editing starts on the entry's own type.
-   - **A bank payment** (Review details): Paid | Received is hidden, because the bank message already says which; only What is it? shows.
-   - **Fixed text, no choice:** money received back or returned opened from a person's page (the person is fixed too), a shop payment ("Payment to Raju Tea") and something taken at a shop ("Pay later at Raju Tea").
-   - **Returned / Received back:** the name line becomes a **person field** (label "Received from" or "Paid back to"): the chosen person with round initials and ▾; tapping it opens a sheet ("Who paid you back?" / "Who did you pay back?") listing only the people with money open on that side, with what is left ("₹1,500.00 left to receive"). No typing, so the name always matches. Under the field: "₹1,500.00 left to receive", or "No one has money to return to you right now." (the field is then disabled), or a hint when the name is not one of them (for example from a bank message). When editing, the entry's own amount counts as open again. Saving more than is left is still refused by `checkReturnAmount`. Code: `src/components/form/PersonPicker.js`; rule `openPeopleFor` in `src/domain/people.js`. From a person's page the person stays fixed as before.
-   The screen title follows the choice ("Add Expense", "Money Given", "Edit Shop Payment"...). Choices: `src/components/form/formChoices.js` (`SIDE_CHOICES`, `KIND_CHOICES`, `typePickerFor`), the six kinds in `ACTIVITIES` (`src/domain/transactionForm.js`); the same words as the Review checklist.
-3. **Category**, a row of icons to scroll and tap, with **+ New**. Hidden for money given or taken (saved under the hidden "Loans" category) and for shop payments.
-4. **Details card:** name (Paid to whom? / Received from whom? / Person's name) and What for? (Note for given or taken). Past names and purposes appear as suggestion chips; picking one can fill an empty category. For people, "Same person as Rahul Kumar?" appears when a similar name exists.
-5. **More details card** (always open): payment method (UPI, Cash, Card, Other), bank account (+ New), date and time as two pills (future dates are blocked), UPI reference, **Source** (where the money came from or went; typed by you, or filled in for a payment from a notification as the app and the bank, for example "SMS · Kotak Mahindra Bank" or "Google Pay · Bank of India", which you can still change), notes.
+```
+┌──────────────────────────────────┐
+│              ₹ 250               │  card 1
+│  [Spent ▾] [⚡ UPI ▾] [📅 Today ▾] │
+└──────────────────────────────────┘
+┌──────────────────────────────────┐
+│  🍔  🛒  ⛽  💡  ➕              │  card 2: category icons, or the person
+│ ──────────────────────────────── │
+│  What for? e.g. groceries        │
+│ ──────────────────────────────── │
+│  More details (2 added)       ›  │  opens its rows here
+└──────────────────────────────────┘
+[               Save               ]
+```
+
+1. **Amount**, large, red for money out and green for money in. A long amount uses smaller digits so it always fits.
+2. **Three pills** under the amount, on one line:
+   - **Type ▾** opens the **Type** sheet: rows with a colored icon and a short hint, grouped **Money out**: Spent (Bills, food, shopping), Gave (To someone), Paid back (You returned it) / **Money in**: Received (Salary, refund, gift), Took (From someone), Got back (They returned it). The form says "Received" (as on Home) where lists say "Income". Any of the six types can be saved from anywhere.
+   - **Payment mode ▾** (UPI, Cash, Card, Other) and **Date ▾** (Today, Yesterday or a date; future days cannot be picked). The time is in More details.
+   - **Moving an entry:** Edit any entry and change its type to move it between Expenses and Given & Taken, either way (an expense becomes Gave, money taken becomes income...). Money given or taken is saved under the hidden "Loans" category, so moving it to an expense clears the category (you choose one) and to income picks Income; an expense category is kept while you switch back and forth. Moving is refused when it would leave money back larger than what was open (`checkPeopleChange`), for example money given that was already paid back. Rule: `categoryAfterTypeChange` in `src/domain/transactionForm.js`. Shop entries keep their type.
+   - Where the form was opened only sets the starting type: Expenses starts on Spent (Home's "Received +" on Received), Given & Taken on Gave or Took. Editing starts on the entry's own type.
+   - **A bank payment** (Review details): the Type sheet offers only its own side, because the bank message already says paid or received.
+   - **Fixed type, plain text pill:** money back opened from a person's page ("Got back" or "Paid back"; the person is fixed too), a shop payment ("Payment to Raju Tea") and something taken at a shop ("Pay later at Raju Tea"; a long shop name uses two lines).
+   - For money given, taken or back a short note shows under the card, for example "Not spending. Adds to Money to receive."
+   The screen title follows the type ("Add Expense", "Add Income", "Gave Money", "Took Money", "Got Money Back", "Paid Money Back", "Shop Payment"). Words, titles and notes: `src/components/form/formChoices.js` (`typePickerFor`, `typeGroupsFor`, `typeLabel`, `titleFor`, `typeNote`); the six kinds in `ACTIVITIES` (`src/domain/transactionForm.js`). Pills: `TopPills.js`, sheet rows: `TypeRow.js`.
+3. **Card 2, top:** the **category icons** to scroll and tap, with **+ New** (for Spent and Received), or the **person** for money given, taken or back:
+   - **Gave / Took:** "Person's name" with a red \*, past names as chips, and "Same person as Rahul Kumar?" when a similar name exists.
+   - **Got back / Paid back:** a person field (label "From" or "To"): the chosen person with round initials and ▾; tapping it opens a sheet ("Who paid you back?" / "Who did you pay back?") listing only the people with money open on that side, with what is left ("₹1,500.00 left to receive"). No typing, so the name always matches. Under the field: "₹1,500.00 left to receive", or "No one has money to return to you right now." (the field is then disabled), or a hint when the name is not one of them (for example from a bank message). When editing, the entry's own amount counts as open again. Saving more than is left is still refused by `checkReturnAmount`. Code: `src/components/form/PersonPicker.js`; rule `openPeopleFor` in `src/domain/people.js`. From a person's page the person stays fixed; a long name wraps.
+4. **What for?** ("e.g. groceries", "e.g. salary", or optional for people), with past purposes as chips; picking one can fill an empty category.
+5. **More details (N added) ›**, the last row of card 2 (a small green badge counts what is filled). Tap to open its rows inside the same card; each has a green icon in a soft mint circle: **Paid to / Received from** (Spent and Received only; "Shop or person", past names as chips), **Bank** (Not set, your accounts, + New), **Time**, **UPI ref no.**, **Note**. It opens by itself when the name has an error. **Source** (where a detected payment came from, for example "SMS · Kotak Mahindra Bank") is not shown on the form: it is still filled in and saved as before. Code: `src/components/form/MoreDetails.js`.
 6. **Delete entry** (Edit only).
 7. A **Save bar** fixed at the bottom. It rides on top of the keyboard.
 
@@ -441,9 +459,9 @@ src/
                               ListRow, SegmentedControl, SideScrollRow, SwipeableRow, BottomSheet, ChoiceCell,
                               LineIcon, ScreenStates, UndoBar, MenuLine
     icons/                    icons.js (all outline drawings, OutlineIcon), CategoryIcon, StatusIcon, TabIcon
-    form/                     The add/edit form and its parts: TransactionForm, MoreDetailsCard, DatePill,
-                              AmountSheet, AddNameBox, CategoryIconRow, PersonPicker, SuggestionChips,
-                              DetailLine, formChoices
+    form/                     The add/edit form and its parts: TransactionForm, TopPills, TypeRow,
+                              MoreDetails, DatePill, AmountSheet, AddNameBox, CategoryIconRow, PersonPicker,
+                              SuggestionChips, formChoices
     rows/                     List rows: TransactionRow, TransactionListItem, PersonBalanceRow, AccountRow
     sections/                 Larger blocks used by one or two screens: TotalTile, TotalsLine, TodoCard,
                               SearchFilterBar, FilterSheet, MonthSelector, CategoryRing, ShopAccountCards,
@@ -650,6 +668,7 @@ Ideas not built (put on hold by the owner): CSV export; "Add" inside the payment
 | 2026-11-15 | Return by reminders: notifications at 9 AM the day before and on the day (More > Reminders), overdue lines in the Expenses to-do card (153 tests). Needs a new build: native package `expo-notifications` |
 | 2026-11-15 | Categories & templates (rename, hide, merge, delete; edit templates), the double-entry check on Save and on Review, and a Year view in Reports (schema 10, 176 tests) |
 | 2026-11-30 | Add / Edit: all six kinds from anywhere (picked design 3): Paid \| Received, then What is it? (Expense, I gave, Returned / Income, I took, Received back). Returned and Received back typed by hand offer only the people with money open, with what is left. A bank payment shows only What is it?; a shop purchase now shows its type as text. Temporary preview removed |
+| 2026-12-23 | **New Add / Edit form** (tried on a practice screen, then approved): two white cards. (1) The amount with Type, Payment mode and Date pills on one line; the Type sheet has rows with a colored icon and a short hint (Money out: Spent, Gave, Paid back / Money in: Received, Took, Got back; "Received" instead of "Income" on the form). (2) Category icons or the person (From / To for money back), What for?, and **More details (N added) ›** opening rows with icons (Paid to, Bank, Time, UPI ref no., Note). Source is no longer on the form, but a detected payment still fills it in. Shorter wording: titles Gave Money, Took Money, Got Money Back, Paid Money Back, notes like "Not spending. Adds to Money to receive.", "Payment mode" instead of "Paid by". Long text fits (names wrap, long amounts use smaller digits). Removed: the Paid \| Received switch, the separate Details and More details cards (MoreDetailsCard, DetailLine), SIDE_CHOICES and KIND_CHOICES, the practice screen and its More row. Saving, checks and data are unchanged (157 tests) |
 | 2026-12-22 | Shops kept apart: the shop strips left the Expenses tab, and shop items and payments left the Expenses list and History (each shop's Statement under More > Shop accounts is its history; a Reports day view still lists them). Spent still counts items taken, with a line "Includes ₹X from shops" under the Expenses list. History search hint now "Search by name or purpose". Removed the unused `ShopAccountRow` (155 tests) |
 | 2026-12-22 | Calm motion, visual only: cards fade in and rise as they appear, buttons, chips and total tiles shrink slightly while held, bottom sheets slide up over a fading background; all follow the phone's "Remove animations" setting. Uses the installed Reanimated (no new package). Tab bar keeps its soft fade (picked) |
 | 2026-12-22 | One design system on every screen, visual only (no change to what anything does): shared text roles, tap feedback, control sizes and screen layout in `src/constants/theme.js`; about 100 copied text styles now use them; buttons, the Filters sheet labels, empty-state titles and to-do lines made consistent; the 12 text symbols (› ▾ ▴ ▸ ⌃ ⓘ ✎) are now SVG line icons (new `Chevron`, `ICONS.info`); one label column on Add / Edit; switch off color set (155 tests) |

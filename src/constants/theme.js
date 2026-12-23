@@ -129,8 +129,6 @@ export const size = {
   field: 48,
   // Chips and small pills.
   chip: 36,
-  // The label column on Add / Edit ("What for?", "Payment").
-  labelColumn: 130,
   // Line icons: small carets, chevrons on rows, the info icon.
   iconSmall: 14,
   icon: 16,

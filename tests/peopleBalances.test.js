@@ -6,7 +6,7 @@ import { LATEST_VERSION, MIGRATIONS, migrateDbIfNeeded } from '../src/db/migrati
 import { getDailyTotals, getDashboardData, getMonthlyReport } from '../src/db/reports.js';
 import { createTransaction, listTransactions } from '../src/db/transactions.js';
 import { balanceParts, balanceStatus, openPeopleFor, personLists, returnTypeFor } from '../src/domain/people.js';
-import { KIND_CHOICES, typePickerFor } from '../src/components/form/formChoices.js';
+import { titleFor, typeGroupsFor, typeLabel, typeNote, typePickerFor } from '../src/components/form/formChoices.js';
 import { ACTIVITIES, activityFor, categoryIdForSave, pickableCategories } from '../src/domain/transactionForm.js';
 import { validateTransactionForm } from '../src/domain/validation.js';
 import { createTestDatabase, wrapDatabase } from './helpers/testDatabase.js';
@@ -224,7 +224,7 @@ test('repayments, Loans category handling and balance wording', async () => {
   assert.equal(categoryIdForSave({ loanType: 'lent', categoryId: 3 }, categories), loansId);
   assert.equal(categoryIdForSave({ loanType: null, categoryId: 3 }, categories), 3);
 
-  // "What is it?" answers map to direction + loan type, all six kinds.
+  // Type answers map to direction + loan type, all six kinds.
   assert.equal(activityFor({ direction: 'debit', loanType: null }).key, 'paid');
   assert.equal(activityFor({ direction: 'credit', loanType: null }).key, 'received');
   assert.equal(activityFor({ direction: 'debit', loanType: 'lent' }).key, 'gave');
@@ -278,21 +278,57 @@ test('day by day: spent, received, given and taken add up per day; returns are l
   }
 });
 
-test('the form offers all six kinds; each choice fits its side', () => {
-  for (const [direction, kinds] of Object.entries(KIND_CHOICES)) {
-    assert.equal(kinds.length, 3);
-    for (const kind of kinds) {
-      assert.equal(ACTIVITIES.find((activity) => activity.key === kind.value).direction, direction, kind.label);
+const typeNames = (groups) => groups.flatMap((group) => group.choices.map((choice) => choice.label));
+
+test('the Type sheet offers all six types, money out first; each fits its side', () => {
+  assert.equal(typePickerFor({}), 'all', 'typed by hand: any type');
+  const groups = typeGroupsFor(typePickerFor({}), 'debit');
+  assert.deepEqual(
+    groups.map((group) => group.title),
+    ['Money out', 'Money in'],
+  );
+  const directions = ['debit', 'credit'];
+  groups.forEach((group, index) => {
+    for (const choice of group.choices) {
+      assert.equal(ACTIVITIES.find((activity) => activity.key === choice.value).direction, directions[index]);
+    }
+  });
+  assert.deepEqual(typeNames(groups), ['Spent', 'Gave', 'Paid back', 'Received', 'Took', 'Got back']);
+  // Every choice has a short hint, and the pill shows the same name.
+  for (const group of groups) {
+    for (const choice of group.choices) {
+      assert.ok(choice.hint);
+      assert.equal(typeLabel(choice.value), choice.label);
     }
   }
-  const values = [...KIND_CHOICES.debit, ...KIND_CHOICES.credit].map((kind) => kind.value);
-  assert.deepEqual(values, ['paid', 'gave', 'returned', 'received', 'took', 'back']);
+});
 
-  assert.equal(typePickerFor({}), 'all', 'typed by hand: Paid | Received and the kind');
-  assert.equal(typePickerFor({ lockSide: true }), 'kind', 'a bank payment: only the kind');
-  assert.equal(typePickerFor({ lockPerson: true }), 'none', "money back from a person's page");
+test('the Type sheet: a bank payment offers only its own side; a fixed type offers nothing', () => {
+  const bank = typePickerFor({ lockSide: true });
+  assert.equal(bank, 'kind');
+  assert.deepEqual(typeNames(typeGroupsFor(bank, 'debit')), ['Spent', 'Gave', 'Paid back']);
+  assert.deepEqual(typeNames(typeGroupsFor(bank, 'credit')), ['Received', 'Took', 'Got back']);
+  // Money back from a person's page, and shop entries.
+  assert.equal(typePickerFor({ lockPerson: true }), 'none');
   assert.equal(typePickerFor({ shopEntry: 'purchase' }), 'none');
   assert.equal(typePickerFor({ shopEntry: 'payment', lockSide: true }), 'none');
+  assert.deepEqual(typeGroupsFor('none', 'credit'), []);
+});
+
+test('the form: short titles and notes for money given, taken and back, with no loan words', () => {
+  const loanTypes = ['lent', 'borrowed', 'lent_repaid', 'borrowed_repaid'];
+  const titles = loanTypes.map((loanType) => titleFor({ loanType }, 'add'));
+  assert.deepEqual(titles, ['Gave Money', 'Took Money', 'Got Money Back', 'Paid Money Back']);
+  assert.equal(titleFor({ direction: 'debit' }, 'add'), 'Add Expense');
+  assert.equal(titleFor({ direction: 'credit' }, 'edit'), 'Edit Income');
+  assert.equal(titleFor({ shopEntry: 'payment' }, 'add'), 'Shop Payment');
+  const notes = loanTypes.map(typeNote);
+  const hints = typeGroupsFor('all', 'debit').flatMap((group) => group.choices.map((choice) => choice.hint));
+  for (const text of [...titles, ...notes, ...hints]) {
+    assert.ok(text);
+    // Whole words only: "Lowers" is fine, "owe" is not.
+    assert.doesNotMatch(text, /\b(loan|lend|borrow|owe|repay)/i);
+  }
 });
 
 test('money back offers only the people with money open on that side', () => {
