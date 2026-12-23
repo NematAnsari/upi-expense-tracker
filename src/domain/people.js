@@ -171,14 +171,27 @@ export function leftText(netPaise) {
 }
 
 /**
+ * How much has come back on a person's main side: the open amount's side, or
+ * for a settled person the bigger one. gave: money given (back = received
+ * back); otherwise money taken (back = returned). share: back / total, 0 to 1.
+ * The Given & Taken bar and the person page ring both use it, so they agree.
+ */
+export function backShare(balance) {
+  const gave =
+    balance.status === 'toReceive' || (balance.status !== 'toReturn' && balance.givenPaise >= balance.takenPaise);
+  const total = gave ? balance.givenPaise : balance.takenPaise;
+  const back = gave ? balance.receivedBackPaise : balance.returnedPaise;
+  return { gave, total, back, share: total > 0 ? Math.min(back / total, 1) : 0 };
+}
+
+/**
  * The person page's totals and Summary. The side shown is the open amount's
- * side; for a settled person, the bigger one.
+ * side; for a settled person, the bigger one (see backShare).
  * pair: two totals side by side ("Total given | Received back" or "Total taken | Returned").
  * share: how much came back, 0 to 1. firstAt, lastBackAt: dates. count: entries.
  */
 export function personSummary(balance, entries) {
-  const gave =
-    balance.status === 'toReceive' || (balance.status !== 'toReturn' && balance.givenPaise >= balance.takenPaise);
+  const { gave, total, back, share } = backShare(balance);
   const pair = gave
     ? [
         { label: 'Total given', paise: balance.givenPaise, direction: 'debit' },
@@ -188,30 +201,18 @@ export function personSummary(balance, entries) {
         { label: 'Total taken', paise: balance.takenPaise, direction: 'credit' },
         { label: 'Returned', paise: balance.returnedPaise, direction: 'debit' },
       ];
-  const total = pair[0].paise;
-  const back = pair[1].paise;
   const backType = gave ? 'lent_repaid' : 'borrowed_repaid';
   const times = entries.map((entry) => entry.occurredAt);
   const backTimes = entries.filter((entry) => entry.loanType === backType).map((entry) => entry.occurredAt);
   return {
     pair,
-    share: total > 0 ? Math.min(back / total, 1) : 0,
+    share,
     back,
     total,
     firstAt: times.length > 0 ? Math.min(...times) : null,
     lastBackAt: backTimes.length > 0 ? Math.max(...backTimes) : null,
     count: entries.length,
   };
-}
-
-/** The non-zero totals as lines. label: on the person page. short: in the list ("Gave ₹59,000"). */
-export function balanceParts(person) {
-  return [
-    { label: 'Total given', short: 'Gave', paise: person.givenPaise, direction: 'debit' },
-    { label: 'Received back', short: 'Got back', paise: person.receivedBackPaise, direction: 'credit' },
-    { label: 'Total taken', short: 'Took', paise: person.takenPaise, direction: 'credit' },
-    { label: 'Returned', short: 'Returned', paise: person.returnedPaise, direction: 'debit' },
-  ].filter((part) => part.paise > 0);
 }
 
 /**

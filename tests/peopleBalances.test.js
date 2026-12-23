@@ -5,7 +5,7 @@ import { listCategories } from '../src/db/categories.js';
 import { LATEST_VERSION, MIGRATIONS, migrateDbIfNeeded } from '../src/db/migrations.js';
 import { getDailyTotals, getDashboardData, getMonthlyReport } from '../src/db/reports.js';
 import { createTransaction, listTransactions } from '../src/db/transactions.js';
-import { balanceParts, balanceStatus, openPeopleFor, personLists, returnTypeFor } from '../src/domain/people.js';
+import { balanceStatus, openPeopleFor, personLists, returnTypeFor } from '../src/domain/people.js';
 import { titleFor, typeGroupsFor, typeLabel, typeNote, typePickerFor } from '../src/components/form/formChoices.js';
 import { ACTIVITIES, activityFor, categoryIdForSave, pickableCategories } from '../src/domain/transactionForm.js';
 import { validateTransactionForm } from '../src/domain/validation.js';
@@ -161,10 +161,6 @@ test('per-person totals and the remaining-amount check for money back', async ()
   assert.deepEqual(
     [rahul.givenPaise, rahul.receivedBackPaise, rahul.takenPaise, rahul.returnedPaise, rahul.amountPaise],
     [500000, 200000, 0, 0, 300000],
-  );
-  assert.deepEqual(
-    balanceParts(rahul).map((part) => part.label),
-    ['Total given', 'Received back'],
   );
 
   // Given & Taken tab lists: an open amount decides; settled people go where they had entries.

@@ -18,7 +18,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { Chip } from '../components/basics/Chip';
 import { SegmentedControl } from '../components/basics/SegmentedControl';
 import { SideScrollRow } from '../components/basics/SideScrollRow';
-import { FilterButton } from '../components/sections/SearchFilterBar';
+import { FilterButton } from '../components/sections/FilterButton';
 import {
   amountGroup,
   ChoiceCard,

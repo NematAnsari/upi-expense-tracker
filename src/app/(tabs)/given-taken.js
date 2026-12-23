@@ -1,38 +1,37 @@
-// Given & Taken tab: the two totals, then people in "Given (n)" and "Taken (n)" tabs.
-// Kept apart from the Expenses tab: none of this is spending or income.
+// Given & Taken tab: the dark green card (to receive, to return, today's lines,
+// Gave money / Took money), Given / Taken chips with round Search and Filters
+// buttons, then people with money open (the amount left and a round ↩ button to
+// record money back) and settled people in their own card. Tap a person for
+// every detail. Kept apart from the Expenses tab: none of this is spending or income.
 
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card } from '../../components/basics/Card';
-import { ICONS } from '../../components/icons/icons';
-import { PersonBalanceRow } from '../../components/rows/PersonBalanceRow';
-import { SegmentedControl } from '../../components/basics/SegmentedControl';
+import { Chip } from '../../components/basics/Chip';
+import { RoundIconButton } from '../../components/basics/RoundIconButton';
 import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
-import { SearchFilterBar } from '../../components/sections/SearchFilterBar';
+import { SideScrollRow } from '../../components/basics/SideScrollRow';
+import { TextField } from '../../components/basics/TextField';
+import { OpenPersonRow, SettledPersonRow } from '../../components/rows/PersonRows';
+import { ICONS } from '../../components/icons/icons';
+import { HeroCard } from '../../components/sections/HeroCard';
 import { amountGroup, pickOneGroup, SideFilterSheet } from '../../components/sections/SideFilterSheet';
-import { SwipeableRow } from '../../components/basics/SwipeableRow';
-import { TotalTile } from '../../components/sections/TotalTile';
 import { colors, layout, spacing, type } from '../../constants/theme';
+import { getPeopleBalances } from '../../db/people';
 import { amountBounds, inAmountBounds, isAmountOn, NO_AMOUNT } from '../../domain/amountFilter';
-import {
-  BALANCE_TEXT,
-  PEOPLE_SHOW,
-  PEOPLE_SORTS,
-  personLists,
-  returnTypeFor,
-  filterPeople,
-  sortPeople,
-} from '../../domain/people';
+import { filterPeople, PEOPLE_SHOW, PEOPLE_SORTS, personLists, returnTypeFor, sortPeople } from '../../domain/people';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
 import { formatINR } from '../../utils/money';
 import { plural } from '../../utils/text';
-import { getPeopleBalances } from '../../db/people';
+
+// Below this many people the list fits on a screen, so no search button is shown.
+const SEARCH_FROM = 6;
 
 const TABS = {
-  given: { label: 'Given', empty: 'Tap + above when you give money.' },
-  taken: { label: 'Taken', empty: 'Tap + above when you take money.' },
+  given: { label: 'Given', empty: 'Tap Gave money above when you give money to someone.' },
+  taken: { label: 'Taken', empty: 'Tap Took money above when you take money from someone.' },
 };
 
 // Icons for the Filters sheet choices.
@@ -41,9 +40,18 @@ const SORT_ICONS = { latest: ICONS.latest, largest: ICONS.largest, oldest: ICONS
 const SHOW_CHOICES = PEOPLE_SHOW.map((option) => ({ ...option, draw: SHOW_ICONS[option.value] }));
 const SORT_CHOICES = PEOPLE_SORTS.map((option) => ({ ...option, draw: SORT_ICONS[option.value] }));
 
-/** The tiles' last line: "Given today ₹500.00" or "Nothing today". */
+/** The card's last line: "Given today ₹500.00" or "Nothing today". */
 function todayText(what, paise) {
   return paise > 0 ? `${what} today ${formatINR(paise)}` : 'Nothing today';
+}
+
+/** The card's top line: "8 people · 5 open", "3 people · all settled" or "Nobody yet". */
+function peopleText(people) {
+  if (people.length === 0) {
+    return 'Nobody yet';
+  }
+  const open = people.filter((person) => person.status !== 'settled').length;
+  return `${plural(people.length, 'person', 'people')} · ${open > 0 ? `${open} open` : 'all settled'}`;
 }
 
 export default function GivenTakenScreen() {
@@ -51,6 +59,7 @@ export default function GivenTakenScreen() {
   const router = useRouter();
   const [tab, setTab] = useState('given');
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [showFilter, setShowFilter] = useState('all');
   const [sort, setSort] = useState('latest');
   const [amount, setAmount] = useState(NO_AMOUNT);
@@ -58,16 +67,20 @@ export default function GivenTakenScreen() {
   const loader = useCallback(() => getPeopleBalances(db), [db]);
   const { data, error, reload } = useFocusQuery(loader);
 
-  function openPerson(balance) {
-    router.push({ pathname: '/person/[name]', params: { name: balance.person } });
-  }
+  const openPerson = useCallback(
+    (balance) => router.push({ pathname: '/person/[name]', params: { name: balance.person } }),
+    [router],
+  );
   const openNewEntry = (loanType) => router.push({ pathname: '/transaction/new', params: { loanType } });
   // Same as the person page's main button: name and remaining amount filled in.
-  const recordReturn = (balance) =>
-    router.push({
-      pathname: '/transaction/new',
-      params: { loanType: returnTypeFor(balance.status), person: balance.person, amountPaise: balance.amountPaise },
-    });
+  const recordReturn = useCallback(
+    (balance) =>
+      router.push({
+        pathname: '/transaction/new',
+        params: { loanType: returnTypeFor(balance.status), person: balance.person, amountPaise: balance.amountPaise },
+      }),
+    [router],
+  );
 
   function clearSheet() {
     setShowFilter('all');
@@ -96,11 +109,11 @@ export default function GivenTakenScreen() {
     ),
     sort,
   );
+  const openPeople = shownPeople.filter((balance) => balance.status !== 'settled');
+  const settledPeople = shownPeople.filter((balance) => balance.status === 'settled');
   const filterCount = (showFilter === 'all' ? 0 : 1) + (sort === 'latest' ? 0 : 1) + (isAmountOn(amount) ? 1 : 0);
-  const tabOptions = Object.entries(TABS).map(([value, { label }]) => ({
-    value,
-    label: `${label} (${peopleInTab(value).length})`,
-  }));
+  const canSearch = tabPeople.length >= SEARCH_FROM || Boolean(search.trim());
+  const showSearch = canSearch && (searchOpen || Boolean(search.trim()));
 
   function renderList() {
     if (tabPeople.length === 0) {
@@ -140,68 +153,108 @@ export default function GivenTakenScreen() {
       );
     }
     return (
-      <Card>
-        {shownPeople.map((balance, index) => (
-          <View key={balance.person.toLowerCase()} style={index > 0 && styles.divider}>
-            <SwipeableRow
-              leftAction={
-                balance.status === 'settled'
-                  ? null
-                  : {
-                      // Money coming back to you, or money you pay back.
-                      label: balance.status === 'toReceive' ? 'Got back' : 'Paid back',
-                      color: colors.people,
-                      onPress: () => recordReturn(balance),
-                    }
-              }
-            >
-              <PersonBalanceRow person={balance} onPress={openPerson} />
-            </SwipeableRow>
+      <>
+        {openPeople.length > 0 ? (
+          <Card style={styles.list}>
+            {openPeople.map((balance, index) => (
+              <View key={balance.person.toLowerCase()} style={index > 0 && styles.divider}>
+                <OpenPersonRow person={balance} onPress={openPerson} onMoneyBack={recordReturn} />
+              </View>
+            ))}
+          </Card>
+        ) : null}
+        {settledPeople.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>Settled</Text>
+            <Card style={styles.list}>
+              {settledPeople.map((balance, index) => (
+                <View key={balance.person.toLowerCase()} style={index > 0 && styles.divider}>
+                  <SettledPersonRow person={balance} onPress={openPerson} />
+                </View>
+              ))}
+            </Card>
           </View>
-        ))}
-      </Card>
+        ) : null}
+      </>
     );
   }
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={styles.totals}>
-        <TotalTile
-          label={BALANCE_TEXT.toReceive}
-          paise={data.toReceivePaise}
-          direction="credit"
-          action="Add money I gave"
-          zeroText="Nothing to receive"
-          subText={todayText('Given', data.givenTodayPaise)}
-          onPress={() => openNewEntry('lent')}
-        />
-        <TotalTile
-          label={BALANCE_TEXT.toReturn}
-          paise={data.toReturnPaise}
-          direction="debit"
-          action="Add money I took"
-          zeroText="Nothing to return"
-          subText={todayText('Taken', data.takenTodayPaise)}
-          onPress={() => openNewEntry('borrowed')}
-        />
-      </View>
+      <HeroCard
+        title={peopleText(data.people)}
+        halves={[
+          {
+            label: 'To receive',
+            way: 'in',
+            paise: data.toReceivePaise,
+            sub: todayText('Given', data.givenTodayPaise),
+          },
+          {
+            label: 'To return',
+            way: 'out',
+            paise: data.toReturnPaise,
+            sub: todayText('Taken', data.takenTodayPaise),
+          },
+        ]}
+        buttons={[
+          { label: 'Gave money', spokenLabel: 'Add money I gave', onPress: () => openNewEntry('lent') },
+          { label: 'Took money', spokenLabel: 'Add money I took', onPress: () => openNewEntry('borrowed') },
+        ]}
+      />
 
       {data.people.length === 0 ? (
         <EmptyState
           title="Nothing recorded yet"
-          message="Tap + on a box above when you give money to someone or take money from them."
+          message="Tap Gave money or Took money above when you give money to someone or take money from them."
         />
       ) : (
         <>
-          <SegmentedControl options={tabOptions} value={tab} onChange={setTab} />
-          <SearchFilterBar
-            itemCount={tabPeople.length}
-            search={search}
-            onSearch={setSearch}
-            placeholder="Search people by name"
-            filterCount={filterCount}
-            onOpenFilters={() => setFiltersOpen(true)}
-          />
+          <View style={styles.toolbar}>
+            <View style={styles.tabs}>
+              <SideScrollRow>
+                {Object.entries(TABS).map(([value, { label }]) => (
+                  <Chip
+                    key={value}
+                    label={`${label} ${peopleInTab(value).length}`}
+                    selected={tab === value}
+                    onPress={() => setTab(value)}
+                  />
+                ))}
+              </SideScrollRow>
+            </View>
+            {canSearch ? (
+              <RoundIconButton
+                draw={ICONS.search}
+                spokenLabel={showSearch ? 'Hide search' : 'Search people'}
+                on={showSearch}
+                onPress={() => {
+                  if (showSearch) {
+                    setSearch('');
+                  }
+                  setSearchOpen(!showSearch);
+                }}
+              />
+            ) : null}
+            <RoundIconButton
+              draw={ICONS.filter}
+              spokenLabel={filterCount > 0 ? `Filters, ${filterCount} on` : 'Filters'}
+              on={filterCount > 0}
+              count={filterCount}
+              onPress={() => setFiltersOpen(true)}
+            />
+          </View>
+          {showSearch ? (
+            <TextField
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search people by name"
+              returnKeyType="search"
+              autoCorrect={false}
+              autoFocus={!search}
+              accessibilityLabel="Search people by name"
+            />
+          ) : null}
           <SideFilterSheet
             visible={filtersOpen}
             onClose={() => setFiltersOpen(false)}
@@ -230,9 +283,6 @@ export default function GivenTakenScreen() {
             }
           />
           {renderList()}
-          {shownPeople.some((balance) => balance.status !== 'settled') ? (
-            <Text style={styles.hint}>Swipe right to record money back.</Text>
-          ) : null}
         </>
       )}
     </ScrollView>
@@ -242,7 +292,10 @@ export default function GivenTakenScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: layout.screen,
-  totals: { flexDirection: 'row', gap: spacing.md },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  tabs: { flex: 1 },
+  list: { paddingVertical: spacing.xs },
+  section: { gap: spacing.sm },
+  sectionLabel: { ...type.sectionLabel, textTransform: 'uppercase', letterSpacing: 0.5, paddingHorizontal: spacing.xs },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  hint: type.hint,
 });

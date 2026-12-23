@@ -4,6 +4,7 @@ import { listCategories } from '../src/db/categories.js';
 
 import { createTransaction, listTransactions } from '../src/db/transactions.js';
 import {
+  backShare,
   remainingText,
   findSimilarPeople,
   personSummary,
@@ -268,4 +269,35 @@ test('rename moves all money given and taken entries, and can combine two people
   const expense = (await listTransactions(db, { kind: 'paid' }))[0];
   assert.equal(expense.merchant, 'Rahul', 'expenses keep their name');
   await assert.rejects(() => renamePerson(db, 'Rahul Kumar', '   '), /Enter a name/);
+});
+
+test('backShare: how much came back on the open side, or the bigger side once settled', () => {
+  const person = (status, givenPaise, receivedBackPaise, takenPaise, returnedPaise) => ({
+    status,
+    givenPaise,
+    receivedBackPaise,
+    takenPaise,
+    returnedPaise,
+  });
+  assert.deepEqual(backShare(person('toReceive', 5900000, 200000, 0, 0)), {
+    gave: true,
+    total: 5900000,
+    back: 200000,
+    share: 200000 / 5900000,
+  });
+  // Nothing back yet.
+  assert.equal(backShare(person('toReceive', 100000, 0, 0, 0)).share, 0);
+  // Money taken: back is what was returned.
+  assert.deepEqual(backShare(person('toReturn', 0, 0, 100000, 25000)), {
+    gave: false,
+    total: 100000,
+    back: 25000,
+    share: 0.25,
+  });
+  // Settled: the bigger side, all of it back.
+  const settled = backShare(person('settled', 50000, 50000, 20000, 20000));
+  assert.equal(settled.gave, true);
+  assert.equal(settled.share, 1);
+  // Never more than all of it.
+  assert.equal(backShare(person('toReceive', 10000, 15000, 0, 0)).share, 1);
 });

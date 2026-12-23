@@ -7,20 +7,21 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { Chip } from '../../components/basics/Chip';
+import { RoundIconButton } from '../../components/basics/RoundIconButton';
 import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
 import { SideScrollRow } from '../../components/basics/SideScrollRow';
 import { TextField } from '../../components/basics/TextField';
 import { TextLink } from '../../components/basics/TextLink';
-import { ICONS, OutlineIcon } from '../../components/icons/icons';
+import { ICONS } from '../../components/icons/icons';
 import { TransactionListItem } from '../../components/rows/TransactionListItem';
 import { HeroCard } from '../../components/sections/HeroCard';
 import { MonthSelector } from '../../components/sections/MonthSelector';
 import { amountGroup, paymentGroups, pickOneGroup, SideFilterSheet } from '../../components/sections/SideFilterSheet';
 import { TodoPills } from '../../components/sections/TodoPills';
 import { TotalsLine } from '../../components/sections/TotalsLine';
-import { colors, fontSize, opacity, radius, spacing, type } from '../../constants/theme';
+import { colors, fontSize, radius, spacing, type } from '../../constants/theme';
 import { listAccounts } from '../../db/accounts';
 import { countTransactions, getLastBackupAt } from '../../db/backup';
 import { listCategories } from '../../db/categories';
@@ -59,29 +60,15 @@ const TABS = {
   received: { label: 'Received', direction: 'credit' },
 };
 
+/** The card's last line in the current month: "Today ₹200.00" or "Nothing today". */
+function todayText(paise) {
+  return paise > 0 ? `Today ${formatINR(paise)}` : 'Nothing today';
+}
+
 const SORTS = [
   { value: 'latest', label: 'Latest first', draw: ICONS.latest },
   { value: 'largest', label: 'Largest first', draw: ICONS.largest },
 ];
-
-/** A round white icon button (search, filters). on: green, with a small count. */
-function IconButton({ draw, spokenLabel, on, count, onPress }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={spokenLabel}
-      onPress={onPress}
-      style={({ pressed }) => [styles.iconButton, on && styles.iconButtonOn, pressed && styles.pressed]}
-    >
-      <OutlineIcon draw={draw} color={on ? colors.primary : colors.text} size={18} strokeWidth={1.9} />
-      {count > 0 ? (
-        <View style={styles.dot}>
-          <Text style={styles.dotText}>{count}</Text>
-        </View>
-      ) : null}
-    </Pressable>
-  );
-}
 
 export default function ExpensesScreen() {
   const db = useSQLiteContext();
@@ -185,6 +172,7 @@ export default function ExpensesScreen() {
   const sheetCount = filterCount + (sort === 'latest' ? 0 : 1);
 
   const monthName = formatMonthLabel(monthKey);
+  const entryCount = data ? data.monthTotals.count + data.receivedTotals.count : 0;
 
   function renderEmpty() {
     if (!data) {
@@ -308,13 +296,25 @@ export default function ExpensesScreen() {
       {data ? (
         <>
           <HeroCard
-            title={monthName}
-            spent={data.monthTotals}
-            received={data.receivedTotals}
-            todaySpent={data.isThisMonth ? data.todayTotals.totalPaise : null}
-            todayReceived={data.isThisMonth ? data.todayReceived.totalPaise : null}
-            onAddExpense={() => openNewEntry({})}
-            onAddIncome={() => openNewEntry({ direction: 'credit' })}
+            title={entryCount > 0 ? `${monthName} · ${plural(entryCount, 'entry', 'entries')}` : monthName}
+            halves={[
+              {
+                label: 'Spent',
+                way: 'out',
+                paise: data.monthTotals.totalPaise,
+                sub: data.isThisMonth ? todayText(data.todayTotals.totalPaise) : null,
+              },
+              {
+                label: 'Received',
+                way: 'in',
+                paise: data.receivedTotals.totalPaise,
+                sub: data.isThisMonth ? todayText(data.todayReceived.totalPaise) : null,
+              },
+            ]}
+            buttons={[
+              { label: 'Expense', spokenLabel: 'Add expense', onPress: () => openNewEntry({}) },
+              { label: 'Income', spokenLabel: 'Add income', onPress: () => openNewEntry({ direction: 'credit' }) },
+            ]}
           />
           <TodoPills items={todos} />
 
@@ -334,7 +334,7 @@ export default function ExpensesScreen() {
                   </SideScrollRow>
                 </View>
                 {canSearch ? (
-                  <IconButton
+                  <RoundIconButton
                     draw={ICONS.search}
                     spokenLabel={showSearch ? 'Hide search' : 'Search'}
                     on={showSearch}
@@ -346,7 +346,7 @@ export default function ExpensesScreen() {
                     }}
                   />
                 ) : null}
-                <IconButton
+                <RoundIconButton
                   draw={ICONS.filter}
                   spokenLabel={sheetCount > 0 ? `Filters, ${sheetCount} on` : 'Filters'}
                   on={sheetCount > 0}
@@ -434,37 +434,12 @@ export default function ExpensesScreen() {
 }
 
 const styles = StyleSheet.create({
-  pressed: { opacity: opacity.pressed },
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, paddingBottom: spacing.xl },
   header: { gap: spacing.lg, marginBottom: spacing.xs },
   footer: { gap: spacing.lg, marginTop: spacing.lg },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   tabs: { flex: 1 },
-  iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  iconButtonOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  dot: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-  },
-  dotText: { fontSize: fontSize.xs, fontWeight: '700', color: colors.onPrimary },
   dayHeader: {
     flexDirection: 'row',
     alignItems: 'center',
