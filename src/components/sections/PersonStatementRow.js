@@ -1,9 +1,8 @@
 // The statement table on a person's screen: a header row, then one row per
-// entry with what was left after it. Swipe right to edit, left to delete.
+// entry with what was left after it. Tap to edit, long-press to delete.
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Amount } from '../basics/Amount';
-import { editDeleteActions, SwipeableRow } from '../basics/SwipeableRow';
 import { colors, fontSize, opacity, spacing, type } from '../../constants/theme';
 import { LOAN_TYPES } from '../../domain/entryTypes';
 import { formatShortDate } from '../../utils/dates';
@@ -25,28 +24,26 @@ export function PersonStatementHeader() {
 export function PersonStatementRow({ entry, remainingText, last = false, onEdit, onDelete }) {
   const type = LOAN_TYPES[entry.loanType];
   return (
-    <SwipeableRow {...editDeleteActions(onEdit, onDelete)}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${formatShortDate(entry.occurredAt)}, ${type.label}, ${remainingText}`}
-        accessibilityHint="Opens the entry to edit. Long press to delete."
-        onPress={onEdit}
-        onLongPress={onDelete}
-        style={({ pressed }) => [styles.tableRow, last && styles.lastRow, pressed && styles.pressed]}
-      >
-        <Text style={[styles.td, styles.colDate]}>{formatShortDate(entry.occurredAt)}</Text>
-        <View style={styles.flex}>
-          <Text style={styles.td}>{type.label}</Text>
-          {entry.purpose ? <Text style={styles.muted}>{entry.purpose}</Text> : null}
-          <Text style={styles.remainingText} numberOfLines={1}>
-            {`→ ${remainingText}`}
-          </Text>
-        </View>
-        <View style={styles.colAmount}>
-          <Amount paise={entry.amountPaise} direction={entry.direction} showSign size="sm" />
-        </View>
-      </Pressable>
-    </SwipeableRow>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${formatShortDate(entry.occurredAt)}, ${type.label}, ${remainingText}`}
+      accessibilityHint="Opens the entry to edit. Long press to delete."
+      onPress={onEdit}
+      onLongPress={onDelete}
+      style={({ pressed }) => [styles.tableRow, last && styles.lastRow, pressed && styles.pressed]}
+    >
+      <Text style={[styles.td, styles.colDate]}>{formatShortDate(entry.occurredAt)}</Text>
+      <View style={styles.flex}>
+        <Text style={styles.td}>{type.label}</Text>
+        {entry.purpose ? <Text style={styles.muted}>{entry.purpose}</Text> : null}
+        <Text style={styles.remainingText} numberOfLines={1}>
+          {`→ ${remainingText}`}
+        </Text>
+      </View>
+      <View style={styles.colAmount}>
+        <Amount paise={entry.amountPaise} direction={entry.direction} showSign size="sm" />
+      </View>
+    </Pressable>
   );
 }
 

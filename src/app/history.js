@@ -1,10 +1,10 @@
 // History: every expense and income entry, with search, All / Paid / Received
-// tabs and filters, in one white card like Expenses. Swipe a row right (or
-// tap it) to edit, swipe left (or long-press) to delete.
-// Filters opens a sheet: sort order (newest / oldest), missing purpose, all
-// months, then category, payment method and bank account as icons, then the
-// amount (quick ranges or your own Min / Max). While all
-// months is on, an "All months ✕" chip turns it off.
+// tabs and filters, in one white card like Expenses. Tap a row to edit,
+// long-press to delete.
+// Filters opens the side menu sheet: Sort (newest / oldest), Show (missing
+// purpose, all months), Category, Mode, Bank and Amount (ranges or your own
+// Min / Max). No counts on the choices: History filters in the database. While
+// all months is on, an "All months ✕" chip turns it off.
 // Amounts: red paid, green received.
 // Shop account entries are not listed; each shop has its own page (More → Shop accounts).
 // Money given and taken is not listed here; each person's page has its history.
@@ -18,15 +18,14 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { Chip } from '../components/basics/Chip';
 import { SegmentedControl } from '../components/basics/SegmentedControl';
 import { SideScrollRow } from '../components/basics/SideScrollRow';
+import { FilterButton } from '../components/sections/SearchFilterBar';
 import {
-  AmountFilter,
-  ChoiceRow,
-  countFilters,
-  FilterButton,
-  FilterSheet,
-  NO_FILTERS,
-  PaymentFilters,
-} from '../components/sections/FilterSheet';
+  amountGroup,
+  ChoiceCard,
+  paymentGroups,
+  pickOneGroup,
+  SideFilterSheet,
+} from '../components/sections/SideFilterSheet';
 import { ICONS } from '../components/icons/icons';
 import { MonthSelector } from '../components/sections/MonthSelector';
 import { EmptyState, ErrorState, LoadingState } from '../components/basics/ScreenStates';
@@ -38,6 +37,7 @@ import { listAccounts } from '../db/accounts';
 import { listCategories } from '../db/categories';
 import { listTransactions } from '../db/transactions';
 import { amountBounds, isAmountOn, NO_AMOUNT } from '../domain/amountFilter';
+import { countFilters, NO_FILTERS } from '../domain/filterCounts';
 import { groupRepeats } from '../domain/repeats';
 import { pickableCategories } from '../domain/transactionForm';
 import { useDeleteTransaction } from '../hooks/useDeleteTransaction';
@@ -54,8 +54,8 @@ const KIND_TABS = [
 
 // listTransactions `sort`: by date, newest or oldest first.
 const SORTS = [
-  { value: 'desc', label: 'Newest', draw: ICONS.latest },
-  { value: 'asc', label: 'Oldest', draw: ICONS.oldest },
+  { value: 'desc', label: 'Newest first', draw: ICONS.latest },
+  { value: 'asc', label: 'Oldest first', draw: ICONS.oldest },
 ];
 
 export default function HistoryScreen() {
@@ -193,6 +193,7 @@ export default function HistoryScreen() {
     if (hasFilters) {
       return (
         <EmptyState
+          art="search"
           title="No matching entries"
           message="Try a different search or filter."
           actionLabel="Clear filters"
@@ -249,29 +250,56 @@ export default function HistoryScreen() {
       </View>
 
       {data ? (
-        <FilterSheet
+        <SideFilterSheet
           visible={filtersOpen}
           onClose={() => setFiltersOpen(false)}
           onClear={clearSheet}
-          showLabel={`Show ${plural(transactionCount, 'entry', 'entries')}`}
-        >
-          <ChoiceRow label="Sort by" choices={SORTS} value={sort} onSelect={setSort} />
-          <SideScrollRow>
-            <Chip
-              label="Missing purpose"
-              selected={missingPurpose}
-              onPress={() => setMissingPurpose(!missingPurpose)}
-            />
-            <Chip label="All months" selected={allMonths} onPress={toggleAllMonths} />
-          </SideScrollRow>
-          <PaymentFilters
-            filters={paymentFilters}
-            onToggle={toggleFilter}
-            categories={data.categories}
-            accounts={data.accounts}
-          />
-          <AmountFilter amount={amount} onChange={setAmount} />
-        </FilterSheet>
+          startGroup="category"
+          groups={[
+            pickOneGroup({
+              key: 'sort',
+              label: 'Sort',
+              draw: ICONS.largest,
+              options: SORTS,
+              value: sort,
+              onSelect: setSort,
+            }),
+            {
+              key: 'show',
+              label: 'Show',
+              draw: ICONS.notes,
+              on: missingPurpose || allMonths,
+              choices: [
+                <ChoiceCard
+                  key="purpose"
+                  label="Missing purpose"
+                  draw={ICONS.pencil}
+                  several
+                  selected={missingPurpose}
+                  onPress={() => setMissingPurpose(!missingPurpose)}
+                />,
+                <ChoiceCard
+                  key="months"
+                  label="All months"
+                  draw={ICONS.date}
+                  several
+                  selected={allMonths}
+                  onPress={toggleAllMonths}
+                />,
+              ],
+            },
+            ...paymentGroups({
+              filters: paymentFilters,
+              onToggle: toggleFilter,
+              categories: data.categories,
+              accounts: data.accounts,
+            }),
+            amountGroup({ amount, onAmount: setAmount }),
+          ]}
+          showLabel={
+            transactionCount === 0 ? 'No entries match' : `Show ${plural(transactionCount, 'entry', 'entries')}`
+          }
+        />
       ) : null}
 
       {error ? <ErrorState onRetry={reload} /> : null}

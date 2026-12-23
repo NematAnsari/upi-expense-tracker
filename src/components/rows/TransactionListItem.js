@@ -7,56 +7,38 @@ import { formatShortDate, formatTime } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
 import { Amount } from '../basics/Amount';
 import { CountPill } from '../basics/CountPill';
-import { editDeleteActions, SwipeableRow } from '../basics/SwipeableRow';
 import { CategoryIcon } from '../icons/CategoryIcon';
 import { TransactionRow } from './TransactionRow';
 
-/**
- * One entry on its own. Swipe right to edit, left to delete; tap to edit and
- * long-press to delete also work (screen readers use those). onDelete should confirm.
- */
+/** One entry on its own. Tap to edit, long-press to delete. onDelete should confirm. */
 function SingleRow({ transaction, onEdit, onDelete }) {
   return (
-    <SwipeableRow
-      {...editDeleteActions(
-        () => onEdit(transaction),
-        () => onDelete(transaction),
-      )}
-    >
-      <TransactionRow
-        transaction={transaction}
-        onPress={() => onEdit(transaction)}
-        onLongPress={() => onDelete(transaction)}
-      />
-    </SwipeableRow>
+    <TransactionRow
+      transaction={transaction}
+      onPress={() => onEdit(transaction)}
+      onLongPress={() => onDelete(transaction)}
+    />
   );
 }
 
-/** One purchase inside an open group: time, how it was paid, amount. Swipes like any row. */
+/** One purchase inside an open group: time, how it was paid, amount. Tap to edit, long-press to delete. */
 function GroupItemRow({ transaction, onEdit, onDelete }) {
   const payment = paymentText(transaction);
   return (
-    <SwipeableRow
-      {...editDeleteActions(
-        () => onEdit(transaction),
-        () => onDelete(transaction),
-      )}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${formatTime(transaction.occurredAt)}, ${payment}, ${formatINR(transaction.amountPaise)}`}
+      accessibilityHint="Opens the transaction to edit. Long press to delete."
+      onPress={() => onEdit(transaction)}
+      onLongPress={() => onDelete(transaction)}
+      style={({ pressed }) => [styles.groupItem, pressed && styles.pressed]}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${formatTime(transaction.occurredAt)}, ${payment}, ${formatINR(transaction.amountPaise)}`}
-        accessibilityHint="Opens the transaction to edit. Long press to delete."
-        onPress={() => onEdit(transaction)}
-        onLongPress={() => onDelete(transaction)}
-        style={({ pressed }) => [styles.groupItem, pressed && styles.pressed]}
-      >
-        <Text style={styles.time}>{formatTime(transaction.occurredAt)}</Text>
-        <Text style={styles.payment} numberOfLines={1}>
-          {payment}
-        </Text>
-        <Amount paise={transaction.amountPaise} direction={transaction.direction} showSign size="sm" />
-      </Pressable>
-    </SwipeableRow>
+      <Text style={styles.time}>{formatTime(transaction.occurredAt)}</Text>
+      <Text style={styles.payment} numberOfLines={1}>
+        {payment}
+      </Text>
+      <Amount paise={transaction.amountPaise} direction={transaction.direction} showSign size="sm" />
+    </Pressable>
   );
 }
 
@@ -73,7 +55,7 @@ function sameRow(before, after) {
 
 /**
  * A row in the Expenses and History lists. group: from groupRepeats.
- * One entry is a normal swipeable row; repeat purchases are one row with a
+ * One entry is a normal row; repeat purchases are one row with a
  * count and the day's total, which opens to show each purchase:
  *   (icon) Chocolate (3)          −₹90.00
  *          Food & Dining

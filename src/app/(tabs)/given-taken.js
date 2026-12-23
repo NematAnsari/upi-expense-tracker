@@ -6,12 +6,12 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card } from '../../components/basics/Card';
-import { AmountFilter, ChoiceRow, FilterSheet } from '../../components/sections/FilterSheet';
 import { ICONS } from '../../components/icons/icons';
 import { PersonBalanceRow } from '../../components/rows/PersonBalanceRow';
 import { SegmentedControl } from '../../components/basics/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
 import { SearchFilterBar } from '../../components/sections/SearchFilterBar';
+import { amountGroup, pickOneGroup, SideFilterSheet } from '../../components/sections/SideFilterSheet';
 import { SwipeableRow } from '../../components/basics/SwipeableRow';
 import { TotalTile } from '../../components/sections/TotalTile';
 import { colors, layout, spacing, type } from '../../constants/theme';
@@ -35,7 +35,7 @@ const TABS = {
   taken: { label: 'Taken', empty: 'Tap + above when you take money.' },
 };
 
-// Icons for the Filters sheet rows.
+// Icons for the Filters sheet choices.
 const SHOW_ICONS = { all: ICONS.people, pending: ICONS.latest, settled: ICONS.settled };
 const SORT_ICONS = { latest: ICONS.latest, largest: ICONS.largest, oldest: ICONS.oldest };
 const SHOW_CHOICES = PEOPLE_SHOW.map((option) => ({ ...option, draw: SHOW_ICONS[option.value] }));
@@ -109,6 +109,7 @@ export default function GivenTakenScreen() {
     if (shownPeople.length === 0 && searchTerm) {
       return (
         <EmptyState
+          art="search"
           title="No one found"
           message={`No person matches "${search.trim()}".`}
           actionLabel="Clear search"
@@ -119,6 +120,7 @@ export default function GivenTakenScreen() {
     if (shownPeople.length === 0 && isAmountOn(amount)) {
       return (
         <EmptyState
+          art="search"
           title="No one found"
           message="No one here in this amount range."
           actionLabel="Clear amount"
@@ -129,6 +131,7 @@ export default function GivenTakenScreen() {
     if (shownPeople.length === 0) {
       return (
         <EmptyState
+          art="search"
           title="No one found"
           message={showFilter === 'pending' ? 'Everyone here is fully settled.' : 'No one here is fully settled yet.'}
           actionLabel="Show everyone"
@@ -199,16 +202,33 @@ export default function GivenTakenScreen() {
             filterCount={filterCount}
             onOpenFilters={() => setFiltersOpen(true)}
           />
-          <FilterSheet
+          <SideFilterSheet
             visible={filtersOpen}
             onClose={() => setFiltersOpen(false)}
             onClear={clearSheet}
-            showLabel={`Show ${plural(shownPeople.length, 'person', 'people')}`}
-          >
-            <ChoiceRow label="Show" choices={SHOW_CHOICES} value={showFilter} onSelect={setShowFilter} />
-            <ChoiceRow label="Sort by" choices={SORT_CHOICES} value={sort} onSelect={setSort} />
-            <AmountFilter amount={amount} onChange={setAmount} />
-          </FilterSheet>
+            groups={[
+              pickOneGroup({
+                key: 'show',
+                label: 'Show',
+                draw: ICONS.people,
+                options: SHOW_CHOICES,
+                value: showFilter,
+                onSelect: setShowFilter,
+              }),
+              pickOneGroup({
+                key: 'sort',
+                label: 'Sort',
+                draw: ICONS.largest,
+                options: SORT_CHOICES,
+                value: sort,
+                onSelect: setSort,
+              }),
+              amountGroup({ amount, onAmount: setAmount }),
+            ]}
+            showLabel={
+              shownPeople.length === 0 ? 'No one matches' : `Show ${plural(shownPeople.length, 'person', 'people')}`
+            }
+          />
           {renderList()}
           {shownPeople.some((balance) => balance.status !== 'settled') ? (
             <Text style={styles.hint}>Swipe right to record money back.</Text>

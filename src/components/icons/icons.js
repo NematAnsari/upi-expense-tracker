@@ -33,6 +33,12 @@ export const ICONS = {
   more: (c) => <Path d="M5 12h.01M12 12h.01M19 12h.01" {...line(c, 3)} />,
   filter: (c) => <Path d="M4 6h16M7 12h10M10 18h4" {...line(c, 2)} />,
   plus: (c) => <Path d="M12 5v14M5 12h14" {...line(c, 2)} />,
+  search: (c, w) => (
+    <>
+      <Circle cx={11} cy={11} r={6.5} {...line(c, w)} />
+      <Path d="M16 16l4 4" {...line(c, w)} />
+    </>
+  ),
   // Sort and show choices in the Filters sheet.
   latest: (c, w) => (
     <>
@@ -42,6 +48,16 @@ export const ICONS = {
   ),
   oldest: (c, w) => <Path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5M3.5 4v4.5H8M12 8v4l3 2" {...line(c, w)} />,
   largest: (c, w) => <Path d="M7 4v16M4 17l3 3 3-3M13 6h7M13 11h5M13 16h3" {...line(c, w)} />,
+  grid: (c, w) => (
+    <>
+      <Rect x={4} y={4} width={7} height={7} rx={2} {...line(c, w)} />
+      <Rect x={13} y={4} width={7} height={7} rx={2} {...line(c, w)} />
+      <Rect x={4} y={13} width={7} height={7} rx={2} {...line(c, w)} />
+      <Rect x={13} y={13} width={7} height={7} rx={2} {...line(c, w)} />
+    </>
+  ),
+  warning: (c, w) => <Path d="M12 4l9 16H3l9-16zM12 10v4M12 17h.01" {...line(c, w)} />,
+  rupee: (c, w) => <Path d="M7 5h10M7 9h10M10 5c3 0 5 1.5 5 4s-2 4-5 4H8l7 7" {...line(c, w)} />,
   people: (c, w) => (
     <>
       <Circle cx={9} cy={8} r={3} {...line(c, w)} />
@@ -63,6 +79,7 @@ export const ICONS = {
   ),
   // A tray with a down arrow, for backups.
   download: (c, w) => <Path d="M12 4v10M8 10l4 4 4-4M5 19h14" {...line(c, w)} />,
+  trash: (c, w) => <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" {...line(c, w)} />,
   pencil: (c, w) => <Path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" {...line(c, w)} />,
   back: (c, w) => <Path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" {...line(c, w)} />,
   clock: (c, w) => <Path d="M12 7v5l3 2M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z" {...line(c, w)} />,

@@ -24,17 +24,6 @@ function SwipeAction({ action, methods }) {
 }
 
 /**
- * The usual pair: swipe right for Edit, swipe left for Delete (red).
- * Use it as <SwipeableRow {...editDeleteActions(onEdit, onDelete)}>.
- */
-export function editDeleteActions(onEdit, onDelete) {
-  return {
-    leftAction: { label: 'Edit', color: colors.primary, onPress: onEdit },
-    rightAction: { label: 'Delete', color: colors.danger, onPress: onDelete },
-  };
-}
-
-/**
  * Any row you can swipe to reveal a button.
  * leftAction: shown when swiping right. rightAction: shown when swiping left.
  * Each is { label, color, onPress } or null for no button on that side.

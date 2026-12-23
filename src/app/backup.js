@@ -5,7 +5,7 @@
 
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/basics/Button';
 import { Card } from '../components/basics/Card';
 import { ErrorState, LoadingState } from '../components/basics/ScreenStates';
@@ -18,7 +18,7 @@ import { pickBackupFolder, writeAutoBackup } from '../services/autoBackup';
 import { syncAutoBackupTask } from '../services/autoBackupTask';
 import { clearSafetyCopy, pickBackup, readSafetyCopy, saveSafetyCopy, shareBackup } from '../services/backupFile';
 import { formatOrdinalDate, formatTime } from '../utils/dates';
-import { showError, showMessage } from '../utils/notify';
+import { askChoice, showError, showMessage, showProblem } from '../utils/notify';
 import { plural } from '../utils/text';
 
 const entriesText = (count) => plural(count, 'entry', 'entries');
@@ -100,20 +100,23 @@ export default function BackupScreen() {
     }
     const checked = checkBackup(backup);
     if (checked.error) {
-      Alert.alert('Cannot restore this file', checked.error);
+      showProblem('Cannot restore this file', checked.error);
       return;
     }
     const from = checked.summary.createdAt ? ` saved on ${formatOrdinalDate(checked.summary.createdAt)}` : '';
-    Alert.alert(
+    const choice = await askChoice(
       'Replace all data?',
       `The backup${from} has ${entriesText(checked.summary.entries)}. ` +
         `It replaces the ${entriesText(data.entries)} on this phone and clears waiting payments. ` +
         'You can undo this here.',
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Replace', style: 'destructive', onPress: () => restoreFrom(backup) },
+        { text: 'Cancel', value: null, style: 'cancel' },
+        { text: 'Replace', value: 'replace', style: 'destructive' },
       ],
     );
+    if (choice) {
+      restoreFrom(backup);
+    }
   }
 
   /** Saves today's file straight away, so you see at once that the folder works. */
@@ -122,7 +125,7 @@ export default function BackupScreen() {
     if (result.ok) {
       showMessage(doneMessage);
     } else {
-      Alert.alert('Could not save to that folder', `${result.error}\n\nTry choosing the folder again.`);
+      showProblem('Could not save to that folder', `${result.error}\n\nTry choosing the folder again.`);
     }
   }
 
@@ -176,20 +179,23 @@ export default function BackupScreen() {
     }
   }
 
-  function handleUndoRestore() {
+  async function handleUndoRestore() {
     const checked = checkBackup(data.safetyCopy);
     if (checked.error) {
-      Alert.alert('Cannot undo the restore', checked.error);
+      showProblem('Cannot undo the restore', checked.error);
       return;
     }
-    Alert.alert(
+    const choice = await askChoice(
       'Undo the last restore?',
       `This brings back the ${entriesText(checked.summary.entries)} that were on this phone before the restore, and replaces what is here now.`,
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Undo restore', style: 'destructive', onPress: undoRestore },
+        { text: 'Cancel', value: null, style: 'cancel' },
+        { text: 'Undo restore', value: 'undo', style: 'destructive' },
       ],
     );
+    if (choice) {
+      undoRestore();
+    }
   }
 
   if (error) {

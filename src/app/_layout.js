@@ -10,6 +10,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { DatabaseErrorBoundary } from '../components/wrappers/DatabaseErrorBoundary';
+import { DialogHost } from '../components/basics/DialogHost';
 import { LoadingState } from '../components/basics/ScreenStates';
 import { colors } from '../constants/theme';
 import { getAutoBackupSettings } from '../db/phoneSettings';
@@ -47,7 +48,7 @@ function AutoBackupOnOpen() {
 }
 
 export default function RootLayout() {
-  // GestureHandlerRootView lets swipe gestures (swipe a row to edit or delete) work on every screen.
+  // GestureHandlerRootView lets swipe gestures (such as swiping a person to record money back) work on every screen.
   // KeyboardProvider lets screens keep the box you are typing in above the keyboard.
   return (
     <GestureHandlerRootView style={styles.root}>
@@ -84,6 +85,8 @@ export default function RootLayout() {
             </SQLiteProvider>
           </Suspense>
         </DatabaseErrorBoundary>
+        {/* The app's popups (questions, errors), above every screen; outside the database so they always work. */}
+        <DialogHost />
       </KeyboardProvider>
     </GestureHandlerRootView>
   );

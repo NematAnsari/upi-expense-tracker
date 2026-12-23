@@ -10,7 +10,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Button } from '../../components/basics/Button';
 import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
@@ -20,12 +20,12 @@ import { ShopAccountHeader } from '../../components/sections/ShopAccountCards';
 import { ShopMonthSection } from '../../components/sections/ShopMonthSection';
 import Animated from 'react-native-reanimated';
 import { cardEnter } from '../../constants/motion';
-import { colors, layout, radius, shadow, spacing, type } from '../../constants/theme';
+import { colors, layout, radius, shadow, spacing } from '../../constants/theme';
 import { deleteShopAccount, getShopAccount, listShopEntries, updateShopAccount } from '../../db/shopAccounts';
 import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
 import { getMonthKey } from '../../utils/dates';
-import { showError, showMessage } from '../../utils/notify';
+import { askChoice, showError, showMessage } from '../../utils/notify';
 import { paiseToInputString, parseOptionalAmount } from '../../utils/money';
 
 const NO_ENTRIES = [];
@@ -72,6 +72,7 @@ export default function ShopStatementScreen() {
   if (!data.account) {
     return (
       <EmptyState
+        art="search"
         title="Shop account not found"
         message="It may have been removed."
         actionLabel="Go back"
@@ -119,23 +120,25 @@ export default function ShopStatementScreen() {
     }
   }
 
-  function removeAccount() {
-    Alert.alert('Remove this shop account?', `${data.account.name} has no entries. This cannot be undone.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteShopAccount(db, accountId);
-            showMessage('Shop account removed');
-            router.back();
-          } catch (removeError) {
-            showError('Could not remove', removeError);
-          }
-        },
-      },
-    ]);
+  async function removeAccount() {
+    const choice = await askChoice(
+      'Remove this shop account?',
+      `${data.account.name} has no entries. This cannot be undone.`,
+      [
+        { text: 'Cancel', value: null, style: 'cancel' },
+        { text: 'Remove', value: 'remove', style: 'destructive' },
+      ],
+    );
+    if (!choice) {
+      return;
+    }
+    try {
+      await deleteShopAccount(db, accountId);
+      showMessage('Shop account removed');
+      router.back();
+    } catch (removeError) {
+      showError('Could not remove', removeError);
+    }
   }
 
   const { account, entries, entriesByMonth } = data;
@@ -189,7 +192,6 @@ export default function ShopStatementScreen() {
           </View>
         ))}
       </Animated.View>
-      <Text style={styles.hint}>Tip: swipe an entry right to edit it, or left to delete it.</Text>
     </KeyboardAwareScrollView>
   );
 }
@@ -201,5 +203,4 @@ const styles = StyleSheet.create({
   // All months in one white card, divided by thin lines.
   months: { backgroundColor: colors.surface, borderRadius: radius.card, ...shadow.card, paddingHorizontal: spacing.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  hint: type.hint,
 });

@@ -4,7 +4,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Amount } from '../../components/basics/Amount';
 import { Button } from '../../components/basics/Button';
@@ -30,7 +30,7 @@ import {
 } from '../../domain/people';
 import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
-import { showError, showMessage } from '../../utils/notify';
+import { askChoice, showError, showMessage } from '../../utils/notify';
 import { formatINR } from '../../utils/money';
 import { cleanName, initials } from '../../utils/text';
 
@@ -110,7 +110,7 @@ export default function PersonScreen() {
     }
   }
 
-  function saveRename() {
+  async function saveRename() {
     const name = newName.trim();
     if (!name) {
       setNameError('Enter a name.');
@@ -128,14 +128,17 @@ export default function PersonScreen() {
       applyRename(name);
       return;
     }
-    Alert.alert(
+    const choice = await askChoice(
       `Combine with ${existingPerson.person}?`,
       `${existingPerson.person} is already in your list. All entries with ${data.balance.person} will move to ${existingPerson.person}, and the two will show as one person.`,
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Combine', onPress: () => applyRename(existingPerson.person) },
+        { text: 'Cancel', value: null, style: 'cancel' },
+        { text: 'Combine', value: 'combine' },
       ],
     );
+    if (choice) {
+      applyRename(existingPerson.person);
+    }
   }
 
   if (error) {
@@ -149,6 +152,7 @@ export default function PersonScreen() {
   if (!balance) {
     return (
       <EmptyState
+        art="search"
         title="Nothing recorded with this person"
         message="Their entries may have been deleted or renamed."
         actionLabel="Go back"
@@ -289,7 +293,6 @@ export default function PersonScreen() {
           />
         ))}
       </Card>
-      <Text style={styles.hint}>Swipe right to edit, left to delete.</Text>
     </KeyboardAwareScrollView>
   );
 }
@@ -302,7 +305,6 @@ const styles = StyleSheet.create({
   muted: type.muted,
   zero: { fontSize: fontSize.md, fontWeight: '600', color: colors.textMuted },
   error: type.error,
-  hint: type.hint,
   // The card: name row, amount, two totals.
   nameRow: {
     flexDirection: 'row',

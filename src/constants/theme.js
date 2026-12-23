@@ -99,7 +99,7 @@ export const type = {
   body: { fontSize: fontSize.md, color: colors.text },
   // Second lines, notes and helper text.
   muted: { fontSize: fontSize.sm, color: colors.textMuted },
-  // A centered grey tip, like "Swipe right to edit, left to delete."
+  // A centered grey tip, like "Includes ₹1,500 from shops."
   hint: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
   // The smallest grey text, next to a bigger amount.
   caption: { fontSize: fontSize.xs, color: colors.textMuted },

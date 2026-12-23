@@ -16,7 +16,7 @@
 import { Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { amountColor, colors, fontSize, radius, shadow, spacing, type } from '../../constants/theme';
 import { createAccount } from '../../db/accounts';
@@ -46,6 +46,7 @@ import { DetailRow, MoreDetails } from './MoreDetails';
 import { PersonLeftLine, PersonPicker } from './PersonPicker';
 import { SuggestionChips } from './SuggestionChips';
 import { TopPills } from './TopPills';
+import { showProblem } from '../../utils/notify';
 
 // The person line's label for money back.
 const RETURN_LABELS = { lent_repaid: 'From', borrowed_repaid: 'To' };
@@ -218,7 +219,7 @@ export function TransactionForm({
       console.error(error);
       savingRef.current = false;
       setSaving(false);
-      Alert.alert(
+      showProblem(
         'Could not save',
         `${error.message || 'Unknown error.'}\n\nYour entries are still in the form. Please try again.`,
       );

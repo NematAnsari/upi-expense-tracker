@@ -1,11 +1,12 @@
 // Bottom tabs. '(tabs)' groups screens without changing their URLs.
 
 import { Tabs } from 'expo-router';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabIcon } from '../../components/icons/TabIcon';
 import { ICONS, OutlineIcon } from '../../components/icons/icons';
 import { colors, fontSize, opacity, radius, shadow, size, spacing } from '../../constants/theme';
+import { showNotice } from '../../utils/notify';
 
 /** The ⓘ on the Given & Taken title bar: explains why these totals are kept apart. */
 function GivenTakenInfo() {
@@ -15,7 +16,7 @@ function GivenTakenInfo() {
       accessibilityLabel="About money given and taken"
       hitSlop={12}
       onPress={() =>
-        Alert.alert(
+        showNotice(
           'Money given and taken',
           'Not spending or income. Shows what people will return to you, and what you will return.',
         )

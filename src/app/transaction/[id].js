@@ -72,6 +72,7 @@ export default function EditTransactionScreen() {
   if (!data.transaction) {
     return (
       <EmptyState
+        art="search"
         title="Transaction not found"
         message="It may have been deleted."
         actionLabel="Go back"

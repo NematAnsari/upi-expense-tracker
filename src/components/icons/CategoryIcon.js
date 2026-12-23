@@ -76,6 +76,11 @@ const GENERAL = (c) => (
  * for choices (category row, Filters), with no badge. color: the icon color
  * (grey by default).
  */
+/** The drawing of a category's icon, for an <OutlineIcon draw={...} /> (General when unknown). */
+export function categoryDrawing(categoryName) {
+  return ICONS[categoryName] ?? GENERAL;
+}
+
 export function CategoryIcon({ categoryName, direction, small = false, color = colors.textMuted }) {
   const draw = ICONS[categoryName] ?? GENERAL;
   const received = direction === 'credit';

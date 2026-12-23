@@ -7,7 +7,7 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../components/basics/BottomSheet';
 import { EmptyState, ErrorState, LoadingState } from '../components/basics/ScreenStates';
 import { UndoBar } from '../components/basics/UndoBar';
@@ -29,6 +29,7 @@ import {
 import { checkReturnAmount, getPeopleBalances } from '../db/people';
 import { checkShopPayment, listShopAccounts } from '../db/shopAccounts';
 import { loanLabel } from '../domain/entryTypes';
+import { groupByDay } from '../domain/dayGroups';
 import { handSavedNote } from '../domain/doubleEntry';
 import { suggestReturnType } from '../domain/people';
 import { canAddInBatch, loanTypeOf, shopOf, suggestionNote, transactionFor, typeOf } from '../domain/reviewChoices';
@@ -37,25 +38,9 @@ import { useFocusQuery } from '../hooks/useFocusQuery';
 import { AnimatedPressable, usePressAnimation } from '../hooks/usePressAnimation';
 import { useUndoableAction } from '../hooks/useUndoableAction';
 import { syncDetectedPayments } from '../services/detection';
-import { formatDayLabel } from '../utils/dates';
 import { formatINR } from '../utils/money';
-import { askChoice, showError } from '../utils/notify';
+import { askChoice, showError, showProblem } from '../utils/notify';
 import { cleanName, plural } from '../utils/text';
-
-/** [{ title: 'Today', data: [...] }, { title: 'Yesterday', data: [...] }, ...] */
-function groupByDay(items) {
-  const sections = [];
-  for (const item of items) {
-    const title = formatDayLabel(item.postedAt);
-    const last = sections.at(-1);
-    if (last?.title === title) {
-      last.data.push(item);
-    } else {
-      sections.push({ title, data: [item] });
-    }
-  }
-  return sections;
-}
 
 /** The card's button for a Review type: 'shop', or the ACTIVITIES key for the loan type (null: Spent / Income). */
 function kindFromType(type, direction) {
@@ -174,7 +159,7 @@ export default function ReviewPaymentsScreen() {
   async function handleSheetAdd(item) {
     const problem = await addOne(item);
     if (problem) {
-      Alert.alert('Check this payment', problem);
+      showProblem('Check this payment', problem);
     }
   }
 
@@ -271,7 +256,7 @@ export default function ReviewPaymentsScreen() {
   return (
     <View style={styles.screen}>
       <SectionList
-        sections={groupByDay(data.items)}
+        sections={groupByDay(data.items, (item) => item.postedAt)}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.content}
         stickySectionHeadersEnabled={false}
@@ -333,14 +318,7 @@ export default function ReviewPaymentsScreen() {
       <UndoBar action={undoAction} onUndo={handleUndo} onHide={hideUndo} />
 
       {openItem ? (
-        <BottomSheet
-          visible
-          title="Review payment"
-          onClose={closeSheet}
-          closeLabel="Close payment"
-          aboveKeyboard
-          style={styles.sheet}
-        >
+        <BottomSheet visible title="Review payment" onClose={closeSheet} closeLabel="Close payment" aboveKeyboard>
           {/* Scrolls when the card is taller than the space above the keyboard. */}
           <ScrollView style={styles.sheetScroll} keyboardShouldPersistTaps="handled">
             <DetectedPaymentCard
@@ -406,6 +384,5 @@ const styles = StyleSheet.create({
   },
   gap: { height: spacing.md },
   // A tall card scrolls inside the sheet instead of going off the top of the screen.
-  sheet: { maxHeight: '90%' },
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
 });

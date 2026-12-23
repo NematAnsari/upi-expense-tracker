@@ -1,29 +1,32 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback } from 'react';
-import { Alert } from 'react-native';
 import { checkPeopleChange } from '../db/people';
 import { checkShopChange } from '../db/shopAccounts';
 import { deleteTransactions } from '../db/transactions';
 import { activityTitle } from '../domain/entryTypes';
 import { formatDateTime } from '../utils/dates';
 import { formatINR } from '../utils/money';
-import { askChoice, showError, showMessage } from '../utils/notify';
+import { askChoice, showError, showMessage, showProblem } from '../utils/notify';
 
 /** Why these entries cannot be deleted (money back or a shop would go wrong), or null. */
 async function whyNotDelete(db, ids) {
   return (await checkPeopleChange(db, { removeIds: ids })) ?? (await checkShopChange(db, { removeIds: ids }));
 }
 
-/** "Delete this entry?" Resolves 'one', or null when cancelled. */
+/** "Delete this entry?" with the entry as a receipt. Resolves 'one', or null when cancelled. */
 function confirmDelete(transaction) {
   const purpose = transaction.merchant && transaction.purpose ? `\n${transaction.purpose}` : '';
   return askChoice(
     'Delete this entry?',
-    `${activityTitle(transaction)} · ${formatINR(transaction.amountPaise)}${purpose}\n${formatDateTime(transaction.occurredAt)}\n\nThis cannot be undone.`,
+    'This cannot be undone.',
     [
       { text: 'Cancel', value: null, style: 'cancel' },
-      { text: 'Delete', value: 'one', style: 'destructive' },
+      { text: 'Delete', value: 'one', style: 'destructive', icon: 'trash' },
     ],
+    {
+      entry: transaction,
+      plainMessage: `${activityTitle(transaction)} · ${formatINR(transaction.amountPaise)}${purpose}\n${formatDateTime(transaction.occurredAt)}\n\nThis cannot be undone.`,
+    },
   );
 }
 
@@ -40,7 +43,7 @@ export function useDeleteTransaction(onDeleted) {
         // The reason is shown before asking, so you are not asked for nothing.
         const reason = await whyNotDelete(db, [transaction.id]);
         if (reason) {
-          Alert.alert('Cannot delete', reason);
+          showProblem('Cannot delete', reason);
           return;
         }
         if (!(await confirmDelete(transaction))) {

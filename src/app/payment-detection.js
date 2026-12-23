@@ -4,7 +4,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, PermissionsAndroid, RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
+import { AppState, PermissionsAndroid, RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import {
   areRemindersEnabled,
   canShowReminders,
@@ -17,13 +17,13 @@ import {
   supportsReminders,
 } from '../../modules/upi-notification-listener';
 import { Button } from '../components/basics/Button';
-import { EmptyState } from '../components/basics/ScreenStates';
+import { ErrorState } from '../components/basics/ScreenStates';
 import { DetectionHealthCard } from '../components/sections/DetectionHealthCard';
 import { colors, fontSize, layout, spacing, type } from '../constants/theme';
 import { countPendingDetected, listRecentDetected } from '../db/detected';
 import { detectionSetupLines } from '../domain/detectionHealth';
 import { syncDetectedPayments } from '../services/detection';
-import { showError } from '../utils/notify';
+import { askChoice, showError } from '../utils/notify';
 import { plural } from '../utils/text';
 
 /** Reads every setting from Android at once. These checks are instant. */
@@ -93,14 +93,19 @@ export default function PaymentDetectionScreen() {
     if (turnOn) {
       const allowed = await requestNotificationPermission();
       if (!allowed) {
-        Alert.alert(
+        // Not awaited: the switch updates while the question is open, as before.
+        askChoice(
           'Notifications are blocked',
           'To get payment alerts, allow notifications for Expense Tracker in app info.',
           [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Open app info', onPress: openAppSettings },
+            { text: 'Not now', value: null, style: 'cancel' },
+            { text: 'Open app info', value: 'open' },
           ],
-        );
+        ).then((choice) => {
+          if (choice) {
+            openAppSettings();
+          }
+        });
       }
     }
     setRemindersEnabled(turnOn);
@@ -118,7 +123,7 @@ export default function PaymentDetectionScreen() {
 
   if (!isAvailable) {
     return (
-      <EmptyState
+      <ErrorState
         title="Not available in Expo Go"
         message="Auto-detect needs the Expense Tracker app build. Open this screen there instead of in Expo Go."
       />
