@@ -82,6 +82,9 @@ export const ICONS = {
   trash: (c, w) => <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" {...line(c, w)} />,
   pencil: (c, w) => <Path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" {...line(c, w)} />,
   back: (c, w) => <Path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" {...line(c, w)} />,
+  // Money out (arrow up and away) and money in (arrow down and in).
+  arrowOut: (c, w) => <Path d="M7 17L17 7M9 7h8v8" {...line(c, w)} />,
+  arrowIn: (c, w) => <Path d="M17 7L7 17M15 17H7V9" {...line(c, w)} />,
   clock: (c, w) => <Path d="M12 7v5l3 2M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z" {...line(c, w)} />,
   tick: (c) => <Path d="M5 12.5l4.5 4.5L19 7.5" {...line(c, 2.6)} />,
   // Chevrons: › on rows you can open, and the open / closed state of a group.

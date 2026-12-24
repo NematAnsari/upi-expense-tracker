@@ -10,6 +10,7 @@
 
 /**
  * Wording for each type. choice: on pickers. label: short, in lists.
+ * short: one or two words, on a person's history ("Gave", "Got back").
  * addLabel: the Review card's button. note: shown under the choice.
  */
 export const LOAN_TYPES = {
@@ -17,6 +18,7 @@ export const LOAN_TYPES = {
     direction: 'debit',
     choice: 'I gave money',
     label: 'Gave money',
+    short: 'Gave',
     addLabel: 'Add as money given',
     note: 'Not counted as spending. Shows under Money to receive.',
   },
@@ -24,6 +26,7 @@ export const LOAN_TYPES = {
     direction: 'debit',
     choice: 'Money returned',
     label: 'Money returned',
+    short: 'Paid back',
     addLabel: 'Add as money returned',
     note: 'Not counted as spending. Lowers your Money to return.',
   },
@@ -31,6 +34,7 @@ export const LOAN_TYPES = {
     direction: 'credit',
     choice: 'I took money',
     label: 'Took money',
+    short: 'Took',
     addLabel: 'Add as money taken',
     note: 'Not counted as income. Shows under Money to return.',
   },
@@ -38,6 +42,7 @@ export const LOAN_TYPES = {
     direction: 'credit',
     choice: 'Money received back',
     label: 'Money received back',
+    short: 'Got back',
     addLabel: 'Add as money received back',
     note: 'Not counted as income. Lowers your Money to receive.',
   },

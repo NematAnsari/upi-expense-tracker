@@ -48,7 +48,7 @@ function AutoBackupOnOpen() {
 }
 
 export default function RootLayout() {
-  // GestureHandlerRootView lets swipe gestures (such as swiping a person to record money back) work on every screen.
+  // GestureHandlerRootView: the root react-native-gesture-handler needs (no screen uses swipes now).
   // KeyboardProvider lets screens keep the box you are typing in above the keyboard.
   return (
     <GestureHandlerRootView style={styles.root}>

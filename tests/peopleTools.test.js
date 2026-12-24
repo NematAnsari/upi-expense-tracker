@@ -5,9 +5,8 @@ import { listCategories } from '../src/db/categories.js';
 import { createTransaction, listTransactions } from '../src/db/transactions.js';
 import {
   backShare,
-  remainingText,
   findSimilarPeople,
-  personSummary,
+  personFigures,
   reminderMessage,
   remainingAfterEach,
   settlementDates,
@@ -73,10 +72,6 @@ test('open date and running remaining follow the entries in time order', () => {
     settledFromAt: day(9, 5),
   });
   assert.deepEqual(settlementDates(entries), { openSinceAt: day(8, 25), settledAt: null, settledFromAt: null });
-
-  assert.equal(remainingText(5700000), '₹57,000.00 left to receive');
-  assert.equal(remainingText(-600000), '₹6,000.00 left to return');
-  assert.equal(remainingText(0), 'Fully settled');
 });
 
 test('dates: ordinal day, and total time as days, months or years', () => {
@@ -123,55 +118,7 @@ test('date line: the icon says pending or settled, the text is date and total ti
   assert.equal(timelineText({}, now), null);
 });
 
-test('person summary: paired totals, share back, first and last-back dates', () => {
-  const entries = [
-    { loanType: 'lent', amountPaise: 5000000, occurredAt: day(8, 12) },
-    { loanType: 'lent', amountPaise: 900000, occurredAt: day(8, 20) },
-    { loanType: 'lent_repaid', amountPaise: 200000, occurredAt: day(9, 1) },
-  ];
-  const toReceive = {
-    status: 'toReceive',
-    givenPaise: 5900000,
-    receivedBackPaise: 200000,
-    takenPaise: 0,
-    returnedPaise: 0,
-  };
-  const summary = personSummary(toReceive, entries);
-  assert.deepEqual(
-    summary.pair.map((part) => [part.label, part.paise]),
-    [
-      ['Total given', 5900000],
-      ['Received back', 200000],
-    ],
-  );
-  assert.equal(Math.round(summary.share * 100), 3);
-  assert.equal(summary.firstAt, day(8, 12));
-  assert.equal(summary.lastBackAt, day(9, 1));
-  assert.equal(summary.count, 3);
-
-  // Nothing back yet: the pair still has both sides, the second is 0.
-  const nothingBack = personSummary({ ...toReceive, receivedBackPaise: 0 }, entries.slice(0, 2));
-  assert.deepEqual(
-    nothingBack.pair.map((part) => part.paise),
-    [5900000, 0],
-  );
-  assert.equal(nothingBack.share, 0);
-  assert.equal(nothingBack.lastBackAt, null);
-
-  // Money you took: "Total taken | Returned".
-  const took = personSummary(
-    { status: 'toReturn', givenPaise: 0, receivedBackPaise: 0, takenPaise: 100000, returnedPaise: 25000 },
-    [
-      { loanType: 'borrowed', amountPaise: 100000, occurredAt: day(9, 5) },
-      { loanType: 'borrowed_repaid', amountPaise: 25000, occurredAt: day(9, 9) },
-    ],
-  );
-  assert.deepEqual(
-    took.pair.map((part) => part.label),
-    ['Total taken', 'Returned'],
-  );
-  assert.equal(took.share, 0.25);
-
+test('leftText: what was left after an entry, on the person page history', () => {
   assert.equal(leftText(5000000), '₹50,000.00 left');
   assert.equal(leftText(-600000), '₹6,000.00 left');
   assert.equal(leftText(0), 'Settled');
@@ -300,4 +247,38 @@ test('backShare: how much came back on the open side, or the bigger side once se
   assert.equal(settled.share, 1);
   // Never more than all of it.
   assert.equal(backShare(person('toReceive', 10000, 15000, 0, 0)).share, 1);
+});
+
+test('personFigures: the dark card numbers, and the other side when there is one', () => {
+  const person = (status, givenPaise, receivedBackPaise, takenPaise, returnedPaise) => ({
+    status,
+    givenPaise,
+    receivedBackPaise,
+    takenPaise,
+    returnedPaise,
+  });
+  const gave = personFigures(person('toReceive', 5900000, 200000, 0, 0));
+  assert.deepEqual(gave.numbers, [
+    { label: 'Gave', paise: 5900000 },
+    { label: 'Got back', paise: 200000 },
+  ]);
+  assert.equal(gave.backWord, 'back');
+  assert.equal(gave.also, null);
+  assert.equal(gave.share, 200000 / 5900000);
+
+  // Money taken: "Took | Paid back".
+  const took = personFigures(person('toReturn', 0, 0, 100000, 25000));
+  assert.deepEqual(
+    took.numbers.map((number) => number.label),
+    ['Took', 'Paid back'],
+  );
+  assert.equal(took.backWord, 'paid back');
+
+  // Money both ways: the other side shows in one short line.
+  assert.equal(personFigures(person('toReceive', 1000000, 0, 300000, 0)).also, 'Also took ₹3,000');
+  assert.equal(
+    personFigures(person('toReceive', 1000000, 0, 300000, 100000)).also,
+    'Also took ₹3,000 · paid back ₹1,000',
+  );
+  assert.equal(personFigures(person('toReturn', 200000, 50050, 900000, 0)).also, 'Also gave ₹2,000 · got back ₹500.50');
 });

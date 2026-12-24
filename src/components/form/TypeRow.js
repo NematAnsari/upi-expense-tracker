@@ -2,13 +2,8 @@
 // circle, the name, a short hint and a tick on the selected one.
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Path } from 'react-native-svg';
 import { colors, opacity, radius, size, spacing, type } from '../../constants/theme';
-import { ICONS, line, OutlineIcon } from '../icons/icons';
-
-// Arrows for money out (up) and money in (down).
-const ARROW_OUT = (c, w) => <Path d="M7 17L17 7M9 7h8v8" {...line(c, w)} />;
-const ARROW_IN = (c, w) => <Path d="M17 7L7 17M15 17H7V9" {...line(c, w)} />;
+import { ICONS, OutlineIcon } from '../icons/icons';
 
 // Icon colors: red money out, green money in, blue-grey for a person.
 const TONES = {
@@ -19,10 +14,10 @@ const TONES = {
 
 // The icon of each type (ACTIVITIES keys).
 export const TYPE_ICONS = {
-  paid: { draw: ARROW_OUT, ...TONES.out },
+  paid: { draw: ICONS.arrowOut, ...TONES.out },
   gave: { draw: ICONS.people, ...TONES.person },
   returned: { draw: ICONS.people, ...TONES.person },
-  received: { draw: ARROW_IN, ...TONES.in },
+  received: { draw: ICONS.arrowIn, ...TONES.in },
   took: { draw: ICONS.people, ...TONES.person },
   back: { draw: ICONS.people, ...TONES.person },
 };

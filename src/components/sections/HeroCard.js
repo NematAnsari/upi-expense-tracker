@@ -3,24 +3,19 @@
 // buttons. Expenses: Spent / Received. Given & Taken: To receive / To return.
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Path } from 'react-native-svg';
 import Animated from 'react-native-reanimated';
 import { cardEnter } from '../../constants/motion';
 import { colors, fontSize, opacity, radius, shadow, size, spacing, type } from '../../constants/theme';
 import { formatINR } from '../../utils/money';
-import { ICONS, line, OutlineIcon } from '../icons/icons';
-
-// Arrows: money out (up) and money in (down).
-const ARROW_OUT = (c, w) => <Path d="M7 17L17 7M9 7h8v8" {...line(c, w)} />;
-const ARROW_IN = (c, w) => <Path d="M17 7L7 17M15 17H7V9" {...line(c, w)} />;
+import { ICONS, OutlineIcon } from '../icons/icons';
 
 // Readable on the dark card: a soft red for money out (the light green is money in).
 const OUT_ON_DARK = '#F5A3A3';
 
 // Each half's arrow and color: money going out or coming in.
 const WAYS = {
-  out: { draw: ARROW_OUT, color: OUT_ON_DARK },
-  in: { draw: ARROW_IN, color: colors.primaryOnDark },
+  out: { draw: ICONS.arrowOut, color: OUT_ON_DARK },
+  in: { draw: ICONS.arrowIn, color: colors.primaryOnDark },
 };
 
 /** A "+ label" button inside the card. filled: light green; otherwise an outline. */
@@ -45,15 +40,22 @@ function HeroButton({ label, spokenLabel, filled, onPress }) {
   );
 }
 
+/** The small round arrow on a dark card: money going out ('out') or coming in ('in'). */
+export function WayArrow({ way }) {
+  const { draw, color } = WAYS[way];
+  return (
+    <View style={styles.arrow}>
+      <OutlineIcon draw={draw} color={color} size={size.iconSmall} strokeWidth={2.4} />
+    </View>
+  );
+}
+
 /** One half of the card: (↗) Spent, the amount, and its small last line (sub). */
 function Half({ label, way, paise, sub }) {
-  const { draw, color } = WAYS[way];
   return (
     <View style={styles.half} accessible accessibilityLabel={`${label} ${formatINR(paise)}${sub ? `, ${sub}` : ''}`}>
       <View style={styles.halfHead}>
-        <View style={styles.arrow}>
-          <OutlineIcon draw={draw} color={color} size={size.iconSmall} strokeWidth={2.4} />
-        </View>
+        <WayArrow way={way} />
         <Text style={styles.halfLabel}>{label}</Text>
       </View>
       <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>

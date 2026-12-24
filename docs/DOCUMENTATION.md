@@ -7,7 +7,7 @@ Everything about the app is defined here. When the app changes, this file change
 | --- | --- |
 | Last updated | 2026-12-22 |
 | Database schema version | 10 |
-| Automated tests | 167, all passing |
+| Automated tests | 168, all passing |
 | Platform | Android only |
 | Personal data | Not included here on purpose: no names, account numbers, project IDs or real messages |
 
@@ -66,7 +66,7 @@ Amounts are always colored: money paid is **red**, money received is **green**. 
 | Tab | **More** | Review payments and the less frequent screens |
 | Opened from tabs | Add / Edit transaction | The form (`transaction/new.js`, `transaction/[id].js`) |
 | Opened from tabs | History | Every expense and income entry, any month, with filters |
-| Opened from tabs | Person page | One person's balance and statement (`person/[name].js`) |
+| Opened from tabs | Person page | One person's balance, buttons and history (`person/[name].js`) |
 | Opened from More | Review payments | Detected payments as a checklist: tick, then Add or Ignore |
 | Opened from More | Payment detection | One health card (access, battery, alerts) and a button to Review payments while payments wait |
 | Opened from More | Bank accounts | Rename accounts found in bank SMS, add your own |
@@ -187,12 +187,11 @@ Money you gave to people and money you took from people. None of it is spending 
 - No swipe and no tip line.
 - **Filters**: the side menu sheet, as on Expenses (4.2), without counts: Show (All, Pending, Settled), Sort (Latest, Largest, Oldest pending) and Amount (same ranges and boxes; matches the amount left on each person's row, so settled people drop out while it is on). The button says **Show N people**, or "No one matches" at 0.
 
-**The person page**
-- A card with initials, the name, a Pending or Settled tag, and a pencil to **rename or combine** (typing the name of someone already in the list merges the two; it changes money given and taken entries only).
-- The remaining amount (big), when it started and how long it has been open, and two total tiles ("Total given | Received back" or "Total taken | Returned").
-- Round buttons (52px grey circles with icons, like the payment cards): **Got back** / **Paid back** (money received back or returned, with the name and the remaining amount filled in), **Remind** (shares a friendly message, only for money to receive), **Gave more**, **Took more**.
-- **Summary:** a ring with the share that came back, since when, when money last came back, and the entry count.
-- **Statement:** every entry oldest first, with "→ ₹50,000.00 left" after each. Tap to edit, long-press to delete.
+**The person page** (opened by tapping a person). Code: `src/app/person/[name].js`, `PersonHero`, `PersonActions` and `PersonTimeline` in `components/sections/`.
+- **Dark green card** (`PersonHero`): initials, the name, "⏱ Pending · since 31st Oct 2026" (or "✓ Settled on 2nd Nov 2026") and a round ✎ to **rename or combine** (typing the name of someone already in the list merges the two; it changes money given and taken entries only). Then **To receive** or **To return** with its arrow and the amount still open, big ("All settled" for a settled person). A bar with how much came back ("3% back", or "25% paid back" for money taken; never 100% before all of it is back). Three labeled numbers: **Gave | Got back** (or **Took | Paid back**) and **Open for** (or **Settled in**). When money went both ways, one short line: "Also took ₹3,000 · paid back ₹1,000". The card shows the open amount's side, or for a settled person the bigger one (`personFigures` and `backShare` in `domain/people.js`).
+- **Buttons** (`PersonActions`): one big green **↩ Got back ₹57,000** (or **Paid back**) that opens the form with the name and the amount still open filled in, then small white pills: **Remind** (shares a friendly message, only for money to receive), **Gave more**, **Took more** (**Gave money** / **Took money** once settled, with no big button).
+- **Rename or combine** opens a small card under the buttons: the name box, "Renames all N entries. Use an existing name to combine.", Cancel and Save.
+- **History** (`PersonTimeline`): "History · 3 entries", every entry oldest first, like a passbook. A round badge on one unbroken line (an arrow out on soft red for money out, an arrow in on soft green for money in). Next to it: the type in bold ("Gave") with the signed amount on the right; under them the date and time on the left and what was left on the right, under the amount ("₹59,000.00 left", or a green "✓ Settled"). Then short labeled rows for the details that were filled in: **Purpose**, **Payment** ("UPI · HDFC Savings", from `paymentText`), **Ref no.**, **Note**, each in full. Tap to edit, long-press to delete. The words come from `short` in `LOAN_TYPES` (Gave, Got back, Took, Paid back).
 
 **People matching:** by name, ignoring capitals and spaces at the ends (`lower(trim(merchant))`).
 
@@ -454,7 +453,7 @@ src/
     _layout.js                Database, migrations, keyboard and gesture providers, the Stack
     (tabs)/                   Bottom tabs: index.js (Expenses), given-taken.js, reports.js, more.js
     transaction/              new.js (add) and [id].js (edit)
-    person/[name].js          One person's balance, summary and statement
+    person/[name].js          One person's card, buttons and History
     shops/                    index.js (list and "New shop account"), [id].js (a shop's statement)
     history.js                All expenses and income, with filters
     review-payments.js        Detected payments waiting for Add, Edit or Ignore
@@ -474,8 +473,8 @@ src/
     rows/                     List rows: TransactionRow, TransactionListItem, PersonRows, AccountRow
     sections/                 Larger blocks used by one or two screens: HeroCard, TodoPills,
                               TotalsLine, FilterButton, SideFilterSheet, MonthSelector, CategoryRing, ShopAccountCards,
-                              ShopAccountForm, ShopMonthSection, PersonSummaryCard, PersonStatementRow,
-                              PersonIcon, DetectedPaymentCard, DetectionHealthCard, WaitingPaymentCard,
+                              ShopAccountForm, ShopMonthSection, PersonHero, PersonActions,
+                              PersonTimeline, DetectedPaymentCard, DetectionHealthCard, WaitingPaymentCard,
                               AutoBackupCard, DayCalendar, YearReport, CategoryManageList, CategoryMenuSheet
     wrappers/                 Wrap the whole app: DatabaseErrorBoundary
   constants/                  Theme tokens, default categories, payment methods
@@ -549,7 +548,7 @@ The JS side loads it with `requireOptionalNativeModule`, so the app still runs w
 | `money`, `dates` | Parsing and formatting money, date edges |
 | `paymentParser`, `banks` | Many bank message formats, bank matching |
 | `database`, `suggestions`, `paymentDetection` | Migrations and upgrades from older versions, transactions, reports, suggestions, detection sync, duplicates, undo |
-| `peopleBalances`, `peopleTools` | Balances, dates, summaries, sorting and showing people, the name order, similar names, rename and combine, the six kinds on the form, the people offered for money back; how much came back on a person's main side (`backShare`) |
+| `peopleBalances`, `peopleTools` | Balances, dates, what was left after each entry (`leftText`), sorting and showing people, the name order, similar names, rename and combine, the six kinds on the form, the people offered for money back; how much came back on a person's main side (`backShare`); the person page card numbers and the "Also took" line (`personFigures`) |
 | `detectionHealth` | The Payment detection health card lines: what needs a fix, alerts off as a choice, the headline |
 | `moveEntryType` | Moving an entry between Expenses and Given & Taken and back (spending, balances, the Loans category never kept on an expense), and the refusal when money back was already received |
 | `accountsAndFilters` | Bank accounts and list filters |
@@ -689,6 +688,8 @@ Ideas not built (put on hold by the owner): CSV export; "Add" inside the payment
 | 2026-12-23 | **New look in the rest of the app** (Part B of the Expenses rollout): (1) every sheet that slides up has the white header with a round ✕ (`SheetHeader`, shared by `BottomSheet` and `StyledSheet`; bodies unchanged). (2) Every empty and error screen shows a drawing (wallet, magnifier or cloud) with its words; `IllustratedState` folded into `EmptyState` / `ErrorState`. (3) History and Given & Taken use the side menu Filters (no counts there); `SideFilterSheet` now takes each screen's groups (`pickOneGroup`, `paymentGroups`, `amountGroup`, `ChoiceCard`). History sort reads "Newest first" / "Oldest first". Removed: `FilterSheet.js` (`NO_FILTERS` and `countFilters` moved to `domain/filterCounts.js`, `FilterButton` to `SearchFilterBar.js`). Data and filtering are unchanged (166 tests) |
 | 2026-12-23 | **Try new Given & Taken tab** (temporary, More): the Given & Taken tab in the new style, to try before it replaces the real one. The dark green card on top ("8 people · 5 open", **To receive** and **To return** with "Given today" / "Taken today" lines, **+ Gave money** / **+ Took money**). Given / Taken chips with counts and round Search and Filters buttons (same side menu Filters). Each open person (only what you need at a glance; every detail is on the person page): initials, name, "Open 4 days", the amount still open with its label (**To receive** in green or **To return** in red) and a small round ↩ button at the end of the row (Got back, or Paid back for money taken) that opens the form with the name and amount filled in, in place of the swipe. Settled people in their own short card at the end ("✓ Settled in 12 days"). Shared changes with no change on screen: `HeroCard` takes two halves and two buttons (Expenses passes Spent / Received), the round button moved to `basics/RoundIconButton.js`, and `backShare` in `domain/people.js` (how much came back, used by the person page ring). The real Given & Taken tab is unchanged (167 tests) |
 | 2026-12-23 | **New Given & Taken tab** (tried on a practice screen, then approved): the dark green card (To receive, To return, today's lines, + Gave money / + Took money), Given / Taken chips with round Search and Filters buttons, people with money open as short rows (name, "Open 4 days", the amount left labeled To receive or To return, a round ↩ button to record money back), settled people in their own card ("✓ Settled in 12 days"). Rounds on the practice screen: a progress bar and three labeled numbers were tried and moved off the list (the person page has the details); the money back button went from a text button to a round ↩ at the end of the row. Removed: the swipe and its tip, the practice screen, its More row and route, `PersonBalanceRow`, `SwipeableRow`, `TotalTile`, `StatusIcon`, `SearchFilterBar` (History's Filters button is now `sections/FilterButton.js`) and `balanceParts`. Balances, filters and the money back form are unchanged (167 tests) |
+| 2026-12-23 | **Try new person page** (temporary, More): the person page in the new style, with real data and a row of names to pick who to show. A dark green card (name, status and since when, ✎, the amount still open, a bar with how much came back, Gave \| Got back \| Open for, and "Also took ₹3,000" when money went both ways), one big **↩ Got back** button with the amount plus Remind / Gave more / Took more pills, and a History timeline (oldest first; after "make it look cool and stylish", picked "Icon badges": round arrow badges on the line, the type in bold, what was left in a small pill; then "Everything, always" with chips and a note box; that looked too busy, unbalanced and hard to read, so it became "Labeled rows": what was left under the amount on the right, then Purpose, Payment, Ref no. and Note as plain labeled rows, one unbroken line between the badges). New `personFigures` in `domain/people.js` and a `short` word on each money given and taken type in `entryTypes.js`; `HeroCard` shares its arrow (`WayArrow`); the money out / in arrow drawings, copied in HeroCard and the form's TypeRow, are now `ICONS.arrowOut` / `ICONS.arrowIn` in icons.js. The real person page is unchanged (168 tests) |
+| 2026-12-23 | **New person page** (tried on a practice screen, then approved): the dark green card (name, status and since when, ✎ to rename, the amount still open, a bar with how much came back, Gave \| Got back \| Open for, "Also took ₹3,000" when money went both ways), one big **↩ Got back** / **Paid back** button with the amount and Remind / Gave more / Took more pills, and the History timeline (oldest first, round arrow badges on one line, what was left under each amount, then Purpose, Payment, Ref no. and Note as labeled rows). Rename, combine, Remind, the money back form, edit and delete work as before. Moved to `components/sections/`: `PersonHero`, `PersonActions`, `PersonTimeline`. Removed: the practice screen, its More row and route, `PersonSummaryCard` (the ring), `PersonStatementRow` (the table), `PersonIcon`, the round action buttons, `personSummary` and `remainingText` (no longer used) and its test lines (168 tests) |
 | 2026-12-22 | Shops kept apart: the shop strips left the Expenses tab, and shop items and payments left the Expenses list and History (each shop's Statement under More > Shop accounts is its history; a Reports day view still lists them). Spent still counts items taken, with a line "Includes ₹X from shops" under the Expenses list. History search hint now "Search by name or purpose". Removed the unused `ShopAccountRow` (155 tests) |
 | 2026-12-22 | Calm motion, visual only: cards fade in and rise as they appear, buttons, chips and total tiles shrink slightly while held, bottom sheets slide up over a fading background; all follow the phone's "Remove animations" setting. Uses the installed Reanimated (no new package). Tab bar keeps its soft fade (picked) |
 | 2026-12-22 | One design system on every screen, visual only (no change to what anything does): shared text roles, tap feedback, control sizes and screen layout in `src/constants/theme.js`; about 100 copied text styles now use them; buttons, the Filters sheet labels, empty-state titles and to-do lines made consistent; the 12 text symbols (› ▾ ▴ ▸ ⌃ ⓘ ✎) are now SVG line icons (new `Chevron`, `ICONS.info`); one label column on Add / Edit; switch off color set (155 tests) |

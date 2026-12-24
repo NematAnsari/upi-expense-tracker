@@ -4,17 +4,16 @@
 // the kinds of entry.
 
 import { formatDuration, formatOrdinalDate } from '../utils/dates.js';
-import { formatINR } from '../utils/money.js';
+import { formatINR, formatINRShort } from '../utils/money.js';
 import { isReturnType } from './entryTypes.js';
 
-/** A remaining amount in words. Keys are the statuses from balanceStatus. */
+/** An open amount in words, on Reports. Keys are the statuses from balanceStatus. */
 export const BALANCE_TEXT = {
   toReceive: 'Money to receive',
   toReturn: 'Money to return',
-  settled: 'Fully settled',
 };
 
-/** The short line under an open amount. */
+/** The short word after an open amount ("₹500.00 left to receive"), on the form's person picker. */
 export const LEFT_TEXT = {
   toReceive: 'left to receive',
   toReturn: 'left to return',
@@ -159,12 +158,6 @@ export function timelineText(person, now = Date.now()) {
   return null;
 }
 
-/** "₹57,000.00 left to receive", "₹6,000.00 left to return" or "Fully settled". */
-export function remainingText(netPaise) {
-  const { status, amountPaise } = balanceStatus(netPaise);
-  return status === 'settled' ? BALANCE_TEXT.settled : `${formatINR(amountPaise)} ${LEFT_TEXT[status]}`;
-}
-
 /** What was left after an entry, for one line: "₹50,000.00 left" or "Settled". */
 export function leftText(netPaise) {
   return netPaise === 0 ? 'Settled' : `${formatINR(Math.abs(netPaise))} left`;
@@ -174,7 +167,7 @@ export function leftText(netPaise) {
  * How much has come back on a person's main side: the open amount's side, or
  * for a settled person the bigger one. gave: money given (back = received
  * back); otherwise money taken (back = returned). share: back / total, 0 to 1.
- * The Given & Taken bar and the person page ring both use it, so they agree.
+ * The person page's dark card uses it (personFigures).
  */
 export function backShare(balance) {
   const gave =
@@ -185,34 +178,33 @@ export function backShare(balance) {
 }
 
 /**
- * The person page's totals and Summary. The side shown is the open amount's
- * side; for a settled person, the bigger one (see backShare).
- * pair: two totals side by side ("Total given | Received back" or "Total taken | Returned").
- * share: how much came back, 0 to 1. firstAt, lastBackAt: dates. count: entries.
+ * The person page's dark card, from one side: the open amount's side, or for
+ * a settled person the bigger one (see backShare).
+ * numbers: two labeled totals, "Gave | Got back" or "Took | Paid back".
+ * share: how much came back, 0 to 1. backWord: "back" or "paid back", for "3% back".
+ * also: the other side when it has money ("Also took ₹3,000 · paid back ₹1,000"), else null.
  */
-export function personSummary(balance, entries) {
-  const { gave, total, back, share } = backShare(balance);
-  const pair = gave
+export function personFigures(balance) {
+  const { gave, share } = backShare(balance);
+  const numbers = gave
     ? [
-        { label: 'Total given', paise: balance.givenPaise, direction: 'debit' },
-        { label: 'Received back', paise: balance.receivedBackPaise, direction: 'credit' },
+        { label: 'Gave', paise: balance.givenPaise },
+        { label: 'Got back', paise: balance.receivedBackPaise },
       ]
     : [
-        { label: 'Total taken', paise: balance.takenPaise, direction: 'credit' },
-        { label: 'Returned', paise: balance.returnedPaise, direction: 'debit' },
+        { label: 'Took', paise: balance.takenPaise },
+        { label: 'Paid back', paise: balance.returnedPaise },
       ];
-  const backType = gave ? 'lent_repaid' : 'borrowed_repaid';
-  const times = entries.map((entry) => entry.occurredAt);
-  const backTimes = entries.filter((entry) => entry.loanType === backType).map((entry) => entry.occurredAt);
-  return {
-    pair,
-    share,
-    back,
-    total,
-    firstAt: times.length > 0 ? Math.min(...times) : null,
-    lastBackAt: backTimes.length > 0 ? Math.max(...backTimes) : null,
-    count: entries.length,
-  };
+  const [otherPaise, otherBackPaise] = gave
+    ? [balance.takenPaise, balance.returnedPaise]
+    : [balance.givenPaise, balance.receivedBackPaise];
+  let also = null;
+  if (otherPaise > 0) {
+    const backPart =
+      otherBackPaise > 0 ? ` · ${gave ? 'paid back' : 'got back'} ${formatINRShort(otherBackPaise)}` : '';
+    also = `Also ${gave ? 'took' : 'gave'} ${formatINRShort(otherPaise)}${backPart}`;
+  }
+  return { numbers, share, backWord: gave ? 'back' : 'paid back', also };
 }
 
 /**
