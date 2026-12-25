@@ -10,6 +10,19 @@ import { getLastDetectedAt, syncCapturedNotifications } from '../db/detectedCapt
 const QUIET_DAYS = 3;
 
 /**
+ * Reads every detection setting from Android at once (these checks are
+ * instant): { accessGranted, batteryUnrestricted, remindersEnabled, remindersAllowed }.
+ */
+export function readDetectionSettings() {
+  return {
+    accessGranted: listener.isPermissionGranted(),
+    batteryUnrestricted: listener.isBatteryUnrestricted(),
+    remindersEnabled: listener.areRemindersEnabled(),
+    remindersAllowed: listener.canShowReminders(),
+  };
+}
+
+/**
  * Makes sure the notification reader is connected, then moves newly captured
  * notifications into the database. Never throws: detection is optional, so a
  * problem here must not break the screen.

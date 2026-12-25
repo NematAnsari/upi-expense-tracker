@@ -71,11 +71,6 @@ export function parseOptionalAmount(input) {
   return String(input ?? '').trim() === '' ? { paise: null } : parseAmountToPaise(input);
 }
 
-/** Average in whole paise, rounded to the nearest paisa. */
-export function averagePaise(totalPaise, count) {
-  return count > 0 ? Math.round(totalPaise / count) : 0;
-}
-
 /** Share of a total as a percentage number (0-100). Returns 0 when the total is 0. */
 export function percentOf(part, total) {
   return total > 0 ? (part * 100) / total : 0;

@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  averagePaise,
-  formatINR,
-  MAX_AMOUNT_PAISE,
-  paiseToInputString,
-  parseAmountToPaise,
-  percentOf,
-} from '../src/utils/money.js';
+import { formatINR, MAX_AMOUNT_PAISE, paiseToInputString, parseAmountToPaise, percentOf } from '../src/utils/money.js';
 
 test('parses valid amounts into exact paise', () => {
   assert.deepEqual(parseAmountToPaise('250'), { paise: 25000 });
@@ -53,10 +46,7 @@ test('converts paise back to an editable string', () => {
   assert.equal(paiseToInputString(1), '0.01');
 });
 
-test('averages and percentages handle zero', () => {
-  assert.equal(averagePaise(0, 0), 0);
-  assert.equal(averagePaise(1000, 3), 333);
-  assert.equal(averagePaise(1001, 2), 501);
+test('percentages handle zero', () => {
   assert.equal(percentOf(50, 0), 0);
   assert.equal(percentOf(25, 100), 25);
 });

@@ -6,11 +6,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import {
-  areRemindersEnabled,
   canShowReminders,
   isAvailable,
-  isBatteryUnrestricted,
-  isPermissionGranted,
   openAppSettings,
   openPermissionSettings,
   setRemindersEnabled,
@@ -22,19 +19,9 @@ import { DetectionHealthCard } from '../components/sections/DetectionHealthCard'
 import { colors, fontSize, layout, spacing, type } from '../constants/theme';
 import { countPendingDetected, listRecentDetected } from '../db/detected';
 import { detectionSetupLines } from '../domain/detectionHealth';
-import { syncDetectedPayments } from '../services/detection';
+import { readDetectionSettings, syncDetectedPayments } from '../services/detection';
 import { askChoice, showError } from '../utils/notify';
 import { plural } from '../utils/text';
-
-/** Reads every setting from Android at once. These checks are instant. */
-function readSettings() {
-  return {
-    accessGranted: isPermissionGranted(),
-    batteryUnrestricted: isBatteryUnrestricted(),
-    remindersEnabled: areRemindersEnabled(),
-    remindersAllowed: canShowReminders(),
-  };
-}
 
 /** Android 13+ asks before an app may show notifications. Resolves true if allowed. */
 async function requestNotificationPermission() {
@@ -48,14 +35,14 @@ async function requestNotificationPermission() {
 export default function PaymentDetectionScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
-  const [settings, setSettings] = useState(readSettings);
+  const [settings, setSettings] = useState(readDetectionSettings);
   // When the newest bank message came (or null), and how many payments wait on Review.
   const [lastMessageAt, setLastMessageAt] = useState(null);
   const [pendingCount, setPendingCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = useCallback(async () => {
-    setSettings(readSettings());
+    setSettings(readDetectionSettings());
     try {
       await syncDetectedPayments(db);
       const [[newest], count] = await Promise.all([listRecentDetected(db, 1), countPendingDetected(db)]);
@@ -109,7 +96,7 @@ export default function PaymentDetectionScreen() {
       }
     }
     setRemindersEnabled(turnOn);
-    setSettings(readSettings());
+    setSettings(readDetectionSettings());
   }
 
   // Access opens Android's notification access list; battery and blocked alerts open app info.

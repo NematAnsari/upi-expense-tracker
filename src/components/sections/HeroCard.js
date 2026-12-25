@@ -1,35 +1,49 @@
-// The dark green card at the top of a tab: a line on top, two totals side by
+// The soft mint card at the top of a tab: a line on top, two totals side by
 // side (money out and money in) with a small last line each, and two add
 // buttons. Expenses: Spent / Received. Given & Taken: To receive / To return.
+// Same brightness as the rest of the app: dark and forest green words (never
+// grey, too faint on mint), red and green amounts, white circles.
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { cardEnter } from '../../constants/motion';
-import { colors, fontSize, opacity, radius, shadow, size, spacing, type } from '../../constants/theme';
+import { amountColor, colors, fontSize, opacity, radius, shadow, size, spacing, type } from '../../constants/theme';
 import { formatINR } from '../../utils/money';
 import { ICONS, OutlineIcon } from '../icons/icons';
 
-// Readable on the dark card: a soft red for money out (the light green is money in).
-const OUT_ON_DARK = '#F5A3A3';
-
-// Each half's arrow and color: money going out or coming in.
+// Each half's arrow and the money color of its amount: red going out, green coming in.
 const WAYS = {
-  out: { draw: ICONS.arrowOut, color: OUT_ON_DARK },
-  in: { draw: ICONS.arrowIn, color: colors.primaryOnDark },
+  out: { draw: ICONS.arrowOut, color: amountColor('debit') },
+  in: { draw: ICONS.arrowIn, color: amountColor('credit') },
 };
 
-/** A "+ label" button inside the card. filled: light green; otherwise an outline. */
-function HeroButton({ label, spokenLabel, filled, onPress }) {
-  const color = filled ? colors.dark : colors.onPrimary;
+// Thin green lines and edges on the mint card.
+export const MINT_LINE = 'rgba(30, 107, 58, 0.18)';
+
+/** The mint card itself (shared by the top cards on the tabs, the person page and Reports). */
+export const MINT_CARD = {
+  padding: spacing.lg,
+  borderRadius: radius.card,
+  borderWidth: 1,
+  borderColor: MINT_LINE,
+  backgroundColor: colors.primarySoft,
+  ...shadow.card,
+};
+
+/** A "+ label" button inside the card. filled: forest green; otherwise white. disabled: greyed out. */
+function HeroButton({ label, spokenLabel, filled, onPress, disabled = false }) {
+  const color = filled ? colors.onPrimary : colors.primary;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={spokenLabel}
+      accessibilityState={{ disabled }}
       onPress={onPress}
+      disabled={disabled}
       style={({ pressed }) => [
         styles.button,
         filled ? styles.buttonFilled : styles.buttonOutline,
-        pressed && styles.pressed,
+        (pressed || disabled) && styles.pressed,
       ]}
     >
       <OutlineIcon draw={ICONS.plus} color={color} size={size.iconSmall} />
@@ -40,7 +54,7 @@ function HeroButton({ label, spokenLabel, filled, onPress }) {
   );
 }
 
-/** The small round arrow on a dark card: money going out ('out') or coming in ('in'). */
+/** The small round arrow on a white circle: money going out ('out') or coming in ('in'). */
 export function WayArrow({ way }) {
   const { draw, color } = WAYS[way];
   return (
@@ -58,7 +72,12 @@ function Half({ label, way, paise, sub }) {
         <WayArrow way={way} />
         <Text style={styles.halfLabel}>{label}</Text>
       </View>
-      <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+      <Text
+        style={[styles.amount, { color: WAYS[way].color }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
+      >
         {formatINR(paise)}
       </Text>
       {sub ? (
@@ -77,8 +96,9 @@ function Half({ label, way, paise, sub }) {
  *  Today ₹200.00    │ Nothing today
  *  [ + Expense ]   [ + Income ]
  * title: the line on top. halves: two { label, way: 'out' | 'in', paise, sub },
- * sub being the small last line (left out: none). buttons: two
- * { label, spokenLabel, onPress }; the first one is filled.
+ * sub being the small last line (left out: none). buttons: up to two
+ * { label, spokenLabel, onPress, disabled }; the first one is filled. None: no
+ * button row.
  */
 export function HeroCard({ title, halves, buttons }) {
   return (
@@ -89,27 +109,23 @@ export function HeroCard({ title, halves, buttons }) {
         <View style={styles.split} />
         <Half {...halves[1]} />
       </View>
-      <View style={styles.buttons}>
-        {buttons.map((button, index) => (
-          <HeroButton key={button.label} {...button} filled={index === 0} />
-        ))}
-      </View>
+      {buttons?.length > 0 ? (
+        <View style={styles.buttons}>
+          {buttons.map((button, index) => (
+            <HeroButton key={button.label} {...button} filled={index === 0} />
+          ))}
+        </View>
+      ) : null}
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   pressed: { opacity: opacity.pressed },
-  card: {
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.card,
-    backgroundColor: colors.dark,
-    ...shadow.raised,
-  },
-  title: { ...type.muted, color: colors.primaryOnDark },
+  card: { ...MINT_CARD, gap: spacing.md },
+  title: { ...type.muted, fontWeight: '600', color: colors.primary },
   halves: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.md },
-  split: { width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(143, 212, 164, 0.35)' },
+  split: { width: StyleSheet.hairlineWidth, backgroundColor: MINT_LINE },
   half: { flex: 1, gap: spacing.xs },
   halfHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   arrow: {
@@ -118,11 +134,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: colors.surface,
   },
-  halfLabel: { ...type.buttonSmall, color: colors.onPrimary },
-  amount: { fontSize: fontSize.xl, fontWeight: '700', color: colors.onPrimary },
-  today: { fontSize: fontSize.xs, color: colors.primaryOnDark },
+  halfLabel: { ...type.buttonSmall, color: colors.text },
+  amount: { fontSize: fontSize.xl, fontWeight: '700' },
+  today: { fontSize: fontSize.xs, color: colors.primary },
   buttons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   button: {
     flex: 1,
@@ -133,7 +149,7 @@ const styles = StyleSheet.create({
     minHeight: size.controlSmall,
     borderRadius: radius.pill,
   },
-  buttonFilled: { backgroundColor: colors.primaryOnDark },
-  buttonOutline: { borderWidth: 1, borderColor: 'rgba(143, 212, 164, 0.5)' },
+  buttonFilled: { backgroundColor: colors.primary },
+  buttonOutline: { borderWidth: 1, borderColor: MINT_LINE, backgroundColor: colors.surface },
   buttonText: type.button,
 });

@@ -1,19 +1,24 @@
-// Review Payments: payments found in bank SMS and UPI app notifications, as
-// cards grouped by day. Each card is added right there: the icon on the left is
-// the category, round buttons say what it was (Spent, Gave, Paid back, Shop...),
-// then Ignore or Add. "Add all" adds the ones that need no check, as shown. The
-// ⓘ opens the full card. Every Add or Ignore can be undone for a few seconds.
+// Review Payments: payments found in bank SMS and UPI app notifications.
+//   A mint card on top: how many wait, money paid and received with their
+//   counts, and Add N ready (the ones that need no check, as shown).
+//   Cards grouped by day with each day's totals. Each card is added right
+//   there: the icon on the left is the category, small equal pills say what it
+//   was (Spent, Gave, Paid back, Shop...), an amber box when something needs a
+//   look, then Ignore and Add. The ⓘ opens the full card (the receipt ticket).
+//   Every Add or Ignore can be undone for a few seconds.
 
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { BottomSheet } from '../components/basics/BottomSheet';
 import { EmptyState, ErrorState, LoadingState } from '../components/basics/ScreenStates';
 import { UndoBar } from '../components/basics/UndoBar';
+import { DayHeader } from '../components/sections/DayHeader';
 import { DetectedPaymentCard } from '../components/sections/DetectedPaymentCard';
+import { HeroCard } from '../components/sections/HeroCard';
 import { WaitingPaymentCard } from '../components/sections/WaitingPaymentCard';
-import { colors, fontSize, opacity, radius, size, spacing, type } from '../constants/theme';
+import { colors, spacing } from '../constants/theme';
 import { createCategory, listCategories } from '../db/categories';
 import {
   addDetectedAsTransaction,
@@ -29,13 +34,12 @@ import {
 import { checkReturnAmount, getPeopleBalances } from '../db/people';
 import { checkShopPayment, listShopAccounts } from '../db/shopAccounts';
 import { loanLabel } from '../domain/entryTypes';
-import { groupByDay } from '../domain/dayGroups';
+import { dayTotals, groupByDay } from '../domain/dayGroups';
 import { handSavedNote } from '../domain/doubleEntry';
 import { suggestReturnType } from '../domain/people';
 import { canAddInBatch, loanTypeOf, shopOf, suggestionNote, transactionFor, typeOf } from '../domain/reviewChoices';
 import { ACTIVITIES } from '../domain/transactionForm';
 import { useFocusQuery } from '../hooks/useFocusQuery';
-import { AnimatedPressable, usePressAnimation } from '../hooks/usePressAnimation';
 import { useUndoableAction } from '../hooks/useUndoableAction';
 import { syncDetectedPayments } from '../services/detection';
 import { formatINR } from '../utils/money';
@@ -87,7 +91,6 @@ export default function ReviewPaymentsScreen() {
   }, [db]);
   const { data, error, reload } = useFocusQuery(loader);
   const { busy, undoAction, runWithUndo, handleUndo, hideUndo } = useUndoableAction(reload);
-  const addAllPress = usePressAnimation({ dimmed: busy, pressedOpacity: opacity.pressedFilled });
 
   const closeSheet = () => setOpenId(null);
 
@@ -252,6 +255,12 @@ export default function ReviewPaymentsScreen() {
   const ready = data.items.filter((item) => canAddInBatch(withPickedName(item), choices, data));
   const needLook = data.items.length - ready.length;
   const openItem = data.items.find((item) => item.id === openId) ?? null;
+  const totals = dayTotals(data.items);
+  const paidCount = data.items.filter((item) => item.direction === 'debit').length;
+  const receivedCount = data.items.length - paidCount;
+  const countText = (count) => (count > 0 ? plural(count, 'payment', 'payments') : 'None');
+  const lookText = needLook === 1 ? '1 needs a look' : `${needLook} need a look`;
+  const addLabel = ready.length === data.items.length ? `Add all ${ready.length}` : `Add ${ready.length} ready`;
 
   return (
     <View style={styles.screen}>
@@ -262,33 +271,31 @@ export default function ReviewPaymentsScreen() {
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
-          data.items.length > 0 ? (
-            <View style={styles.header}>
-              <View style={styles.flex}>
-                <Text style={styles.summary}>{`${data.items.length} waiting`}</Text>
-                {ready.length > 0 && needLook > 0 ? (
-                  <Text style={styles.muted}>{`${needLook} need a look first`}</Text>
-                ) : null}
-              </View>
-              {ready.length > 0 ? (
-                <AnimatedPressable
-                  accessibilityRole="button"
-                  disabled={busy}
-                  onPress={() => handleAddAll(ready)}
-                  onPressIn={addAllPress.onPressIn}
-                  onPressOut={addAllPress.onPressOut}
-                  hitSlop={8}
-                  style={[styles.addAll, addAllPress.animatedStyle]}
-                >
-                  <Text style={styles.addAllText}>
-                    {ready.length === data.items.length ? `Add all ${ready.length}` : `Add ${ready.length} ready`}
-                  </Text>
-                </AnimatedPressable>
-              ) : null}
-            </View>
-          ) : null
+          <View style={styles.header}>
+            {data.items.length > 0 ? (
+              <HeroCard
+                title={`${plural(data.items.length, 'payment', 'payments')} to review${needLook > 0 ? ` · ${lookText}` : ''}`}
+                halves={[
+                  { label: 'Paid', way: 'out', paise: totals.outPaise, sub: countText(paidCount) },
+                  { label: 'Received', way: 'in', paise: totals.inPaise, sub: countText(receivedCount) },
+                ]}
+                buttons={
+                  ready.length > 0
+                    ? [
+                        {
+                          label: addLabel,
+                          spokenLabel: `${addLabel}: adds the payments that need no check`,
+                          onPress: () => handleAddAll(ready),
+                          disabled: busy,
+                        },
+                      ]
+                    : []
+                }
+              />
+            ) : null}
+          </View>
         }
-        renderSectionHeader={({ section }) => <Text style={styles.sectionTitle}>{section.title}</Text>}
+        renderSectionHeader={({ section }) => <DayHeader title={section.title} rows={section.data} />}
         renderItem={({ item }) => (
           <WaitingPaymentCard
             // Opens fresh after the full card closes, so changes made there show here.
@@ -363,25 +370,9 @@ function addedLabel(item, values) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  flex: { flex: 1, gap: 2 },
   // Extra space at the bottom so the Undo bar never covers the last card.
   content: { padding: spacing.lg, paddingBottom: 96 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  summary: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },
-  muted: type.muted,
-  addAll: {
-    minHeight: size.control,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
-  },
-  addAllText: { ...type.button, color: colors.onPrimary },
-  sectionTitle: {
-    ...type.sectionLabel,
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-  },
+  header: { gap: spacing.md },
   gap: { height: spacing.md },
   // A tall card scrolls inside the sheet instead of going off the top of the screen.
   sheetScroll: { flexGrow: 0, flexShrink: 1 },

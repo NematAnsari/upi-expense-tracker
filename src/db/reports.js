@@ -1,18 +1,9 @@
 // Spending and income totals for the Expenses and Reports tabs. Money given
 // or taken and shop payments are never counted (see IS_SPENDING in sql.js).
 
-import {
-  getDayKey,
-  getDayRange,
-  getMonthKey,
-  getMonthRange,
-  getWeeksOfMonth,
-  makeMonthKey,
-  shiftMonth,
-} from '../utils/dates.js';
-import { averagePaise, percentOf } from '../utils/money.js';
+import { getDayKey, getDayRange, getMonthKey, getMonthRange, makeMonthKey, shiftMonth } from '../utils/dates.js';
+import { percentOf } from '../utils/money.js';
 import { IS_INCOME, IS_SPENDING, NEEDS_PURPOSE } from './sql.js';
-import { SELECT_TRANSACTION } from './transactions.js';
 
 const IN_RANGE = 't.occurred_at >= ? AND t.occurred_at < ?';
 
@@ -59,32 +50,6 @@ async function getCategoryTotals(db, startMs, endMs) {
   );
   const overall = rows.reduce((sum, row) => sum + row.totalPaise, 0);
   return rows.map((row) => ({ ...row, percent: percentOf(row.totalPaise, overall) }));
-}
-
-async function getHighestExpense(db, startMs, endMs) {
-  return db.getFirstAsync(
-    `${SELECT_TRANSACTION} WHERE ${IS_SPENDING} AND ${IN_RANGE}
-     ORDER BY t.amount_paise DESC, t.occurred_at DESC LIMIT 1`,
-    [startMs, endMs],
-  );
-}
-
-/** Spending per week of the month: [{ label, totalPaise, count }]. */
-async function getWeeklyTotals(db, monthKey) {
-  const { startMs, endMs } = getMonthRange(monthKey);
-  const rows = await db.getAllAsync(
-    `SELECT t.amount_paise AS amountPaise, t.occurred_at AS occurredAt
-     FROM transactions t WHERE ${IS_SPENDING} AND ${IN_RANGE}`,
-    [startMs, endMs],
-  );
-  return getWeeksOfMonth(monthKey).map((week) => {
-    const inWeek = rows.filter((row) => row.occurredAt >= week.startMs && row.occurredAt < week.endMs);
-    return {
-      label: week.label,
-      totalPaise: inWeek.reduce((sum, row) => sum + row.amountPaise, 0),
-      count: inWeek.length,
-    };
-  });
 }
 
 /** Which of the four day totals an entry adds to, or null (returns, shop payments). */
@@ -171,32 +136,23 @@ export async function getMonthlyReport(db, monthKey) {
   const previousMonthKey = shiftMonth(monthKey, -1);
   const previous = getMonthRange(previousMonthKey);
 
-  const [totals, previousTotals, received, categories, highest, weeks] = await Promise.all([
+  const [totals, previousTotals, received, categories] = await Promise.all([
     getSpendingTotals(db, month.startMs, month.endMs),
     getSpendingTotals(db, previous.startMs, previous.endMs),
     getIncomeTotals(db, month.startMs, month.endMs),
     getCategoryTotals(db, month.startMs, month.endMs),
-    getHighestExpense(db, month.startMs, month.endMs),
-    getWeeklyTotals(db, monthKey),
   ]);
-  const changePaise = totals.totalPaise - previousTotals.totalPaise;
 
   return {
     monthKey,
     totalPaise: totals.totalPaise,
     count: totals.count,
     receivedPaise: received.totalPaise,
-    receivedCount: received.count,
-    averagePaise: averagePaise(totals.totalPaise, totals.count),
-    highest,
     categories,
-    weeks,
     comparison: {
       previousMonthKey,
       previousTotalPaise: previousTotals.totalPaise,
-      changePaise,
-      // No percent when last month had no spending.
-      changePercent: previousTotals.totalPaise > 0 ? percentOf(changePaise, previousTotals.totalPaise) : null,
+      changePaise: totals.totalPaise - previousTotals.totalPaise,
     },
   };
 }

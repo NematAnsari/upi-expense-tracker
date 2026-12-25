@@ -9,7 +9,6 @@ import {
   getDayRange,
   getMonthKey,
   getMonthRange,
-  getWeeksOfMonth,
   isCurrentOrFutureMonth,
   shiftMonth,
   withDateFrom,
@@ -42,21 +41,6 @@ test('day range is local midnight to midnight', () => {
   const { startMs, endMs } = getDayRange(new Date(2026, 9, 25, 15, 30));
   assert.equal(startMs, new Date(2026, 9, 25).getTime());
   assert.equal(endMs, new Date(2026, 9, 26).getTime());
-});
-
-test('week buckets cover the whole month with no gaps', () => {
-  for (const monthKey of ['2026-02', '2028-02', '2026-04', '2026-10']) {
-    const buckets = getWeeksOfMonth(monthKey);
-    const { startMs, endMs } = getMonthRange(monthKey);
-    assert.equal(buckets[0].startMs, startMs);
-    assert.equal(buckets.at(-1).endMs, endMs);
-    for (let i = 1; i < buckets.length; i += 1) {
-      assert.equal(buckets[i].startMs, buckets[i - 1].endMs);
-    }
-  }
-  assert.equal(getWeeksOfMonth('2026-02').length, 4); // 28 days
-  assert.equal(getWeeksOfMonth('2028-02').at(-1).label, '29-29 Feb'); // leap year
-  assert.equal(getWeeksOfMonth('2026-10').at(-1).label, '29-31 Oct');
 });
 
 test('current or future month check', () => {

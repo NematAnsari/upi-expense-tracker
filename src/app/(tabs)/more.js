@@ -1,71 +1,87 @@
 // More: the less frequent screens, kept off the main tabs so they stay simple.
-//   Review payments sits on top in its own white card: green icon and a green
-//   count while payments wait, plain "All caught up" otherwise.
-//   Below it, one card of rows: round icon, title and a short description.
+//   The mint Review card on top (Review now while payments wait), then six
+//   white tiles, two a row, each with a live line: shop dues, bank accounts,
+//   detection health, backup age, categories in use.
 
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { ICONS } from '../../components/icons/icons';
-import { LIST_ROW_ICON_SIZE, ListRow } from '../../components/basics/ListRow';
 import Animated from 'react-native-reanimated';
+import { isAvailable, supportsReminders } from '../../../modules/upi-notification-listener';
+import { ICONS } from '../../components/icons/icons';
+import { MoreTile, ReviewCard } from '../../components/sections/MoreTiles';
 import { cardEnter } from '../../constants/motion';
-import { colors, layout, radius, shadow, spacing } from '../../constants/theme';
+import { colors, layout, spacing } from '../../constants/theme';
+import { listAccounts } from '../../db/accounts';
+import { countTransactions, getLastBackupAt } from '../../db/backup';
+import { listCategoriesToManage } from '../../db/categories';
 import { countPendingDetected } from '../../db/detected';
+import { listShopAccounts } from '../../db/shopAccounts';
+import { detectionSetupLines } from '../../domain/detectionHealth';
+import { backupLine, bankLine, categoryLine, detectionLine, shopLine } from '../../domain/moreLines';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
+import { readDetectionSettings } from '../../services/detection';
 
-// The rows under Review payments, in order, with their icons (shared drawings from icons.js).
-const MENU_ROWS = [
-  { key: 'history', icon: ICONS.oldest, title: 'History', subtitle: 'Search past entries', route: '/history' },
-  { key: 'shops', icon: ICONS.cup, title: 'Shop accounts', subtitle: 'Pay-later shops', route: '/shops' },
-  { key: 'banks', icon: ICONS.bank, title: 'Bank accounts', subtitle: 'Name your accounts', route: '/bank-accounts' },
-  {
-    key: 'detection',
-    icon: ICONS.bell,
-    title: 'Payment detection',
-    subtitle: 'Notification access, battery, alerts',
-    route: '/payment-detection',
-  },
-  { key: 'backup', icon: ICONS.download, title: 'Backup & restore', subtitle: 'Save or restore', route: '/backup' },
-  {
-    key: 'categories',
-    icon: ICONS.reference,
-    title: 'Categories',
-    subtitle: 'Rename, hide, merge or delete',
-    route: '/categories',
-  },
+// The tiles in order, two a row. `fallback` shows until the live line loads
+// (or if it could not load), so the menu always works.
+const TILES = [
+  { key: 'history', icon: ICONS.oldest, title: 'History', route: '/history', fallback: 'Search past entries' },
+  { key: 'shops', icon: ICONS.cup, title: 'Shop accounts', route: '/shops', fallback: 'Pay-later shops' },
+  { key: 'banks', icon: ICONS.bank, title: 'Bank accounts', route: '/bank-accounts', fallback: 'Name your accounts' },
+  { key: 'detection', icon: ICONS.bell, title: 'Detection', route: '/payment-detection', fallback: 'Bank messages' },
+  { key: 'backup', icon: ICONS.download, title: 'Backup', route: '/backup', fallback: 'Save or restore' },
+  { key: 'categories', icon: ICONS.reference, title: 'Categories', route: '/categories', fallback: 'Rename or hide' },
 ];
+
+const ROWS = [TILES.slice(0, 2), TILES.slice(2, 4), TILES.slice(4, 6)];
 
 export default function MoreScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
-  const loader = useCallback(async () => ({ pendingCount: await countPendingDetected(db) }), [db]);
-  const { data } = useFocusQuery(loader);
 
-  const pendingCount = data?.pendingCount ?? 0;
-  const waiting = pendingCount > 0;
+  const loader = useCallback(async () => {
+    const [pendingCount, shops, accounts, categories, entryCount, lastBackupAt] = await Promise.all([
+      countPendingDetected(db),
+      listShopAccounts(db),
+      listAccounts(db),
+      listCategoriesToManage(db),
+      countTransactions(db),
+      getLastBackupAt(db),
+    ]);
+    const detection = isAvailable ? detectionSetupLines(readDetectionSettings(), supportsReminders) : null;
+    return {
+      pendingCount,
+      // History has no live line: its fallback stays.
+      lines: {
+        shops: shopLine(shops),
+        banks: bankLine(accounts),
+        detection: detectionLine(detection),
+        backup: backupLine(entryCount, lastBackupAt, Date.now()),
+        categories: categoryLine(categories),
+      },
+    };
+  }, [db]);
+  const { data } = useFocusQuery(loader);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Animated.View entering={cardEnter} style={styles.card}>
-        <ListRow
-          icon={ICONS.envelope}
-          iconOff={!waiting}
-          title="Review payments"
-          subtitle={waiting ? null : 'All caught up'}
-          count={pendingCount}
-          accessibilityLabel={`Review payments, ${waiting ? `${pendingCount} waiting` : 'all caught up'}`}
-          onPress={() => router.push('/review-payments')}
-        />
+      <Animated.View entering={cardEnter}>
+        <ReviewCard pendingCount={data?.pendingCount ?? 0} onPress={() => router.push('/review-payments')} />
       </Animated.View>
 
-      <Animated.View entering={cardEnter} style={styles.card}>
-        {MENU_ROWS.map((row, index) => (
-          <View key={row.key}>
-            {/* The line starts at the text, not under the icon. */}
-            {index > 0 ? <View style={styles.divider} /> : null}
-            <ListRow icon={row.icon} title={row.title} subtitle={row.subtitle} onPress={() => router.push(row.route)} />
+      <Animated.View entering={cardEnter} style={styles.grid}>
+        {ROWS.map((row) => (
+          <View key={row[0].key} style={styles.gridRow}>
+            {row.map((tile) => (
+              <MoreTile
+                key={tile.key}
+                icon={tile.icon}
+                title={tile.title}
+                line={data?.lines[tile.key] ?? { text: tile.fallback, tone: 'muted' }}
+                onPress={() => router.push(tile.route)}
+              />
+            ))}
           </View>
         ))}
       </Animated.View>
@@ -76,10 +92,6 @@ export default function MoreScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: layout.screen,
-  card: { backgroundColor: colors.surface, borderRadius: radius.card, ...shadow.card, paddingHorizontal: spacing.md },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: LIST_ROW_ICON_SIZE + spacing.md,
-    backgroundColor: colors.border,
-  },
+  grid: { gap: spacing.md },
+  gridRow: { flexDirection: 'row', gap: spacing.md },
 });

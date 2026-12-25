@@ -4,9 +4,8 @@ import { colors, fontSize, radius, shadow, size, spacing } from '../../constants
 /**
  * Tabs inside a screen, side by side ("Money given | Money taken").
  * options: [{ value, label }]. The selected one is white on a pale green track.
- * small: smaller text, so three choices fit on a card.
  */
-export function SegmentedControl({ options, value, onChange, small = false }) {
+export function SegmentedControl({ options, value, onChange }) {
   return (
     <View style={styles.track} accessibilityRole="tablist">
       {options.map((option) => {
@@ -20,10 +19,7 @@ export function SegmentedControl({ options, value, onChange, small = false }) {
             onPress={() => onChange(option.value)}
             style={[styles.segment, selected && styles.selected]}
           >
-            <Text
-              style={[styles.label, small && styles.smallLabel, selected && styles.selectedLabel]}
-              numberOfLines={1}
-            >
+            <Text style={[styles.label, selected && styles.selectedLabel]} numberOfLines={1}>
               {option.label}
             </Text>
           </Pressable>
@@ -51,6 +47,5 @@ const styles = StyleSheet.create({
   },
   selected: { backgroundColor: colors.surface, ...shadow.card },
   label: { fontSize: fontSize.md, fontWeight: '600', color: colors.textMuted },
-  smallLabel: { fontSize: fontSize.sm },
   selectedLabel: { color: colors.text },
 });

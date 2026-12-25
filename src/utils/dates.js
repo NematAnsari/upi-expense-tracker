@@ -84,23 +84,6 @@ export function getDayRange(date = new Date()) {
   return { startMs: start.getTime(), endMs: end.getTime() };
 }
 
-/** A month in weeks of days 1-7, 8-14, 15-21, 22-28 and 29 to the end. */
-export function getWeeksOfMonth(monthKey) {
-  const { year, month } = parseMonthKey(monthKey);
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const buckets = [];
-
-  for (let firstDay = 1; firstDay <= daysInMonth; firstDay += 7) {
-    const lastDay = Math.min(firstDay + 6, daysInMonth);
-    buckets.push({
-      label: `${firstDay}-${lastDay} ${shortMonth(month)}`,
-      startMs: new Date(year, month - 1, firstDay).getTime(),
-      endMs: new Date(year, month - 1, lastDay + 1).getTime(),
-    });
-  }
-  return buckets;
-}
-
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** "Mon, 3 Nov" */

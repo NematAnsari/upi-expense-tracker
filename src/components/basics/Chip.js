@@ -28,7 +28,7 @@ export function Chip({ label, selected = false, onPress, onLongPress, accessory 
 }
 
 const styles = StyleSheet.create({
-  // White pill; dark when selected.
+  // White pill; forest green when selected.
   chip: {
     minHeight: size.chip,
     paddingHorizontal: spacing.md,
@@ -39,8 +39,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   selected: {
-    borderColor: colors.dark,
-    backgroundColor: colors.dark,
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
   },
   content: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   text: { fontSize: fontSize.sm, color: colors.text },

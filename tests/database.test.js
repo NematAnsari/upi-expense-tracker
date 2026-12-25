@@ -121,9 +121,6 @@ test('monthly report: totals, categories, boundaries, deletes and credits', asyn
   const expectedTotal = 50000 + 25025 + 100000 + 10 + 20 + 300000;
   assert.equal(report.totalPaise, expectedTotal); // ₹4,750.55
   assert.equal(report.count, 6);
-  assert.equal(report.averagePaise, Math.round(expectedTotal / 6));
-  assert.equal(report.highest.amountPaise, 300000);
-  assert.equal(report.highest.categoryName, 'Rent');
 
   assert.deepEqual(
     report.categories.map((c) => [c.categoryName, c.totalPaise, c.count]),
@@ -138,31 +135,22 @@ test('monthly report: totals, categories, boundaries, deletes and credits', asyn
   const percentSum = report.categories.reduce((sum, c) => sum + c.percent, 0);
   assert.ok(Math.abs(percentSum - 100) < 1e-9);
 
-  const weekSum = report.weeks.reduce((sum, w) => sum + w.totalPaise, 0);
-  assert.equal(weekSum, report.totalPaise);
-  assert.equal(report.weeks[0].totalPaise, 50000);
-  assert.equal(report.weeks.at(-1).totalPaise, 300000);
-
   assert.equal(report.comparison.previousMonthKey, '2026-09');
   assert.equal(report.comparison.previousTotalPaise, 150000);
   assert.equal(report.comparison.changePaise, expectedTotal - 150000);
-  assert.ok(Math.abs(report.comparison.changePercent - ((expectedTotal - 150000) * 100) / 150000) < 1e-9);
 
   const november = await getMonthlyReport(db, '2026-11');
   assert.equal(november.totalPaise, 20000);
   assert.equal(november.count, 1);
 });
 
-test('empty month report has zeros and no percentage change', async () => {
+test('empty month report has zeros and no change', async () => {
   const { db } = await setup();
   const report = await getMonthlyReport(db, '2026-10');
   assert.equal(report.totalPaise, 0);
   assert.equal(report.count, 0);
-  assert.equal(report.averagePaise, 0);
-  assert.equal(report.highest, null);
   assert.deepEqual(report.categories, []);
-  assert.ok(report.weeks.every((w) => w.totalPaise === 0));
-  assert.equal(report.comparison.changePercent, null);
+  assert.equal(report.comparison.changePaise, 0);
 });
 
 test('dashboard data: month and today; the list is newest first', async () => {

@@ -1,118 +1,76 @@
-// Reports tab. Month: one month at a glance. Days: a calendar of what was
-// spent, received, given or taken each day (see DayCalendar). Year: 12 months
-// at a glance (see YearReport); tap a month to open it in Month.
-//   Month card: "Spent in November", the total and the change from last month
-//   on top; a ring of spending by category below, with each slice's name and %
-//   in two columns under it; then the money received.
-//   Where it went: every category with its color dot, amount and %; tap one
-//   to see its entries in History.
-//   Given & Taken: the two remaining totals as full-width lines (all time,
-//   never part of spending).
+// Reports tab. Month / Days / Year as chips, then the month or year arrows.
+//   Month: the mint card read in one go ("You spent", the change from last
+//   month, a bar split by category, Received and Saved; see MonthStoryCard),
+//   Where it went as bars (top 5 first; tap one for its entries in History),
+//   then Given & Taken (all time, never part of spending).
+//   Days: kind chips, the mint card with the total and three quick facts, the
+//   heat calendar, the tapped day's entries, then By weekday and Week by week.
+//   Year: the mint card with the 12 bars, then the month lines; tap a month to
+//   open it in Month (see YearReport).
 // Amounts: red paid, green received.
 
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Amount } from '../../components/basics/Amount';
 import { Card } from '../../components/basics/Card';
-import { SegmentedControl } from '../../components/basics/SegmentedControl';
-import { DAY_KIND_OPTIONS, DayCalendar, DayKindTotal } from '../../components/sections/DayCalendar';
-import { CategoryRing, ringSlices, shortPercent } from '../../components/sections/CategoryRing';
-import { MonthSelector } from '../../components/sections/MonthSelector';
-import { YearReport, YearSelector } from '../../components/sections/YearReport';
+import { Chip } from '../../components/basics/Chip';
 import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
+import { SideScrollRow } from '../../components/basics/SideScrollRow';
 import { TextLink } from '../../components/basics/TextLink';
-import { chartOtherColor, colors, fontSize, layout, opacity, spacing, type } from '../../constants/theme';
-import { Chevron } from '../../components/icons/icons';
+import { ICONS, OutlineIcon } from '../../components/icons/icons';
+import { CategoryBars } from '../../components/sections/CategoryBars';
+import { DayEntriesCard } from '../../components/sections/DayEntriesCard';
+import { DayTotalCard } from '../../components/sections/DayTotalCard';
+import { DAY_KIND_OPTIONS, HeatCalendar } from '../../components/sections/HeatCalendar';
+import { MonthSelector } from '../../components/sections/MonthSelector';
+import { MonthStoryCard } from '../../components/sections/MonthStoryCard';
+import { WeekByWeek } from '../../components/sections/WeekByWeek';
+import { WeekdayPattern } from '../../components/sections/WeekdayPattern';
+import { YearReport, YearSelector } from '../../components/sections/YearReport';
+import { colors, layout, radius, size, spacing, type } from '../../constants/theme';
+import { getPeopleBalances } from '../../db/people';
 import { getDailyTotals, getMonthlyReport, getYearTotals } from '../../db/reports';
+import { listTransactions } from '../../db/transactions';
 import { BALANCE_TEXT } from '../../domain/people';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
-import { formatMonthLabel, getMonthKey, MONTH_NAMES, parseMonthKey } from '../../utils/dates';
-import { formatINR, percentOf } from '../../utils/money';
-import { plural } from '../../utils/text';
-import { getPeopleBalances } from '../../db/people';
-
-/** "November" */
-function monthName(monthKey) {
-  return MONTH_NAMES[parseMonthKey(monthKey).month - 1];
-}
-
-/** A small round color dot: the category's slice color in the ring. */
-function Dot({ color }) {
-  return <View style={[styles.dot, { backgroundColor: color }]} />;
-}
-
-/** "▲ ₹500.00 more than October" (red), "▼ ... less" (green) or a plain note. */
-function Comparison({ comparison }) {
-  const { previousMonthKey, previousTotalPaise, changePaise } = comparison;
-  const month = monthName(previousMonthKey);
-  if (previousTotalPaise === 0) {
-    return <Text style={styles.muted}>Nothing spent in {month} to compare</Text>;
-  }
-  if (changePaise === 0) {
-    return <Text style={styles.muted}>Same as {month}</Text>;
-  }
-  const more = changePaise > 0;
-  return (
-    <Text style={styles.muted}>
-      <Text style={[styles.change, { color: more ? colors.expense : colors.income }]}>
-        {`${more ? '▲' : '▼'} ${formatINR(Math.abs(changePaise))} ${more ? 'more' : 'less'}`}
-      </Text>
-      {` than ${month}`}
-    </Text>
-  );
-}
-
-/** "Money to receive          ₹57,000.00", or the zero text in grey. */
-function BalanceLine({ label, paise, direction, zeroText }) {
-  return (
-    <View style={styles.balanceLine}>
-      <Text style={styles.balanceLabel}>{label}</Text>
-      {paise > 0 ? (
-        <Amount paise={paise} direction={direction} size="lg" />
-      ) : (
-        <Text style={styles.muted}>{zeroText}</Text>
-      )}
-    </View>
-  );
-}
-
-/**
- * One line in "Where it went":
- *   ●  Food & Dining            ₹4,200.00  ›
- *      6 expenses                     34%
- * onPress(categoryId) opens its entries.
- */
-function CategoryLine({ category, color, percent, onPress }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${category.categoryName}: ${formatINR(category.totalPaise)}, ${shortPercent(percent)}. Show entries`}
-      onPress={() => onPress(category.categoryId)}
-      style={({ pressed }) => [styles.line, pressed && styles.pressed]}
-    >
-      <Dot color={color} />
-      <View style={styles.lineText}>
-        <Text style={styles.lineName} numberOfLines={1}>
-          {category.categoryName}
-        </Text>
-        <Text style={styles.muted}>{plural(category.count, 'expense', 'expenses')}</Text>
-      </View>
-      <View style={styles.lineRight}>
-        <Amount paise={category.totalPaise} direction="debit" />
-        <Text style={styles.muted}>{shortPercent(percent)}</Text>
-      </View>
-      <Chevron />
-    </Pressable>
-  );
-}
+import { formatMonthLabel, getDayRange, getMonthKey, parseMonthKey } from '../../utils/dates';
 
 const VIEWS = [
   { value: 'month', label: 'Month' },
   { value: 'days', label: 'Days' },
   { value: 'year', label: 'Year' },
 ];
+
+// The Given & Taken lines: a soft round arrow, the label, the amount (or the zero text).
+const BALANCE_SIDES = [
+  { key: 'toReceivePaise', label: BALANCE_TEXT.toReceive, direction: 'credit', zeroText: 'Nothing to receive' },
+  { key: 'toReturnPaise', label: BALANCE_TEXT.toReturn, direction: 'debit', zeroText: 'Nothing to return' },
+];
+
+/** "(↙) Money to receive        ₹57,000.00", or the zero text. */
+function BalanceLine({ label, paise, direction, zeroText, first }) {
+  const credit = direction === 'credit';
+  return (
+    <View style={[styles.balanceLine, !first && styles.divider]}>
+      <View style={[styles.badge, { backgroundColor: credit ? colors.incomeSoft : colors.expenseSoft }]}>
+        <OutlineIcon
+          draw={credit ? ICONS.arrowIn : ICONS.arrowOut}
+          color={credit ? colors.income : colors.expense}
+          size={size.iconSmall}
+          strokeWidth={2.4}
+        />
+      </View>
+      <Text style={styles.balanceLabel}>{label}</Text>
+      {paise > 0 ? (
+        <Amount paise={paise} direction={direction} size="lg" />
+      ) : (
+        <Text style={styles.zero}>{zeroText}</Text>
+      )}
+    </View>
+  );
+}
 
 export default function ReportsScreen() {
   const db = useSQLiteContext();
@@ -132,11 +90,24 @@ export default function ReportsScreen() {
       getDailyTotals(db, monthKey),
       getYearTotals(db, year),
     ]);
-    // Read here, not during render, so the Year view knows which months are still ahead.
+    // Read here, not during render, so the Year and Days views know what is still ahead.
     const thisMonthKey = getMonthKey();
-    return { ...monthly, balances, days, year, yearMonths, thisMonthKey };
+    const todayStart = getDayRange().startMs;
+    return { ...monthly, balances, days, year, yearMonths, thisMonthKey, todayStart };
   }, [db, monthKey, year]);
   const { data: report, error, reload } = useFocusQuery(loader);
+
+  // The tapped day's entries, as History shows that day. Reloads on focus, so an edit shows.
+  const dayLoader = useCallback(async () => {
+    if (pickedDay == null) {
+      return null;
+    }
+    const entries = await listTransactions(db, { ...getDayRange(new Date(pickedDay)), withShopPayments: true });
+    return { dayStart: pickedDay, entries };
+  }, [db, pickedDay]);
+  const { data: dayData } = useFocusQuery(dayLoader);
+  // Null while a newly tapped day loads, so the last day's entries never show under it.
+  const dayEntries = dayData?.dayStart === pickedDay ? dayData.entries : null;
 
   // Runs only on tap. `at` makes each tap a new navigation, so History re-applies the filter.
   function openCategory(categoryId) {
@@ -146,9 +117,12 @@ export default function ReportsScreen() {
     });
   }
 
-  // Runs only on tap, like openCategory.
   function openDay(dayStart) {
     router.navigate({ pathname: '/history', params: { filter: 'day', dayStart, at: Date.now() } });
+  }
+
+  function openEntry(entry) {
+    router.push({ pathname: '/transaction/[id]', params: { id: entry.id } });
   }
 
   function changeMonth(nextMonthKey) {
@@ -170,83 +144,96 @@ export default function ReportsScreen() {
     setView('month');
   }
 
-  function renderDays() {
-    return (
-      <>
-        <SegmentedControl options={DAY_KIND_OPTIONS} value={dayKind} onChange={setDayKind} small />
-        <DayKindTotal days={report.days} kind={dayKind} />
-        <DayCalendar
-          days={report.days}
-          kind={dayKind}
-          selected={pickedDay}
-          onSelect={setPickedDay}
-          onOpenDay={openDay}
-        />
-      </>
-    );
-  }
-
   function renderMonth() {
-    const slices = ringSlices(report.categories);
-    // The list uses the same colors as the ring; categories folded into
-    // "Other categories" get its grey.
-    const colorOf = (categoryId) => slices.find((slice) => slice.categoryId === categoryId)?.color ?? chartOtherColor;
     return (
       <>
-        <Card>
-          <View style={styles.headline}>
-            <Text style={styles.muted}>{`Spent in ${monthName(monthKey)}`}</Text>
-            <Amount paise={report.totalPaise} direction="debit" size="xxl" />
-            <Comparison comparison={report.comparison} />
-          </View>
-          <View style={styles.ring}>
-            <CategoryRing slices={slices} totalPaise={report.totalPaise} />
-          </View>
-          {/* Two columns, so every name has room. */}
-          <View style={styles.legend}>
-            {slices.map((slice) => (
-              <View key={slice.key} style={styles.legendItem}>
-                <Dot color={slice.color} />
-                <Text style={styles.legendName} numberOfLines={1}>
-                  {slice.name}
-                </Text>
-                <Text style={styles.legendPercent}>{shortPercent(slice.percent)}</Text>
-              </View>
-            ))}
-          </View>
-          <View style={styles.footer}>
-            <Text style={styles.muted}>
-              {'Received '}
-              <Amount paise={report.receivedPaise} direction="credit" size="sm" />
-              {` · ${plural(report.count, 'expense', 'expenses')}`}
-            </Text>
-          </View>
-        </Card>
+        <MonthStoryCard report={report} />
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">
             Where it went
           </Text>
-          <Card>
-            {report.categories.map((category, index) => (
-              <View key={category.categoryId} style={index > 0 && styles.divider}>
-                <CategoryLine
-                  category={category}
-                  color={colorOf(category.categoryId)}
-                  percent={percentOf(category.totalPaise, report.totalPaise)}
-                  onPress={openCategory}
-                />
-              </View>
-            ))}
-          </Card>
+          {report.count === 0 ? (
+            <EmptyState
+              title="No expenses this month"
+              message={`Spending for ${formatMonthLabel(report.monthKey)} shows here once you add an expense.`}
+            />
+          ) : (
+            <CategoryBars categories={report.categories} totalPaise={report.totalPaise} onOpen={openCategory} />
+          )}
         </View>
+
+        {/* Kept apart from the spending above: these are not spending or income. */}
+        {report.balances.people.length > 0 ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle} accessibilityRole="header">
+                Given & Taken
+              </Text>
+              <TextLink label="View all ›" onPress={() => router.navigate('/given-taken')} />
+            </View>
+            <Card>
+              {BALANCE_SIDES.map((side, index) => (
+                <BalanceLine
+                  key={side.key}
+                  label={side.label}
+                  paise={report.balances[side.key]}
+                  direction={side.direction}
+                  zeroText={side.zeroText}
+                  first={index === 0}
+                />
+              ))}
+            </Card>
+            <Text style={styles.note}>All time, not spending.</Text>
+          </View>
+        ) : null}
+      </>
+    );
+  }
+
+  function renderDays() {
+    const picked = report.days.find((day) => day.startMs === pickedDay);
+    return (
+      <>
+        <SideScrollRow>
+          {DAY_KIND_OPTIONS.map((option) => (
+            <Chip
+              key={option.value}
+              label={option.label}
+              selected={dayKind === option.value}
+              onPress={() => setDayKind(option.value)}
+            />
+          ))}
+        </SideScrollRow>
+        <DayTotalCard days={report.days} kind={dayKind} monthKey={report.monthKey} todayStart={report.todayStart} />
+        <HeatCalendar
+          days={report.days}
+          kind={dayKind}
+          todayStart={report.todayStart}
+          selected={pickedDay}
+          onSelect={setPickedDay}
+        />
+        {picked ? (
+          <DayEntriesCard day={picked} entries={dayEntries} onOpenEntry={openEntry} onOpenDay={openDay} />
+        ) : null}
+        <WeekdayPattern days={report.days} kind={dayKind} todayStart={report.todayStart} />
+        <WeekByWeek days={report.days} kind={dayKind} todayStart={report.todayStart} />
       </>
     );
   }
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <SegmentedControl options={VIEWS} value={view} onChange={changeView} />
+      <SideScrollRow>
+        {VIEWS.map((option) => (
+          <Chip
+            key={option.value}
+            label={option.label}
+            selected={view === option.value}
+            onPress={() => changeView(option.value)}
+          />
+        ))}
+      </SideScrollRow>
       {view === 'year' ? (
         <YearSelector
           year={year}
@@ -260,8 +247,8 @@ export default function ReportsScreen() {
       {error ? <ErrorState onRetry={reload} /> : null}
       {!report && !error ? <LoadingState /> : null}
 
+      {report && view === 'month' ? renderMonth() : null}
       {report && view === 'days' ? renderDays() : null}
-
       {report && view === 'year' ? (
         <YearReport
           year={report.year}
@@ -270,49 +257,6 @@ export default function ReportsScreen() {
           onOpenMonth={openMonth}
         />
       ) : null}
-
-      {report && view === 'month' ? (
-        <>
-          {report.count === 0 ? (
-            <EmptyState
-              title="No expenses this month"
-              message={`Spending for ${formatMonthLabel(report.monthKey)} shows here once you add an expense.`}
-            />
-          ) : (
-            renderMonth()
-          )}
-
-          {/* Kept apart from the spending above: these are not spending or income. */}
-          {report.balances.people.length > 0 ? (
-            <View style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle} accessibilityRole="header">
-                  Given & Taken
-                </Text>
-                <TextLink label="View all ›" onPress={() => router.navigate('/given-taken')} />
-              </View>
-              {/* Full-width lines, so large amounts always fit next to their label. */}
-              <Card>
-                <BalanceLine
-                  label={BALANCE_TEXT.toReceive}
-                  paise={report.balances.toReceivePaise}
-                  direction="credit"
-                  zeroText="Nothing to receive"
-                />
-                <View style={styles.divider}>
-                  <BalanceLine
-                    label={BALANCE_TEXT.toReturn}
-                    paise={report.balances.toReturnPaise}
-                    direction="debit"
-                    zeroText="Nothing to return"
-                  />
-                </View>
-              </Card>
-              <Text style={styles.muted}>All time, not spending.</Text>
-            </View>
-          ) : null}
-        </>
-      ) : null}
     </ScrollView>
   );
 }
@@ -320,40 +264,13 @@ export default function ReportsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: layout.screen,
-  pressed: { opacity: opacity.pressed },
-  muted: type.muted,
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  // Month card.
-  headline: { gap: spacing.xs },
-  ring: { alignItems: 'center', marginVertical: spacing.lg },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm },
-  // Half the card each, with a little space before the next column.
-  legendItem: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingRight: spacing.md },
-  legendName: { flexShrink: 1, fontSize: fontSize.sm, color: colors.text },
-  legendPercent: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] },
-  footer: {
-    gap: spacing.xs,
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  change: { fontWeight: '700' },
-  // Where it went.
   section: { gap: spacing.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: type.sectionLabel,
+  note: type.muted,
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-  lineText: { flex: 1, gap: 2 },
-  lineName: type.rowTitle,
-  lineRight: { alignItems: 'flex-end', gap: 2 },
-  balanceLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  balanceLabel: { flexShrink: 1, ...type.body },
+  balanceLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+  badge: { width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  balanceLabel: { flex: 1, ...type.body },
+  zero: type.muted,
 });

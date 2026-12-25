@@ -1,43 +1,28 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, opacity, radius, spacing, type } from '../../constants/theme';
-import { Chevron, OutlineIcon } from '../icons/icons';
+import { opacity, spacing, type } from '../../constants/theme';
+import { Chevron } from '../icons/icons';
 
 /**
- * A plain tappable row: optional round icon, title, optional subtitle (text or
- * element), optional green count badge and a chevron.
- *   (icon) Review payments            (3)  ›
- * icon: a drawing from ICONS; iconOff draws it grey instead of green.
- * count: shown as a green badge when above 0.
+ * A plain tappable row: title, optional subtitle (text or element) and a chevron.
+ *   Ramu Tea Stall
+ *   ₹1,200.00 due                      ›
  */
-export function ListRow({ title, subtitle, onPress, icon, iconOff = false, count = 0, accessibilityLabel }) {
+export function ListRow({ title, subtitle, onPress }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityLabel={title}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      {icon ? (
-        <View style={[styles.iconCircle, iconOff && styles.iconCircleOff]}>
-          <OutlineIcon draw={icon} color={iconOff ? colors.textMuted : colors.primary} size={18} />
-        </View>
-      ) : null}
       <View style={styles.main}>
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
-      {count > 0 ? (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{count}</Text>
-        </View>
-      ) : null}
       <Chevron />
     </Pressable>
   );
 }
-
-// Width of the round icon, so a divider can start at the text.
-export const LIST_ROW_ICON_SIZE = 36;
 
 const styles = StyleSheet.create({
   row: {
@@ -48,26 +33,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   pressed: { opacity: opacity.pressed },
-  iconCircle: {
-    width: LIST_ROW_ICON_SIZE,
-    height: LIST_ROW_ICON_SIZE,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-  },
-  iconCircleOff: { backgroundColor: colors.background },
   main: { flex: 1, gap: 2 },
   title: type.rowTitle,
   subtitle: type.muted,
-  badge: {
-    minWidth: 24,
-    height: 22,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-  },
-  badgeText: { fontSize: fontSize.sm, fontWeight: '700', color: colors.onPrimary, fontVariant: ['tabular-nums'] },
 });

@@ -14,7 +14,7 @@ export const colors = {
   onPrimary: '#FFFFFF',
   // Brand color that stays readable on a dark background (the Undo bar).
   primaryOnDark: '#8FD4A4',
-  // Near-black green for selected chips; its text is onPrimary.
+  // Near-black green for the Undo bar (and a detail in the drawings); its text is onPrimary.
   dark: '#16241B',
   // Dim layer behind pop-up sheets and dialogs.
   backdrop: 'rgba(22, 36, 27, 0.4)',

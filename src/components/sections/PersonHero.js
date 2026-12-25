@@ -1,28 +1,25 @@
-// The dark green card on top of a person's page. The name
-// and status, the amount still open, a bar for how much came back, three
-// labeled numbers, and one short line when money went both ways.
+// The soft mint card on top of a person's page: the name and status, the
+// amount still open, a bar for how much came back, three labeled numbers, and
+// one short line when money went both ways. Same look as the tabs' HeroCard:
+// dark and forest green words, a red or green amount, white circles.
 
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { cardEnter } from '../../constants/motion';
-import { colors, fontSize, opacity, radius, shadow, size, spacing, type } from '../../constants/theme';
+import { amountColor, colors, fontSize, opacity, radius, size, spacing, type } from '../../constants/theme';
 import { personFigures, timelineText } from '../../domain/people';
 import { formatINR, formatINRShort } from '../../utils/money';
 import { initials } from '../../utils/text';
 import { ICONS, OutlineIcon } from '../icons/icons';
-import { WayArrow } from './HeroCard';
+import { MINT_CARD, MINT_LINE, WayArrow } from './HeroCard';
 
-// Each open side: the label over the amount and its arrow (money coming in or going out).
+// Each open side: the label over the amount, its arrow (money coming in or
+// going out) and the amount's money color.
 const SIDES = {
-  toReceive: { label: 'To receive', way: 'in' },
-  toReturn: { label: 'To return', way: 'out' },
+  toReceive: { label: 'To receive', way: 'in', direction: 'credit' },
+  toReturn: { label: 'To return', way: 'out', direction: 'debit' },
 };
-
-// Soft white circles and lines on the dark card.
-const ON_DARK_FILL = 'rgba(255, 255, 255, 0.08)';
-const ON_DARK_TRACK = 'rgba(255, 255, 255, 0.12)';
-const ON_DARK_LINE = 'rgba(143, 212, 164, 0.35)';
 
 /** "Pending · since 31st Oct 2026", "Settled on 2nd Nov 2026", or the word alone with no dates. */
 function statusText(settled, timeline) {
@@ -84,7 +81,7 @@ export function PersonHero({ balance, onRename }) {
           <View style={styles.status}>
             <OutlineIcon
               draw={settled ? ICONS.tick : ICONS.clock}
-              color={colors.primaryOnDark}
+              color={colors.primary}
               size={size.iconSmall}
               strokeWidth={2}
             />
@@ -100,7 +97,7 @@ export function PersonHero({ balance, onRename }) {
           hitSlop={8}
           style={({ pressed }) => [styles.pencil, pressed && styles.pressed]}
         >
-          <OutlineIcon draw={ICONS.pencil} color={colors.onPrimary} size={size.icon} strokeWidth={1.8} />
+          <OutlineIcon draw={ICONS.pencil} color={colors.text} size={size.icon} strokeWidth={1.8} />
         </Pressable>
       </View>
 
@@ -112,7 +109,12 @@ export function PersonHero({ balance, onRename }) {
             <WayArrow way={side.way} />
             <Text style={styles.sideLabel}>{side.label}</Text>
           </View>
-          <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+          <Text
+            style={[styles.amount, { color: amountColor(side.direction) }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+          >
             {formatINR(balance.amountPaise)}
           </Text>
         </View>
@@ -149,13 +151,7 @@ export function PersonHero({ balance, onRename }) {
 
 const styles = StyleSheet.create({
   pressed: { opacity: opacity.pressed },
-  card: {
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.card,
-    backgroundColor: colors.dark,
-    ...shadow.raised,
-  },
+  card: { ...MINT_CARD, gap: spacing.md },
   // Name, status and the pencil.
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   avatar: {
@@ -164,32 +160,32 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: ON_DARK_FILL,
+    backgroundColor: colors.surface,
   },
-  avatarText: { fontSize: fontSize.md, fontWeight: '700', color: colors.primaryOnDark },
+  avatarText: { fontSize: fontSize.md, fontWeight: '700', color: colors.primary },
   nameBlock: { flex: 1, gap: 2 },
-  name: { ...type.title, color: colors.onPrimary },
+  name: type.title,
   status: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  statusText: { flexShrink: 1, fontSize: fontSize.sm, color: colors.primaryOnDark },
+  statusText: { flexShrink: 1, fontSize: fontSize.sm, color: colors.primary },
   pencil: {
     width: 36,
     height: 36,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: ON_DARK_FILL,
+    backgroundColor: colors.surface,
   },
   // The amount still open.
   open: { gap: spacing.xs },
   sideHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  sideLabel: { ...type.buttonSmall, color: colors.onPrimary },
-  amount: { fontSize: fontSize.xxl, fontWeight: '800', color: colors.onPrimary, fontVariant: ['tabular-nums'] },
-  allSettled: { color: colors.primaryOnDark },
+  sideLabel: { ...type.buttonSmall, color: colors.text },
+  amount: { fontSize: fontSize.xxl, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  allSettled: { color: colors.primary },
   // How much came back.
   barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  track: { flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: ON_DARK_TRACK, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.primaryOnDark },
-  barText: { fontSize: fontSize.xs, fontWeight: '700', color: colors.primaryOnDark },
+  track: { flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: colors.surface, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.primary },
+  barText: { fontSize: fontSize.xs, fontWeight: '700', color: colors.primary },
   // Three labeled numbers.
   numbers: {
     flexDirection: 'row',
@@ -197,11 +193,11 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: ON_DARK_LINE,
+    borderTopColor: MINT_LINE,
   },
-  split: { width: StyleSheet.hairlineWidth, backgroundColor: ON_DARK_LINE },
+  split: { width: StyleSheet.hairlineWidth, backgroundColor: MINT_LINE },
   number: { flex: 1, gap: 2 },
-  numberLabel: { fontSize: fontSize.xs, color: colors.primaryOnDark },
-  numberValue: { fontSize: fontSize.md, fontWeight: '700', color: colors.onPrimary, fontVariant: ['tabular-nums'] },
-  also: { fontSize: fontSize.xs, color: colors.primaryOnDark },
+  numberLabel: { fontSize: fontSize.xs, color: colors.primary },
+  numberValue: { fontSize: fontSize.md, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
+  also: { fontSize: fontSize.xs, color: colors.primary },
 });

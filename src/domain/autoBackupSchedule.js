@@ -1,7 +1,19 @@
-// Rules for the daily automatic backup: when one is due, what the file is
-// called, and which old files go. No file or database code, so it can be tested.
+// Rules for backups: when a backup is due again, when the daily automatic one
+// is due, what its file is called, and which old files go. No file or database
+// code, so it can be tested.
 
-import { getDayKey } from '../utils/dates.js';
+import { daysBetween, getDayKey } from '../utils/dates.js';
+
+// A backup older than this many days is due again (the "Backup due" reminders).
+export const BACKUP_EVERY_DAYS = 7;
+
+/** True when a backup reminder is needed: there is something to back up and no backup in the last week. */
+export function isBackupDue(entryCount, lastBackupAt, now = Date.now()) {
+  if (entryCount === 0) {
+    return false;
+  }
+  return lastBackupAt == null || daysBetween(lastBackupAt, now) >= BACKUP_EVERY_DAYS;
+}
 
 const PREFIX = 'expense-auto-backup-';
 // One file a day; this many days are kept.

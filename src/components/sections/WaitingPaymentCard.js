@@ -1,7 +1,7 @@
-// A waiting bank payment (Review payments and Payment detection), added right
-// on the card: the icon on the left is the category (tap to change), round
-// buttons say what it was (Spent, Gave, Paid back, Shop...), then Ignore or
-// Add. Few words, mostly icons.
+// A waiting bank payment on Review payments, added right on the card: the icon
+// on the left is the category (tap to change), a row of small equal pills says
+// what it was (Spent, Gave, Paid back, Shop...), a note in an amber box when
+// something needs a look, then Ignore and Add on one row.
 
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -21,20 +21,12 @@ import { Chip } from '../basics/Chip';
 import { TextField } from '../basics/TextField';
 import { PersonLeftLine, PersonPicker } from '../form/PersonPicker';
 import { CategoryIcon } from '../icons/CategoryIcon';
+import { EqualPills } from '../basics/EqualPills';
 import { ICONS, OutlineIcon } from '../icons/icons';
 
-// Short words (shared with the add form), one icon each. Values are ACTIVITIES keys.
-const KIND_ICONS = {
-  paid: ICONS.card,
-  gave: ICONS.people,
-  returned: ICONS.back,
-  received: ICONS.download,
-  took: ICONS.people,
-  back: ICONS.back,
-};
-const SHOP_KIND = { value: 'shop', label: SHOP_LABEL, icon: ICONS.cup };
-const kindsFor = (direction) =>
-  activitiesFor(direction).map(({ key, label }) => ({ value: key, label, icon: KIND_ICONS[key] }));
+// Short words, shared with the add form. Values are ACTIVITIES keys.
+const SHOP_KIND = { value: 'shop', label: SHOP_LABEL };
+const kindsFor = (direction) => activitiesFor(direction).map(({ key, label }) => ({ value: key, label }));
 const KINDS = { debit: kindsFor('debit'), credit: kindsFor('credit') };
 
 /** "3:05 PM" today, "30 Nov, 3:05 PM" on another day. */
@@ -51,23 +43,6 @@ function cardNote(item) {
     return 'May be a repeat of a payment already in your list.';
   }
   return null;
-}
-
-function KindButton({ kind, on, onPress }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: on }}
-      accessibilityLabel={kind.label}
-      style={styles.kind}
-    >
-      <View style={[styles.kindCircle, on && styles.kindCircleOn]}>
-        <OutlineIcon draw={kind.icon} color={on ? colors.onPrimary : colors.textMuted} size={22} strokeWidth={1.8} />
-      </View>
-      <Text style={[styles.kindLabel, on && styles.kindLabelOn]}>{kind.label}</Text>
-    </Pressable>
-  );
 }
 
 /**
@@ -196,7 +171,12 @@ export function WaitingPaymentCard({
         </View>
       </View>
 
-      {note ? <Text style={styles.note}>{note}</Text> : null}
+      {note ? (
+        <View style={styles.note}>
+          <OutlineIcon draw={ICONS.warning} color={colors.warning} size={size.icon} strokeWidth={2} />
+          <Text style={styles.noteText}>{note}</Text>
+        </View>
+      ) : null}
 
       {picking && !person && !shop ? (
         <View style={styles.grid}>
@@ -270,11 +250,7 @@ export function WaitingPaymentCard({
         />
       ) : null}
 
-      <View style={styles.kinds}>
-        {kinds.map((one) => (
-          <KindButton key={one.value} kind={one} on={one.value === kind} onPress={() => choose(one.value)} />
-        ))}
-      </View>
+      <EqualPills options={kinds} value={kind} onChange={choose} />
 
       {error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">
@@ -301,6 +277,7 @@ export function WaitingPaymentCard({
           accessibilityRole="button"
           style={[styles.add, addPress.animatedStyle]}
         >
+          <OutlineIcon draw={ICONS.tick} color={colors.onPrimary} size={size.icon} />
           <Text style={styles.addText}>Add</Text>
         </AnimatedPressable>
       </View>
@@ -314,8 +291,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     ...shadow.card,
     padding: spacing.lg,
-    gap: spacing.lg,
+    gap: spacing.md,
   },
+  pressed: { opacity: opacity.pressed },
   flex: { flex: 1, gap: 2 },
   muted: type.muted,
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -344,7 +322,17 @@ const styles = StyleSheet.create({
   name: { flexShrink: 1, fontSize: fontSize.md, fontWeight: '700', color: colors.text },
   amountBox: { alignItems: 'flex-end', gap: 2 },
   amount: { fontSize: fontSize.lg, fontWeight: '700' },
-  note: { fontSize: fontSize.sm, color: colors.people, marginTop: -spacing.sm },
+  // Amber on its soft fill reads at 4.6 : 1.
+  note: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.warningSoft,
+  },
+  noteText: { flex: 1, fontSize: fontSize.sm, color: colors.warning },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   cell: { width: '32%', alignItems: 'center', gap: 4, paddingVertical: spacing.sm, borderRadius: radius.md },
   cellOn: { backgroundColor: colors.primarySoft },
@@ -352,33 +340,24 @@ const styles = StyleSheet.create({
   cellNameOn: { color: colors.primary, fontWeight: '700' },
   people: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  kinds: { flexDirection: 'row', justifyContent: 'space-around' },
-  kind: { alignItems: 'center', gap: 6, minWidth: 64 },
-  kindCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.background,
-  },
-  kindCircleOn: { backgroundColor: colors.primary },
-  kindLabel: type.muted,
-  kindLabelOn: { color: colors.primary, fontWeight: '700' },
   error: { ...type.error, textAlign: 'center' },
   buttons: { flexDirection: 'row', gap: spacing.sm },
   ignore: {
-    minHeight: size.control,
+    minHeight: size.controlSmall,
     paddingHorizontal: spacing.xl,
     borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
-  ignoreText: { ...type.button, color: colors.textMuted },
+  ignoreText: { ...type.button, color: colors.text },
   add: {
     flex: 1,
-    minHeight: size.control,
+    flexDirection: 'row',
+    gap: spacing.xs,
+    minHeight: size.controlSmall,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

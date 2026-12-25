@@ -16,12 +16,13 @@ import { TextField } from '../../components/basics/TextField';
 import { TextLink } from '../../components/basics/TextLink';
 import { ICONS } from '../../components/icons/icons';
 import { TransactionListItem } from '../../components/rows/TransactionListItem';
+import { DayHeader } from '../../components/sections/DayHeader';
 import { HeroCard } from '../../components/sections/HeroCard';
 import { MonthSelector } from '../../components/sections/MonthSelector';
 import { amountGroup, paymentGroups, pickOneGroup, SideFilterSheet } from '../../components/sections/SideFilterSheet';
 import { TodoPills } from '../../components/sections/TodoPills';
 import { TotalsLine } from '../../components/sections/TotalsLine';
-import { colors, fontSize, radius, spacing, type } from '../../constants/theme';
+import { colors, radius, spacing, type } from '../../constants/theme';
 import { listAccounts } from '../../db/accounts';
 import { countTransactions, getLastBackupAt } from '../../db/backup';
 import { listCategories } from '../../db/categories';
@@ -29,30 +30,20 @@ import { countPendingDetected } from '../../db/detected';
 import { getDashboardData } from '../../db/reports';
 import { listTransactions } from '../../db/transactions';
 import { isAmountOn, NO_AMOUNT } from '../../domain/amountFilter';
-import { dayTotals, groupByDay } from '../../domain/dayGroups';
+import { isBackupDue } from '../../domain/autoBackupSchedule';
+import { groupByDay } from '../../domain/dayGroups';
 import { countFilters, filterCounts, matchesFilters, NO_FILTERS } from '../../domain/filterCounts';
 import { groupRepeats } from '../../domain/repeats';
 import { pickableCategories } from '../../domain/transactionForm';
 import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
 import { getDaysSinceLastMessage, syncDetectedPayments } from '../../services/detection';
-import { daysBetween, formatMonthLabel, getMonthKey, getMonthRange } from '../../utils/dates';
+import { formatMonthLabel, getMonthKey, getMonthRange } from '../../utils/dates';
 import { formatINR, formatINRShort } from '../../utils/money';
 import { plural } from '../../utils/text';
 
-// A backup older than this many days is due again.
-const BACKUP_EVERY_DAYS = 7;
-
 // Below this many entries the list fits on a screen, so no search button is shown.
 const SEARCH_FROM = 6;
-
-/** True when a backup reminder is needed: there is something to back up and no backup in the last week. */
-function backupDue(entryCount, lastBackupAt, now) {
-  if (entryCount === 0) {
-    return false;
-  }
-  return lastBackupAt == null || daysBetween(lastBackupAt, now) >= BACKUP_EVERY_DAYS;
-}
 
 const TABS = {
   all: { label: 'All', direction: null },
@@ -108,7 +99,7 @@ export default function ExpensesScreen() {
       quietDays,
       // Today's totals only make sense while looking at the current month.
       isThisMonth: monthKey === getMonthKey(),
-      backupDue: backupDue(entryCount, lastBackupAt, Date.now()),
+      backupDue: isBackupDue(entryCount, lastBackupAt, Date.now()),
     };
   }, [db, monthKey]);
   const { data, error, reload } = useFocusQuery(loader);
@@ -215,21 +206,9 @@ export default function ExpensesScreen() {
     return null;
   }
 
-  // "TODAY                −₹450.00  +₹1,000.00"
+  // "TODAY                −₹450.00  +₹1,000.00" (the Largest sort has no days).
   function renderDayHeader({ section }) {
-    if (!section.title) {
-      return null;
-    }
-    const { outPaise, inPaise } = dayTotals(section.data);
-    return (
-      <View style={styles.dayHeader}>
-        <Text style={styles.dayTitle}>{section.title}</Text>
-        <View style={styles.dayTotals}>
-          {outPaise > 0 ? <Text style={styles.dayOut}>−{formatINR(outPaise)}</Text> : null}
-          {inPaise > 0 ? <Text style={styles.dayIn}>+{formatINR(inPaise)}</Text> : null}
-        </View>
-      </View>
-    );
+    return section.title ? <DayHeader title={section.title} rows={section.data} /> : null;
   }
 
   // Each day's rows look like one card: the first row has the top corners, the last the bottom ones.
@@ -440,19 +419,6 @@ const styles = StyleSheet.create({
   footer: { gap: spacing.lg, marginTop: spacing.lg },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   tabs: { flex: 1 },
-  dayHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
-    paddingHorizontal: spacing.xs,
-  },
-  dayTitle: { ...type.sectionLabel, textTransform: 'uppercase', letterSpacing: 0.5 },
-  dayTotals: { flexDirection: 'row', gap: spacing.sm },
-  dayOut: { fontSize: fontSize.sm, fontWeight: '600', color: colors.expense },
-  dayIn: { fontSize: fontSize.sm, fontWeight: '600', color: colors.income },
   // One card per day, made of rows (see renderRow); same look as Card.
   cardRow: { backgroundColor: colors.surface, paddingHorizontal: spacing.lg },
   cardFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, paddingTop: spacing.sm },
