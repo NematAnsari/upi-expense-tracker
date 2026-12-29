@@ -82,7 +82,7 @@ src/
     transaction/  Add (new.js) and Edit ([id].js) a transaction.
     review-payments.js   Payments detected from bank SMS, waiting for Add or Ignore.
     payment-detection.js Notification access, battery and alert settings.
-    bank-accounts.js     The bank accounts found in SMS (rename, add by hand).
+    bank-accounts.js     The bank accounts found in SMS (rename, merge, delete, add by hand).
     categories.js        Rename, hide, merge and delete categories.
     shops/        Shop accounts (take now, pay later): the list (index.js) and a statement ([id].js).
     backup.js            Save everything to a file, restore it, and the nightly backup.

@@ -46,7 +46,7 @@ test('detection: an email address is never a UPI ID or the name', () => {
 });
 
 test('detection: a Hindi OTP is an OTP, a Hindi warning under a payment is not', () => {
-  assert.equal(PARSER_VERSION, 6);
+  assert.ok(PARSER_VERSION >= 6, 'Hindi OTPs kept by version 5 are deleted');
   assert.equal(isOtpMessage({ title: 'AX-TESTBK', text: 'आपका ओटीपी 482913 है। UPI भुगतान ₹500 के लिए।' }), true);
   assert.equal(isOtpMessage({ title: 'AX-TESTBK', text: 'Your वन टाइम पासवर्ड is 482913' }), true);
   assert.equal(isOtpMessage(sms('Rs 250 debited from A/c XX1234 to TEST SHOP. ओटीपी किसी से साझा न करें।')), false);

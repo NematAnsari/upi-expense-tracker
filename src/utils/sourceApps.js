@@ -1,5 +1,5 @@
 // The apps payment notifications come from, with friendly names. Payment
-// detection reads only these: the same list is SOURCE_APPS in
+// detection reads only these: the same lists are SMS_APPS and UPI_APPS in
 // PaymentNotificationListenerService.kt, so change both together.
 
 const SMS_APPS = [

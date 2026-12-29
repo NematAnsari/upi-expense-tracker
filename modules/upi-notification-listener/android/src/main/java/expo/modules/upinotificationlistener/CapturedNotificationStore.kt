@@ -158,6 +158,32 @@ object CapturedNotificationStore {
     }
   }
 
+  /**
+   * Forgets messages as seen, so the same text shown again later counts as a new
+   * message. Used for the lines of a list you dismissed or tapped: the SMS app then
+   * starts a new list, and a line in it is a new payment.
+   */
+  fun forget(context: Context, fingerprints: List<String>) {
+    if (fingerprints.isEmpty()) {
+      return
+    }
+    synchronized(lock) {
+      val codes = fingerprints.map { shortCode(it) }.toSet()
+      val seen = readSeen(context)
+      val kept = JSONArray()
+      for (index in 0 until seen.length()) {
+        val entry = seen.opt(index)
+        val code = (entry as? JSONObject)?.optString("f").orEmpty()
+        if (code !in codes) {
+          kept.put(entry)
+        }
+      }
+      if (kept.length() != seen.length()) {
+        writeArray(context, KEY_SEEN, kept)
+      }
+    }
+  }
+
   fun getAll(context: Context): List<Map<String, Any>> {
     synchronized(lock) {
       val items = readArray(context, KEY_ITEMS)

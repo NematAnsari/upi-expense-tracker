@@ -341,6 +341,23 @@ export const MIGRATIONS = [
         BEGIN UPDATE recheck_state SET changes = changes + 1; END;
     `);
   },
+
+  // Version 13: bank accounts can be merged and deleted. The bank name and
+  // digits of one that was merged point at the account it joined (account_id),
+  // or at none once deleted (NULL), so the next bank SMS with those digits does
+  // not make the account again.
+  async (db) => {
+    await db.execAsync(`
+      CREATE TABLE account_aliases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        bank_name TEXT,
+        last4 TEXT NOT NULL,
+        account_id INTEGER REFERENCES accounts (id) ON DELETE SET NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE UNIQUE INDEX account_aliases_digits ON account_aliases (ifnull(bank_name, ''), last4);
+    `);
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS.length;

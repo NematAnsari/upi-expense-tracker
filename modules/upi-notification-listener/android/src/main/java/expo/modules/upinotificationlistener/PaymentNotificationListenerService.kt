@@ -9,10 +9,10 @@ import android.service.notification.StatusBarNotification
 /**
  * Receives every notification Android shows, but looks only at SMS and UPI apps
  * (SOURCE_APPS), and keeps only the ones that look like a payment message (an
- * amount plus a word like debited, credited, Dr, Cr, paid, sent or received).
- * OTP codes and messages from a phone number are never kept. Everything else
- * is ignored immediately and never stored. Nothing is sent off the phone. The
- * JavaScript side does the detailed reading; this filter only has to avoid
+ * amount plus a word like debited, credited, Dr, Cr, paid, sent or received, or
+ * their Hindi words). OTP codes (English or Hindi) and messages from a phone
+ * number are never kept. Everything else is ignored immediately and never
+ * stored. Nothing is sent off the phone. The JavaScript side does the detailed reading; this filter only has to avoid
  * throwing payment messages away. The "Payment detected" alert is stricter
  * (isWorthAlert): it needs a money word and none of the "not a payment"
  * rules, so a kept message the app might not list gets no alert.
@@ -37,22 +37,51 @@ class PaymentNotificationListenerService : NotificationListenerService() {
     )
     // The only apps read: SMS apps (bank messages) and UPI apps. Chats, email and
     // every other app are never looked at, so a "Sent Rs 200" in a chat is not kept.
-    // Same list as SMS_APPS and UPI_APPS in src/utils/sourceApps.js.
-    private val SOURCE_APPS = setOf(
+    // Same lists as SMS_APPS and UPI_APPS in src/utils/sourceApps.js.
+    private val SMS_APPS = setOf(
       "com.google.android.apps.messaging",
       "com.android.mms",
       "com.oneplus.mms",
-      "com.samsung.android.messaging",
+      "com.samsung.android.messaging"
+    )
+    private const val AMAZON_APP = "in.amazon.mShop.android.shopping"
+    private val UPI_APPS = setOf(
       "com.google.android.apps.nbu.paisa.user",
       "com.phonepe.app",
       "net.one97.paytm",
       "in.org.npci.upiapp",
-      "in.amazon.mShop.android.shopping"
+      AMAZON_APP
+    )
+    private val SOURCE_APPS = SMS_APPS + UPI_APPS
+
+    // Hindi bank SMS ("रु.500.00 डेबिट", "500 रुपये जमा"): kept for the app to read. Only
+    // on the phone, not checked with real messages yet. No \b or \d next to Hindi letters:
+    // Android reads them by Unicode rules, unlike JavaScript.
+    private val HINDI_AMOUNT_PATTERN = Regex(
+      """(?:रु|रू)\.?\s*[0-9]|(?:रुपये|रुपए)\s*[0-9]|[0-9]\s*(?:रुपये|रुपए)""",
+      RegexOption.IGNORE_CASE
+    )
+    private val HINDI_PAYMENT_WORD_PATTERN = Regex(
+      """डेबिट|क्रेडिट|जमा|निकासी|निकाले|भुगतान|प्राप्त|कटौती""",
+      RegexOption.IGNORE_CASE
     )
 
     // A line in a list of lines (InboxStyle) seen again within this time is the same
-    // line shown again, not a new payment (see readMessages).
+    // line shown again, not a new payment (see readMessages). Lines are forgotten
+    // sooner when you dismiss or tap the list (onNotificationRemoved); this is for
+    // when Android does not say (Android 7, or while the listener was off).
     private const val LINE_REPEAT_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
+
+    // You dismissed the notification (one, or Clear all) or tapped it. Not when the
+    // app replaced it, snoozed or timed out: then its lines will be shown again.
+    private val FORGET_REASONS = setOf(
+      NotificationListenerService.REASON_CLICK,
+      NotificationListenerService.REASON_CANCEL,
+      NotificationListenerService.REASON_CANCEL_ALL
+    )
+
+    // Long texts remembered at most (one per SMS notification on screen).
+    private const val MAX_LONG_TEXTS = 50
 
     // The rules below are the same, word for word, as the *_SOURCE rule of the same
     // name in src/domain/paymentParser.js (tests/fakeMessages.test.js checks). Change
@@ -79,6 +108,23 @@ class PaymentNotificationListenerService : NotificationListenerService() {
         """[^.]{0,40}?\b(?:otp|one[- ]time password|verification code)\b""",
       RegexOption.IGNORE_CASE
     )
+    // Hindi OTPs ("ओटीपी", "वन टाइम पासवर्ड"): HINDI_OTP_SOURCE, except in a warning
+    // clause ("ओटीपी किसी से साझा न करें"): HINDI_OTP_WARNING_SOURCE.
+    private val HINDI_OTP_PATTERN = Regex(
+      """ओटीपी|वन\s*टाइम\s*पासवर्ड""",
+      RegexOption.IGNORE_CASE
+    )
+    private val HINDI_OTP_WARNING_PATTERN = Regex(
+      """[^।.]*(?:ओटीपी|पासवर्ड|पिन)[^।.]*(?:साझा|शेयर|बताएं|बताये|बताएँ|मांग|माँग|पूछ)[^।.]*""",
+      RegexOption.IGNORE_CASE
+    )
+    // An Amazon order or refund notice: AMAZON_ORDER_OR_REFUND_SOURCE. The app does not
+    // list it (the bank SMS brings the money) unless it shows an account, a card or a UPI ID.
+    private val AMAZON_ORDER_OR_REFUND_PATTERN = Regex(
+      """\b(?:refund(?:ed)?|order)\b""",
+      RegexOption.IGNORE_CASE
+    )
+    private val ACCOUNT_CARD_OR_UPI_ID = Regex("""\b(?:a/c|acct|account|card)\b|@""", RegexOption.IGNORE_CASE)
     // Scams and prizes: SCAM_SOURCE.
     private val SCAM_PATTERN = Regex(
       """\b(?:congratulations|congrats|lottery|lucky draw|jackpot|""" +
@@ -168,12 +214,25 @@ class PaymentNotificationListenerService : NotificationListenerService() {
      */
     fun isOtp(content: String): Boolean =
       OTP_CODE_PATTERN.containsMatchIn(content) ||
-        OTP_WORD_PATTERN.containsMatchIn(content.replace(OTP_WARNING_PATTERN, " "))
+        OTP_WORD_PATTERN.containsMatchIn(content.replace(OTP_WARNING_PATTERN, " ")) ||
+        HINDI_OTP_PATTERN.containsMatchIn(content.replace(HINDI_OTP_WARNING_PATTERN, " "))
 
     fun looksLikePayment(content: String): Boolean =
-      AMOUNT_PATTERN.containsMatchIn(content) &&
-        PAYMENT_WORD_PATTERN.containsMatchIn(content) &&
+      (AMOUNT_PATTERN.containsMatchIn(content) || HINDI_AMOUNT_PATTERN.containsMatchIn(content)) &&
+        (PAYMENT_WORD_PATTERN.containsMatchIn(content) || HINDI_PAYMENT_WORD_PATTERN.containsMatchIn(content)) &&
         !isOtp(tidy(content))
+
+    /**
+     * True for an Amazon app notice about an order or a refund that shows no account,
+     * card or UPI ID. The app does not list it (the bank SMS brings the money), so it
+     * gets no alert. Still kept: the app decides.
+     */
+    fun isAmazonNotice(packageName: String, title: String, text: String): Boolean {
+      val content = tidy("$title $text")
+      return packageName == AMAZON_APP &&
+        AMAZON_ORDER_OR_REFUND_PATTERN.containsMatchIn(content) &&
+        !ACCOUNT_CARD_OR_UPI_ID.containsMatchIn(content)
+    }
 
     /**
      * True when a kept message is worth a "Payment detected" alert: it says which
@@ -204,8 +263,20 @@ class PaymentNotificationListenerService : NotificationListenerService() {
     val text: String,
     val postedAt: Long,
     val id: String,
+    val kind: Kind,
     val repeatWindowMs: Long? = null
   )
+
+  /** Where a message came from in the notification (see readMessages). */
+  private enum class Kind { CONVERSATION, LONG_TEXT, LIST_LINE, TEXT }
+
+  /**
+   * The last long text of each SMS notification, by notification key. Some SMS apps
+   * add each new message under the old ones in one long text, so only the new part
+   * is read (newLongText). Memory only: forgotten when Android stops the app.
+   * Android calls the listener on one thread, so no lock is needed.
+   */
+  private val lastLongTexts = mutableMapOf<String, String>()
 
   /**
    * All messages in a notification, read in full.
@@ -227,7 +298,7 @@ class PaymentNotificationListenerService : NotificationListenerService() {
           return@mapNotNull null
         }
         val time = bundle.getLong("time", 0L).takeIf { it > 0 } ?: postTime
-        Message(text, time, "message|$time|$text")
+        Message(text, time, "message|$time|$text", Kind.CONVERSATION)
       }
       if (messages.isNotEmpty()) {
         return messages
@@ -240,12 +311,13 @@ class PaymentNotificationListenerService : NotificationListenerService() {
     val notificationId = "notification|${sbn.key}|$postTime"
     val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
     if (bigText.isNotEmpty()) {
-      return listOf(Message(bigText, postTime, "$notificationId|$bigText"))
+      return listOf(Message(bigText, postTime, "$notificationId|$bigText", Kind.LONG_TEXT))
     }
     // A list of lines is posted again, old lines included, each time a line is added.
     // So a line is told apart by its text, not the post time, or every old line would
     // be captured again. The same text twice in one list is two payments, so each
-    // copy is numbered.
+    // copy is numbered. The title is left out of its fingerprint (fingerprintOf):
+    // it often counts the lines ("3 new messages") and changes with each one.
     val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
     if (!lines.isNullOrEmpty()) {
       val copies = mutableMapOf<String, Int>()
@@ -254,11 +326,38 @@ class PaymentNotificationListenerService : NotificationListenerService() {
         .map { line ->
           val copy = (copies[line] ?: 0) + 1
           copies[line] = copy
-          Message(line, postTime, "lines|${sbn.key}|$copy|$line", LINE_REPEAT_WINDOW_MS)
+          Message(line, postTime, "lines|${sbn.key}|$copy|$line", Kind.LIST_LINE, LINE_REPEAT_WINDOW_MS)
         }
     }
     val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-    return if (text.isEmpty()) emptyList() else listOf(Message(text, postTime, "$notificationId|$text"))
+    return if (text.isEmpty()) emptyList() else listOf(Message(text, postTime, "$notificationId|$text", Kind.TEXT))
+  }
+
+  /** What tells one kept message apart in CapturedNotificationStore. */
+  private fun fingerprintOf(sbn: StatusBarNotification, title: String, message: Message): String =
+    if (message.kind == Kind.LIST_LINE) {
+      "${sbn.packageName}|${message.id}"
+    } else {
+      "${sbn.packageName}|$title|${message.id}"
+    }
+
+  /**
+   * The part of an SMS app's long text not read yet: null when the text is the same
+   * as last time (shown again), only the new lines when the app added them under the
+   * old ones, otherwise the whole text.
+   */
+  private fun newLongText(key: String, text: String): String? {
+    val previous = lastLongTexts.remove(key)
+    lastLongTexts[key] = text
+    if (lastLongTexts.size > MAX_LONG_TEXTS) {
+      lastLongTexts.remove(lastLongTexts.keys.first())
+    }
+    return when {
+      previous == null -> text
+      text == previous -> null
+      text.startsWith("$previous\n") -> text.substring(previous.length + 1).trim().ifEmpty { null }
+      else -> text
+    }
   }
 
   /**
@@ -285,13 +384,18 @@ class PaymentNotificationListenerService : NotificationListenerService() {
 
     var alertNeeded = false
     for (message in readMessages(extras, sbn)) {
-      val text = message.text.take(MAX_TEXT_LENGTH)
+      val unread = if (message.kind == Kind.LONG_TEXT && sbn.packageName in SMS_APPS) {
+        newLongText(sbn.key, message.text) ?: continue
+      } else {
+        message.text
+      }
+      val text = unread.take(MAX_TEXT_LENGTH)
       if (!looksLikePayment("$title $text")) {
         continue
       }
       val isNew = CapturedNotificationStore.add(
         context = applicationContext,
-        fingerprint = "${sbn.packageName}|$title|${message.id}",
+        fingerprint = fingerprintOf(sbn, title, message),
         packageName = sbn.packageName,
         notificationKey = sbn.key,
         title = title,
@@ -299,7 +403,7 @@ class PaymentNotificationListenerService : NotificationListenerService() {
         postedAt = message.postedAt,
         repeatWindowMs = message.repeatWindowMs
       )
-      alertNeeded = alertNeeded || (isNew && isWorthAlert(title, text))
+      alertNeeded = alertNeeded || (isNew && isWorthAlert(title, text) && !isAmazonNotice(sbn.packageName, title, text))
     }
     return alertNeeded
   }
@@ -316,6 +420,34 @@ class PaymentNotificationListenerService : NotificationListenerService() {
   }
 
   /**
+   * A notification went away. When you dismissed or tapped a list of lines, the SMS
+   * app starts a new list for the next message, so its lines are forgotten as seen:
+   * the same text in the new list is a new payment. (Android 8 and later; Android 7
+   * never calls this, and the 7-day window in LINE_REPEAT_WINDOW_MS covers it.)
+   */
+  override fun onNotificationRemoved(
+    sbn: StatusBarNotification?,
+    rankingMap: NotificationListenerService.RankingMap?,
+    reason: Int
+  ) {
+    try {
+      if (sbn == null) {
+        return
+      }
+      lastLongTexts.remove(sbn.key)
+      if (reason !in FORGET_REASONS || sbn.packageName !in SOURCE_APPS) {
+        return
+      }
+      val extras = sbn.notification?.extras ?: return
+      val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+      val lines = readMessages(extras, sbn).filter { it.kind == Kind.LIST_LINE }
+      CapturedNotificationStore.forget(applicationContext, lines.map { fingerprintOf(sbn, title, it) })
+    } catch (error: Exception) {
+      android.util.Log.w("UpiNotificationListener", "Could not forget a removed notification", error)
+    }
+  }
+
+  /**
    * Connected again (after a reboot, an app update, or Android stopping the
    * listener to save battery): payments that arrived meanwhile and are still in
    * the notification shade are read now. Ones already kept are skipped (the
@@ -324,6 +456,8 @@ class PaymentNotificationListenerService : NotificationListenerService() {
   override fun onListenerConnected() {
     super.onListenerConnected()
     try {
+      // Notifications may have changed or gone while disconnected.
+      lastLongTexts.clear()
       var alertNeeded = false
       for (sbn in activeNotifications.orEmpty()) {
         alertNeeded = readNotification(sbn) || alertNeeded

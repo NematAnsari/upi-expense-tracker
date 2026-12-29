@@ -10,7 +10,7 @@
 | --- | --- |
 | App name | RozPay. A quick web search on 2026-12-29 found no app with this name, but close names exist (for example Razorpay, a large Indian payments company). That was not a trademark search: before the first upload, have someone search the IP India trademark records (ipindia.gov.in) and decide. **Review** |
 | Application ID | `com.personal.rozpay` (permanent after the first upload) |
-| Version | `version` in app.json (1.0.1); the version code is raised by EAS on each production build (`autoIncrement`) |
+| Version | `version` in app.json (1.0.2); the version code is raised by EAS on each production build (`autoIncrement`) |
 | Build | `npx eas-cli@latest build --profile production --platform android` makes an app bundle (AAB) for Play |
 | Signing | EAS keeps the upload key. Turn on Play App Signing when you upload the first bundle |
 
@@ -40,8 +40,8 @@ Over-the-air updates (`npm run update`) install nothing, so they are not affecte
 ## Over-the-air updates (no new build)
 
 - JavaScript-only fixes: first `node scripts/nativeFingerprint.mjs check` (it stops when native code changed since the last build of this version), then `npx eas-cli@latest update --channel production --environment production --platform android --message "What changed"`. Phones get the update the next time the app is opened and closed.
-- A change to native code (a new native package, the Kotlin module, app.json plugins or permissions) needs a new build. Raise `version` in app.json first (for example 1.0.1 to 1.0.2), because updates only reach builds with the same version.
-- The preview APK uses the `preview` channel: `npm run update -- --message "What changed"` (checks the native code first).
+- A change to native code (a new native package, the Kotlin module, app.json plugins or permissions) needs a new build. Raise `version` in app.json first (for example 1.0.2 to 1.0.3), because updates only reach builds with the same version.
+- The preview APK uses the `preview` channel: `npm run update -- --message "What changed"` (checks the native code first; the script passes `--platform android`, because a web bundle fails). Changing the npm scripts counts as a native change (see DOCUMENTATION section 12).
 
 ## Store listing
 

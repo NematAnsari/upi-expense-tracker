@@ -46,7 +46,7 @@ import { listCategories } from '../db/categories';
 import { listTransactions } from '../db/transactions';
 import { amountBounds, isAmountOn, NO_AMOUNT } from '../domain/amountFilter';
 import { groupByDay } from '../domain/dayGroups';
-import { countFilters, NO_FILTERS } from '../domain/filterCounts';
+import { countFilters, filtersWithoutGoneAccount, NO_FILTERS } from '../domain/filterCounts';
 import { groupRepeats } from '../domain/repeats';
 import { pickableCategories } from '../domain/transactionForm';
 import { useDeleteTransaction } from '../hooks/useDeleteTransaction';
@@ -159,6 +159,11 @@ export default function HistoryScreen() {
     };
   }, [db, monthKey, allMonths, dayStart, searchText, missingPurpose, sort, paymentFilters, amountTyped]);
   const { data, error, reload } = useFocusQuery(loader);
+  // A bank merged or deleted on Bank accounts stops filtering (it is no longer a choice).
+  const withoutGoneAccount = data ? filtersWithoutGoneAccount(paymentFilters, data.accounts) : null;
+  if (withoutGoneAccount) {
+    setPaymentFilters(withoutGoneAccount);
+  }
 
   const entries = useMemo(() => data?.transactions ?? [], [data]);
   // The rows: shop items are on each shop's page, except on a day from Reports.

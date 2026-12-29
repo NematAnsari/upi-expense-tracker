@@ -119,9 +119,10 @@ test("the phone's alert uses the same rules as the app, word for word", () => {
     ),
     'utf8',
   );
-  // The pattern's text: every """...""" piece between "NAME = Regex(" and its option.
+  // The pattern's text: every """...""" piece between "val NAME = Regex(" and its option.
+  // ("val " so OTP_WARNING does not find HINDI_OTP_WARNING.)
   const pattern = (name) => {
-    const start = kotlin.indexOf(`${name} = Regex(`);
+    const start = kotlin.indexOf(`val ${name} = Regex(`);
     assert.notEqual(start, -1, name);
     const end = kotlin.indexOf('RegexOption.IGNORE_CASE', start);
     return [...kotlin.slice(start, end).matchAll(/"""(.*?)"""/g)].map((piece) => piece[1]).join('');
@@ -132,6 +133,9 @@ test("the phone's alert uses the same rules as the app, word for word", () => {
     'OTP_CODE',
     'OTP_WORD',
     'OTP_WARNING',
+    'HINDI_OTP',
+    'HINDI_OTP_WARNING',
+    'AMAZON_ORDER_OR_REFUND',
     'SCAM',
     'PROMO',
     'NOT_A_PAYMENT',

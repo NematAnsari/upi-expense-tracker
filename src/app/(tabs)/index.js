@@ -32,7 +32,13 @@ import { listTransactions } from '../../db/transactions';
 import { isAmountOn, NO_AMOUNT } from '../../domain/amountFilter';
 import { isBackupDue } from '../../domain/autoBackupSchedule';
 import { groupByDay } from '../../domain/dayGroups';
-import { countFilters, filterCounts, matchesFilters, NO_FILTERS } from '../../domain/filterCounts';
+import {
+  countFilters,
+  filterCounts,
+  filtersWithoutGoneAccount,
+  matchesFilters,
+  NO_FILTERS,
+} from '../../domain/filterCounts';
 import { groupRepeats } from '../../domain/repeats';
 import { pickableCategories } from '../../domain/transactionForm';
 import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
@@ -105,6 +111,11 @@ export default function ExpensesScreen() {
     };
   }, [db, monthKey]);
   const { data, error, reload } = useFocusQuery(loader);
+  // A bank merged or deleted on Bank accounts stops filtering (it is no longer a choice).
+  const withoutGoneAccount = data ? filtersWithoutGoneAccount(paymentFilters, data.accounts) : null;
+  if (withoutGoneAccount) {
+    setPaymentFilters(withoutGoneAccount);
+  }
   const deleteWithConfirm = useDeleteTransaction(reload);
 
   // Kept the same between renders, so rows that did not change are not redrawn.

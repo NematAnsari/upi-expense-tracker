@@ -20,7 +20,7 @@
 **Notifications, only if you allow it.** Payment detection works only after you turn on Notification access for the app in Android settings. You can turn it off there at any time.
 
 - The app looks only at notifications from these apps: Google Messages, Samsung Messages, the phone's own messages app, Google Pay, PhonePe, Paytm, BHIM and Amazon (Amazon Pay). Notifications from every other app (chats, email, social media and so on) are ignored and never stored.
-- From those apps it keeps a notification only when it looks like a payment message (an amount and a word like "debited", "credited", "paid" or "received"). One-time passwords (OTPs) and SMS sent from an ordinary phone number (a person, not a bank) are never kept.
+- From those apps it keeps a notification only when it looks like a payment message (an amount and a word like "debited", "credited", "paid" or "received", in English or Hindi). One-time passwords (OTPs) and SMS sent from an ordinary phone number (a person, not a bank) are never kept.
 - At most the first 1,000 characters of a message are kept.
 - So that the same payment is not listed twice, the app remembers the last 1,000 notifications it has seen as short one-way codes, not as text.
 - The app does not ask for permission to read your SMS inbox.
@@ -32,7 +32,7 @@
   - **waiting for your review:** kept until you add or ignore them;
   - **added as an entry:** the message stays with the entry while the entry exists. If you delete the entry, the payment goes back to Review;
   - **ignored, or not a payment after all:** deleted after 90 days. The newest message is kept even when it is older, so the app can tell you when no bank message has come for a while.
-- Bank accounts it finds, shown as the bank's name and the last 4 digits of the account or card. Full account numbers, card numbers, PINs and passwords are never stored.
+- Bank accounts it finds, shown as the bank's name and the last 4 digits of the account or card. For an account you merge or delete, the app keeps that bank name and those 4 digits, so a later message does not add it again. Full account numbers, card numbers, PINs and passwords are never stored.
 - Names of people and shops you record, and your settings.
 - **A copy for Undo:** before a restore replaces your data, the app saves a copy of what was on the phone, waiting bank messages included, so you can undo the restore. Only the latest copy is kept. Undo uses it up, and the next restore replaces it.
 

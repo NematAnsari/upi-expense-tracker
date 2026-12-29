@@ -10,6 +10,17 @@ const GROUPS = ['categoryId', 'paymentMethod', 'accountId', 'amount'];
 /** All payment filters off. */
 export const NO_FILTERS = { categoryId: null, paymentMethod: null, accountId: null };
 
+/**
+ * The filters without a bank account that is no longer saved (merged or
+ * deleted on Bank accounts), or null when nothing needs to change.
+ */
+export function filtersWithoutGoneAccount(filters, accounts) {
+  if (filters.accountId == null || accounts.some((account) => account.id === filters.accountId)) {
+    return null;
+  }
+  return { ...filters, accountId: null };
+}
+
 /** How many of the payment filters are on (category, payment method, bank account). */
 export function countFilters(filters) {
   return [filters.categoryId, filters.paymentMethod, filters.accountId].filter((value) => value != null).length;

@@ -46,12 +46,13 @@ export const OTP_WORD_SOURCE = String.raw`\b(?:otp|one[- ]time password|verifica
 export const OTP_WARNING_SOURCE =
   String.raw`\b(?:never|don'?t|do not|not to|will not|won'?t)\b[^.]{0,40}?\b(?:share|disclose|tell|give|ask|asks|call)\b` +
   String.raw`[^.]{0,40}?\b(?:otp|one[- ]time password|verification code)\b`;
-// Not shared (the phone keeps these, and the sync drops them as OTP codes): the
-// Hindi words for an OTP, "ओटीपी" and "वन टाइम पासवर्ड",
-const HINDI_OTP = /ओटीपी|वन\s*टाइम\s*पासवर्ड/;
-// except in a warning clause: "ओटीपी किसी से साझा न करें", "बैंक कभी ओटीपी नहीं मांगता".
+// Shared. The Hindi words for an OTP, "ओटीपी" and "वन टाइम पासवर्ड",
+export const HINDI_OTP_SOURCE = String.raw`ओटीपी|वन\s*टाइम\s*पासवर्ड`;
+// Shared. except in a warning clause: "ओटीपी किसी से साझा न करें", "बैंक कभी ओटीपी नहीं मांगता".
 // (\b does not work next to Hindi letters, so clauses end at "।" or ".")
-const HINDI_OTP_WARNING = /[^।.]*(?:ओटीपी|पासवर्ड|पिन)[^।.]*(?:साझा|शेयर|बताएं|बताये|बताएँ|मांग|माँग|पूछ)[^।.]*/g;
+export const HINDI_OTP_WARNING_SOURCE = String.raw`[^।.]*(?:ओटीपी|पासवर्ड|पिन)[^।.]*(?:साझा|शेयर|बताएं|बताये|बताएँ|मांग|माँग|पूछ)[^।.]*`;
+const HINDI_OTP = new RegExp(HINDI_OTP_SOURCE);
+const HINDI_OTP_WARNING = new RegExp(HINDI_OTP_WARNING_SOURCE, 'g');
 
 // Shared. Scams and prizes, never a payment: "Congratulations! You have won ₹5,000",
 // "Claim now", "Update KYC or your account will be blocked".
@@ -145,15 +146,20 @@ const CARD_NAMES = /\b(?:debit|credit)\s*card\b/gi;
 const FROM_YOUR_ACCOUNT = /\bfrom\s+your\s+(?:[\w-]+\s+){0,3}?(?:a\/c|ac|acct|account)\b/i;
 const INTO_YOUR_ACCOUNT = /\b(?:to|in|into)\s+your\s+(?:[\w-]+\s+){0,3}?(?:a\/c|ac|acct|account)\b/i;
 
-// "Rs:500.00" too (Union Bank). Global (g) so a balance before the amount can be passed over.
-const AMOUNT = /(?:₹|\bRs[.:]?|\bINR[.:]?)\s*([\d,]+(?:\.\d{1,2})?)/gi;
+// "Rs:500.00" too (Union Bank), and Hindi "रु.500", "रुपये 500". Global (g) so a balance
+// before the amount can be passed over.
+const AMOUNT = /(?:₹|\bRs[.:]?|\bINR[.:]?|(?:रु|रू)\.?|रुपये|रुपए)\s*([\d,]+(?:\.\d{1,2})?)/gi;
+// Hindi with the word after the number: "500 रुपये". Read only when no amount
+// comes before its currency, so an account number is never taken for it.
+const AMOUNT_BEFORE_RUPEES = /([\d,]+(?:\.\d{1,2})?)\s*(?:रुपये|रुपए)/g;
 // Some banks write no currency: "A/C X1234 debited by 20.0", "Dr. 500.00".
 const AMOUNT_AFTER_MONEY_WORD =
   /\b(?:debited|credited|deducted|withdrawn|paid|sent|received|spent|transferred|dr|cr)\.?\s+(?:by|for|of|with)?\s*([\d,]+(?:\.\d{1,2})?)\b/i;
 // An amount right after these words is a balance or a limit, not the payment:
 // "Avl Bal Rs 5000", "AvlBal:Rs1200", "Credit limit available Rs 49,000".
+// Hindi: "शेष", "बैलेंस", "उपलब्ध" (balance, available), "शेष राशि" (balance amount).
 const BALANCE_BEFORE =
-  /(?:bal(?:ance)?|\bavl|\bavbl|\bavailable|\blimit|\blmt|\boutstanding|\bdue)[\s:.-]*(?:(?:is|of|was)\s*)?[\s:.-]*$/i;
+  /(?:bal(?:ance)?|\bavl|\bavbl|\bavailable|\blimit|\blmt|\boutstanding|\bdue|(?:शेष|बैलेंस|उपलब्ध)(?:\s*राशि)?)[\s:.-]*(?:(?:is|of|was)\s*)?[\s:.-]*$/i;
 // A balance or limit with its amount ("Bal Rs 5000 Cr."), taken out before
 // reading which way the money went, so its "Cr" is not read as money received.
 const BALANCE_CLAUSE =
@@ -206,7 +212,24 @@ const UPI_REFERENCE = /\b(?:ref(?:erence)?|rrn|utr)\s*(?:no\.?|number|#)?\s*[:.-
 // Messages from the Amazon app about an order or a refund ("Your refund of ₹500 has been
 // processed"): the bank SMS brings the real money back, so these are not listed unless
 // they show an account, a card or a UPI ID (the owner's pick, 2026-12-29).
-const AMAZON_ORDER_OR_REFUND = /\b(?:refund(?:ed)?|order)\b/i;
+// Shared: the phone gives these no "Payment detected" alert either.
+export const AMAZON_ORDER_OR_REFUND_SOURCE = String.raw`\b(?:refund(?:ed)?|order)\b`;
+const AMAZON_ORDER_OR_REFUND = new RegExp(AMAZON_ORDER_OR_REFUND_SOURCE, 'i');
+// Hindi bank SMS (made-up samples only, no real ones yet): which way money went when no
+// English word says it. "डेबिट" (debit), "निकासी" / "निकाले" (withdrawal) and "कटौती"
+// (deducted) are money paid; "क्रेडिट", "जमा किए" (deposited) and "प्राप्त" (received)
+// money received. "डेबिट कार्ड" and "क्रेडिट कार्ड" name a card. No \b next to Hindi letters.
+const HINDI_CARD_NAMES = /(?:डेबिट|क्रेडिट)\s*कार्ड/g;
+const HINDI_DEBIT = /डेबिट|निकासी|निकाले|कटौती/;
+const HINDI_CREDIT = /क्रेडिट|जमा\s*(?:किए|किये|किया|हुए|हुआ|हो)|प्राप्त/;
+// Not done yet: "डेबिट किए जाएंगे" (will be debited). A polite "अनुरोध" (request) is
+// left alone: footers use it ("we request you not to share your OTP").
+const HINDI_NOT_YET =
+  /(?:डेबिट|क्रेडिट|जमा|कटौती|भुगतान)[^।.]{0,30}(?:जाएगा|जाएगी|जाएंगे|जायेगा|जायेंगे|होगा|होगी|होंगे)/;
+// Failed: "विफल" / "असफल", unless the money came back ("... जमा किए गए").
+const HINDI_FAILED = /विफल|असफल/;
+// Your account or card in Hindi: "खाता संख्या XX1234", "खाते XX1234", "ए/सी XX1234", "कार्ड XX5678".
+const HINDI_ACCOUNT = /(?:खाते|खाता|ए\/सी|कार्ड)\s*(?:सं\.?|संख्या|नं\.?)?\s*([\dXx*.]*\d{3,6})/;
 // A UPI app's own way of saying it: "You paid ₹500 to NAME", "Paid ₹500 to NAME", "₹500 sent to NAME".
 const APP_STYLE =
   /^(?:you\s+(?:have\s+)?)?(?:paid|sent|received)\s+(?:₹|rs\.?|inr)|^(?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?\s+(?:paid|sent|received)\b/i;
@@ -269,7 +292,9 @@ const CASH_DEPOSIT = /\bcash\b.{0,20}\bdeposit|\bdeposit\w*\s+(?:in\s+|by\s+|of\
 //    name formats, personal SMS (2026-12-28).
 // 6: Hindi OTP messages, email addresses never a UPI ID or a name, Amazon refund
 //    notices (2026-12-29).
-export const PARSER_VERSION = 6;
+// 7: Hindi bank SMS: amounts (रु., रुपये), money paid or received, balances, the
+//    account, money not moved yet or failed (2026-12-29, made-up samples only).
+export const PARSER_VERSION = 7;
 
 /** The text tidied: invisible marks out, spaces joined, cut to MAX_TEXT_LENGTH. */
 function tidy(value) {
@@ -306,6 +331,11 @@ function findAmount(body) {
       return parseAmountToPaise(match[1].replace(/,/g, ''));
     }
   }
+  for (const match of body.matchAll(AMOUNT_BEFORE_RUPEES)) {
+    if (!BALANCE_BEFORE.test(body.slice(Math.max(0, match.index - 30), match.index))) {
+      return parseAmountToPaise(match[1].replace(/,/g, ''));
+    }
+  }
   const bare = body.replace(BALANCE_CLAUSE, ' ').match(AMOUNT_AFTER_MONEY_WORD);
   return bare ? parseAmountToPaise(bare[1].replace(/,/g, '')) : null;
 }
@@ -326,6 +356,10 @@ function findDirection(settled) {
   const fromYours = FROM_YOUR_ACCOUNT.test(text);
   const intoYours = INTO_YOUR_ACCOUNT.test(text);
   if (debit === -1 && credit === -1) {
+    const hindi = hindiDirection(text);
+    if (hindi) {
+      return hindi;
+    }
     if (!SUCCESS.test(text)) {
       return null;
     }
@@ -340,6 +374,20 @@ function findDirection(settled) {
   }
   if (fromYours !== intoYours) {
     return fromYours ? 'debit' : 'credit';
+  }
+  return debit < credit ? 'debit' : 'credit';
+}
+
+/** Which way money went in a Hindi bank SMS (see HINDI_DEBIT), or null when it does not say. */
+function hindiDirection(text) {
+  const words = text.replace(HINDI_CARD_NAMES, ' ');
+  const debit = words.search(HINDI_DEBIT);
+  const credit = words.search(HINDI_CREDIT);
+  if (debit === -1 && credit === -1) {
+    return null;
+  }
+  if (credit === -1 || debit === -1) {
+    return credit === -1 ? 'debit' : 'credit';
   }
   return debit < credit ? 'debit' : 'credit';
 }
@@ -380,7 +428,7 @@ function findAccountDigits(message, direction) {
     }
   }
   if (accounts.length === 0) {
-    return message.match(CARD_NUMBER)?.[1] ?? null;
+    return message.match(CARD_NUMBER)?.[1] ?? message.match(HINDI_ACCOUNT)?.[1].match(/\d+$/)[0] ?? null;
   }
   const notPayee = accounts.filter(({ before }) => !/\b(?:beneficiary|benef|payee)\b[\s.:]*$/i.test(before));
   // Only a beneficiary's account was named: none of yours is known.
@@ -450,7 +498,11 @@ export function parsePaymentNotification({ title = '', text = '', packageName = 
     return null;
   }
   const settled = settledText(body);
-  if (FAILED.test(body) && !FAILED_BUT_RETURNED.test(settled)) {
+  if (
+    (FAILED.test(body) && !FAILED_BUT_RETURNED.test(settled)) ||
+    HINDI_NOT_YET.test(body) ||
+    (HINDI_FAILED.test(body) && !HINDI_CREDIT.test(body))
+  ) {
     return null;
   }
   const moved = MOVED_WORDS.test(settled) || SUCCESS.test(settled);

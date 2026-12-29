@@ -15,6 +15,7 @@ const BACKUP_FORMAT = 1;
 const BACKUP_TABLES = [
   'categories',
   'accounts',
+  'account_aliases',
   'shop_accounts',
   'templates',
   'transactions',
