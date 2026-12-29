@@ -1,24 +1,38 @@
-// History: every expense and income entry, with search, All / Paid / Received
-// tabs and filters, in one white card like Expenses. Tap a row to edit,
-// long-press to delete.
+// History: every expense and income entry of a month (or all months).
+//   Top: a search box with a round Filters button, the month arrows, the mint
+//   card with Spent and Received for the view, then All / Paid / Received tabs.
+//   Below: one white card per day; the day's title and totals stay on top
+//   while scrolling. Tap a row to edit, long-press to delete.
+// The card counts the whole view (month, search and Filters); the tabs only
+// narrow the list under it, so they filter on the phone.
 // Filters opens the side menu sheet: Sort (newest / oldest), Show (missing
 // purpose, all months), Category, Mode, Bank and Amount (ranges or your own
 // Min / Max). No counts on the choices: History filters in the database. While
-// all months is on, an "All months ✕" chip turns it off.
+// all months is on, an "All months ✕" chip takes the place of the month arrows.
 // Amounts: red paid, green received.
 // Shop account entries are not listed; each shop has its own page (More → Shop accounts).
+// Items taken at shops still count in Spent (as on Expenses and Reports), with a
+// grey line "Includes ₹1,500 from shops" under the card.
 // Money given and taken is not listed here; each person's page has its history.
-// The one exception is a day opened from Reports ("Showing Mon, 3 Nov ✕"), which
-// lists every kind of entry of that day, shop ones too, until its chip is tapped.
+// The one exception is a day opened from Reports ("Showing Mon, 3 Nov ✕" in place
+// of the month arrows), which lists every kind of entry of that day, shop ones
+// too, until its chip is tapped. Its Paid and Received tabs still show only
+// expenses and income (not shop payments), like the card above them.
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { Chip } from '../components/basics/Chip';
+import { RoundIconButton } from '../components/basics/RoundIconButton';
+import { EmptyState, ErrorState, LoadingState } from '../components/basics/ScreenStates';
 import { SegmentedControl } from '../components/basics/SegmentedControl';
-import { SideScrollRow } from '../components/basics/SideScrollRow';
-import { FilterButton } from '../components/sections/FilterButton';
+import { TextField } from '../components/basics/TextField';
+import { ICONS } from '../components/icons/icons';
+import { TransactionListItem } from '../components/rows/TransactionListItem';
+import { DayHeader } from '../components/sections/DayHeader';
+import { HeroCard } from '../components/sections/HeroCard';
+import { MonthSelector } from '../components/sections/MonthSelector';
 import {
   amountGroup,
   ChoiceCard,
@@ -26,37 +40,42 @@ import {
   pickOneGroup,
   SideFilterSheet,
 } from '../components/sections/SideFilterSheet';
-import { ICONS } from '../components/icons/icons';
-import { MonthSelector } from '../components/sections/MonthSelector';
-import { EmptyState, ErrorState, LoadingState } from '../components/basics/ScreenStates';
-import { TotalsLine } from '../components/sections/TotalsLine';
-import { TransactionListItem } from '../components/rows/TransactionListItem';
-import { TextField } from '../components/basics/TextField';
-import { colors, radius, spacing } from '../constants/theme';
+import { colors, radius, spacing, type } from '../constants/theme';
 import { listAccounts } from '../db/accounts';
 import { listCategories } from '../db/categories';
 import { listTransactions } from '../db/transactions';
 import { amountBounds, isAmountOn, NO_AMOUNT } from '../domain/amountFilter';
+import { groupByDay } from '../domain/dayGroups';
 import { countFilters, NO_FILTERS } from '../domain/filterCounts';
 import { groupRepeats } from '../domain/repeats';
 import { pickableCategories } from '../domain/transactionForm';
 import { useDeleteTransaction } from '../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../hooks/useFocusQuery';
-import { formatWeekdayDate, getDayRange, getMonthKey, getMonthRange } from '../utils/dates';
+import { useSettledValue } from '../hooks/useSettledValue';
+import { useToday } from '../hooks/useToday';
+import { formatMonthLabel, formatWeekdayDate, getDayRange, getMonthKey, getMonthRange } from '../utils/dates';
+import { formatINRShort } from '../utils/money';
 import { plural } from '../utils/text';
 
-// The tabs (see listTransactions `kind`). All three leave money given and taken out.
-const KIND_TABS = [
-  { value: 'regular', label: 'All' },
-  { value: 'paid', label: 'Paid' },
-  { value: 'received', label: 'Received' },
-];
+// The tabs. All: every entry the view loaded. Paid and Received: expenses or
+// income in that direction, never money given or taken or a shop payment (only
+// a day from Reports loads those).
+const TABS = {
+  regular: { label: 'All', direction: null },
+  paid: { label: 'Paid', direction: 'debit' },
+  received: { label: 'Received', direction: 'credit' },
+};
+const TAB_OPTIONS = Object.entries(TABS).map(([value, { label }]) => ({ value, label }));
 
 // listTransactions `sort`: by date, newest or oldest first.
 const SORTS = [
   { value: 'desc', label: 'Newest first', draw: ICONS.latest },
   { value: 'asc', label: 'Oldest first', draw: ICONS.oldest },
 ];
+
+function totalOf(entries, direction) {
+  return entries.filter((entry) => entry.direction === direction).reduce((sum, entry) => sum + entry.amountPaise, 0);
+}
 
 export default function HistoryScreen() {
   const db = useSQLiteContext();
@@ -99,47 +118,96 @@ export default function HistoryScreen() {
     }
   }
 
+  // What you type (search, Min / Max ₹) is read from the database once typing pauses, not on every letter.
+  // An emptied box counts at once, so Clear filters reads the database once, not twice.
+  const settledSearch = useSettledValue(search);
+  const settledAmount = useSettledValue(amount);
+  const searchText = search ? settledSearch : '';
+  const amountTyped = isAmountOn(amount) ? settledAmount : NO_AMOUNT;
+  const today = useToday();
+
   const loader = useCallback(async () => {
     let range = allMonths ? {} : getMonthRange(monthKey);
-    let listKind = kind;
+    // Expenses and income; a day from Reports loads every kind, shop entries too.
+    let listKind = 'regular';
     if (dayStart != null) {
       range = getDayRange(new Date(dayStart));
-      // "All" on a day means every kind, so money given and taken shows too.
-      listKind = kind === 'regular' ? undefined : kind;
+      listKind = undefined;
     }
     const [transactions, categories, accounts] = await Promise.all([
       listTransactions(db, {
         ...range,
         kind: listKind,
-        // Shop entries live on each shop's page; a day from Reports still shows them.
-        withoutShops: dayStart == null,
+        // Items taken at shops load for Spent (not listed, see listed below); payments to
+        // shops only for a day from Reports, which lists every kind.
         withShopPayments: dayStart != null,
-        search,
+        search: searchText,
         missingPurpose,
         sort,
         ...paymentFilters,
-        ...amountBounds(amount),
+        ...amountBounds(amountTyped),
       }),
       listCategories(db),
       listAccounts(db),
     ]);
-    return { transactions, categories: pickableCategories(categories), accounts };
-  }, [db, monthKey, allMonths, dayStart, kind, search, missingPurpose, sort, paymentFilters, amount]);
+    // A hidden category stays a choice while it is the filter (a link from Reports), so it can be seen and cleared.
+    return {
+      transactions,
+      categories: pickableCategories(categories, [paymentFilters.categoryId]),
+      accounts,
+      dayView: dayStart != null,
+    };
+  }, [db, monthKey, allMonths, dayStart, searchText, missingPurpose, sort, paymentFilters, amountTyped]);
   const { data, error, reload } = useFocusQuery(loader);
 
-  // Regrouped only when new data loads, not on every render.
-  const rows = useMemo(() => (data ? groupRepeats(data.transactions) : []), [data]);
-  const transactionCount = data?.transactions.length ?? 0;
+  const entries = useMemo(() => data?.transactions ?? [], [data]);
+  // The rows: shop items are on each shop's page, except on a day from Reports.
+  // Decided by the loaded data, so the old list never flashes while a new view loads.
+  const listed = useMemo(
+    () => (data?.dayView ? entries : entries.filter((entry) => !entry.shopEntry)),
+    [data, entries],
+  );
+  const shown = useMemo(() => {
+    const { direction } = TABS[kind];
+    return direction
+      ? listed.filter((entry) => !entry.loanType && entry.shopEntry !== 'payment' && entry.direction === direction)
+      : listed;
+  }, [listed, kind]);
+  // Repeat purchases (same name, category and day) share one row; one section per day.
+  // Regrouped only when the list changes, not on every render.
+  const sections = useMemo(
+    () => groupByDay(groupRepeats(shown), (group) => group.items[0].occurredAt, today),
+    [shown, today],
+  );
+  // Spent and Received count expenses and income only, as on the Reports calendar.
+  const spendingEntries = useMemo(
+    () => entries.filter((entry) => !entry.loanType && entry.shopEntry !== 'payment'),
+    [entries],
+  );
+  // Items taken at shops in Spent but not in the rows (0 on a day from Reports, which lists them).
+  const shopSpentPaise = useMemo(
+    () =>
+      data?.dayView
+        ? 0
+        : totalOf(
+            entries.filter((entry) => entry.shopEntry === 'purchase'),
+            'debit',
+          ),
+    [data, entries],
+  );
+
   const paymentFilterCount = countFilters(paymentFilters) + (isAmountOn(amount) ? 1 : 0);
-  // Everything set inside the sheet (shown on the Filters button).
+  // Everything set inside the sheet (the badge on the Filters button).
   const sheetFilterCount = [missingPurpose, allMonths, sort === 'asc'].filter(Boolean).length + paymentFilterCount;
   const hasFilters =
     Boolean(search.trim()) || kind !== 'regular' || missingPurpose || paymentFilterCount > 0 || dayStart != null;
-  // Spent and Received count expenses and income only, as on the Reports calendar.
-  const spendingEntries = useMemo(
-    () => (data ? data.transactions.filter((entry) => !entry.loanType && entry.shopEntry !== 'payment') : []),
-    [data],
-  );
+  const shownCountText = plural(shown.length, 'entry', 'entries');
+  let viewName = formatMonthLabel(monthKey);
+  if (dayStart != null) {
+    viewName = formatWeekdayDate(dayStart);
+  } else if (allMonths) {
+    viewName = 'All months';
+  }
 
   const deleteWithConfirm = useDeleteTransaction(reload);
   // Kept the same between renders, so rows that did not change are not redrawn.
@@ -180,6 +248,20 @@ export default function HistoryScreen() {
   }
 
   function renderEmpty() {
+    if (!data) {
+      return null;
+    }
+    // The view has entries, just none on this tab: only the tab goes back to All.
+    if (listed.length > 0) {
+      return (
+        <EmptyState
+          art="search"
+          title={`Nothing under ${TABS[kind].label}`}
+          actionLabel="Show all"
+          onAction={() => setKind('regular')}
+        />
+      );
+    }
     if (missingPurpose && !search.trim() && paymentFilterCount === 0) {
       return (
         <EmptyState
@@ -211,9 +293,90 @@ export default function HistoryScreen() {
     );
   }
 
-  // The rows look like one card: the first row has the top corners, the last the bottom ones.
-  const renderRow = ({ item, index }) => (
-    <View style={[styles.cardRow, index === 0 && styles.cardFirst, index === rows.length - 1 && styles.cardLast]}>
+  // The month arrows, or a chip for a day from Reports or all months (tap it to go back to the month).
+  let monthLine = <MonthSelector monthKey={monthKey} onChange={changeMonth} />;
+  if (dayStart != null) {
+    monthLine = (
+      <View style={styles.chipLine}>
+        <Chip
+          label={`Showing ${formatWeekdayDate(dayStart)} ✕`}
+          spokenLabel={`Showing ${formatWeekdayDate(dayStart)}. Tap to go back to the month`}
+          selected
+          onPress={() => setDayStart(null)}
+        />
+      </View>
+    );
+  } else if (allMonths) {
+    monthLine = (
+      <View style={styles.chipLine}>
+        <Chip
+          label="All months ✕"
+          spokenLabel="All months. Tap to go back to the month"
+          selected
+          onPress={toggleAllMonths}
+        />
+      </View>
+    );
+  }
+
+  const header = (
+    <View style={styles.header}>
+      <View style={styles.toolbar}>
+        <View style={styles.flex}>
+          <TextField
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search by name or purpose"
+            returnKeyType="search"
+            autoCorrect={false}
+            accessibilityLabel="Search by name or purpose"
+          />
+        </View>
+        <RoundIconButton
+          draw={ICONS.filter}
+          spokenLabel={sheetFilterCount > 0 ? `Filters, ${sheetFilterCount} on` : 'Filters'}
+          on={sheetFilterCount > 0}
+          count={sheetFilterCount}
+          // The sheet needs the categories and accounts, so it opens once they are loaded.
+          onPress={() => data && setFiltersOpen(true)}
+        />
+      </View>
+
+      {monthLine}
+
+      {error ? <ErrorState onRetry={reload} /> : null}
+      {!data && !error ? <LoadingState /> : null}
+
+      {data ? (
+        <>
+          <HeroCard
+            title={listed.length > 0 ? `${viewName} · ${plural(listed.length, 'entry', 'entries')}` : viewName}
+            halves={[
+              { label: 'Spent', way: 'out', paise: totalOf(spendingEntries, 'debit') },
+              { label: 'Received', way: 'in', paise: totalOf(spendingEntries, 'credit') },
+            ]}
+          />
+          {shopSpentPaise > 0 ? (
+            <Text style={styles.hint}>Includes {formatINRShort(shopSpentPaise)} from shops</Text>
+          ) : null}
+          <SegmentedControl options={TAB_OPTIONS} value={kind} onChange={setKind} />
+        </>
+      ) : null}
+    </View>
+  );
+
+  // "TODAY   −₹450.00  +₹1,000.00". It stays on top while scrolling, so it gets the screen color.
+  const renderDayHeader = ({ section }) => (
+    <View style={styles.dayHeader}>
+      <DayHeader title={section.title} rows={section.data} />
+    </View>
+  );
+
+  // Each day's rows look like one card: the first row has the top corners, the last the bottom ones.
+  const renderRow = ({ item, index, section }) => (
+    <View
+      style={[styles.cardRow, index === 0 && styles.cardFirst, index === section.data.length - 1 && styles.cardLast]}
+    >
       <View style={index > 0 && styles.divider}>
         <TransactionListItem group={item} onEdit={openTransaction} onDelete={deleteWithConfirm} />
       </View>
@@ -221,34 +384,23 @@ export default function HistoryScreen() {
   );
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.filters}>
-        <TextField
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search by name or purpose"
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-          accessibilityLabel="Search by name or purpose"
-        />
-
-        {allMonths ? null : <MonthSelector monthKey={monthKey} onChange={changeMonth} />}
-
-        <SegmentedControl options={KIND_TABS} value={kind} onChange={setKind} />
-
-        <View style={styles.chipsLine}>
-          <View style={styles.flex}>
-            <SideScrollRow>
-              {dayStart != null ? (
-                <Chip label={`Showing ${formatWeekdayDate(dayStart)} ✕`} selected onPress={() => setDayStart(null)} />
-              ) : null}
-              {allMonths ? <Chip label="All months ✕" selected onPress={toggleAllMonths} /> : null}
-            </SideScrollRow>
-          </View>
-          <FilterButton count={sheetFilterCount} onPress={() => setFiltersOpen(true)} />
-        </View>
-      </View>
-
+    <>
+      <SectionList
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        sections={data ? sections : []}
+        keyExtractor={(item) => item.key}
+        renderItem={renderRow}
+        renderSectionHeader={renderDayHeader}
+        stickySectionHeadersEnabled
+        ListHeaderComponent={header}
+        ListEmptyComponent={renderEmpty()}
+        // All months can be thousands of entries: draw about two screens at a time.
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+      />
       {data ? (
         <SideFilterSheet
           visible={filtersOpen}
@@ -296,56 +448,23 @@ export default function HistoryScreen() {
             }),
             amountGroup({ amount, onAmount: setAmount }),
           ]}
-          showLabel={
-            transactionCount === 0 ? 'No entries match' : `Show ${plural(transactionCount, 'entry', 'entries')}`
-          }
+          showLabel={shown.length === 0 ? 'No entries match' : `Show ${shownCountText}`}
         />
       ) : null}
-
-      {error ? <ErrorState onRetry={reload} /> : null}
-      {!data && !error ? <LoadingState /> : null}
-
-      {data ? (
-        <FlatList
-          // Repeat purchases (same name, category and day) share one row.
-          data={rows}
-          keyExtractor={(item) => item.key}
-          contentContainerStyle={styles.list}
-          keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={
-            transactionCount > 0 ? (
-              <TotalsLine
-                entries={spendingEntries}
-                countText={plural(transactionCount, 'entry', 'entries')}
-                style={styles.summary}
-              />
-            ) : null
-          }
-          renderItem={renderRow}
-          ListEmptyComponent={renderEmpty()}
-          // All months can be thousands of entries: draw about two screens at a time.
-          initialNumToRender={12}
-          maxToRenderPerBatch={12}
-          windowSize={7}
-        />
-      ) : null}
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  content: { padding: spacing.lg, paddingBottom: spacing.xl },
+  header: { gap: spacing.md, marginBottom: spacing.xs },
   flex: { flex: 1 },
-  filters: {
-    padding: spacing.lg,
-    paddingBottom: spacing.sm,
-    gap: spacing.sm,
-  },
-  chipsLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
-  // Added to TotalsLine's own text style.
-  summary: { paddingVertical: spacing.sm },
-  // One card made of rows (see renderRow); same look as Card.
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  chipLine: { flexDirection: 'row' },
+  dayHeader: { backgroundColor: colors.background },
+  hint: type.hint,
+  // One card per day, made of rows (see renderRow); same look as Card.
   cardRow: { backgroundColor: colors.surface, paddingHorizontal: spacing.lg },
   cardFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, paddingTop: spacing.sm },
   cardLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card, paddingBottom: spacing.sm },

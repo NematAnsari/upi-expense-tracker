@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fontSize, opacity, spacing, type } from '../../constants/theme';
 import { Chevron } from '../icons/icons';
-import { paymentText } from '../../domain/entryTypes';
+import { entryTitle, paymentText } from '../../domain/entryTypes';
 import { formatShortDate, formatTime } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
 import { Amount } from '../basics/Amount';
@@ -54,7 +54,7 @@ function sameRow(before, after) {
 }
 
 /**
- * A row in the Expenses and History lists. group: from groupRepeats.
+ * A row in the Expenses and History lists and on a shop's statement. group: from groupRepeats.
  * One entry is a normal row; repeat purchases are one row with a
  * count and the day's total, which opens to show each purchase:
  *   (icon) Chocolate (3)          −₹90.00
@@ -70,7 +70,7 @@ export const TransactionListItem = memo(function TransactionListItem({ group, on
   }
 
   const first = group.items[0];
-  const title = first.merchant || first.purpose;
+  const title = entryTitle(first);
   const count = group.items.length;
   const when = `${formatShortDate(group.firstAt)} · ${formatTime(group.firstAt)} – ${formatTime(group.lastAt)}`;
   return (
@@ -132,7 +132,8 @@ const styles = StyleSheet.create({
     borderLeftColor: colors.border,
     marginBottom: spacing.sm,
   },
-  groupItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
+  // Tall enough to tap one entry of the group easily (the owner's pick, 2026-12-29).
+  groupItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   time: { width: 72, fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
   payment: { flex: 1, ...type.muted },
 });

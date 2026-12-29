@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fontSize, spacing, type } from '../../constants/theme';
+import { useOneAtATime } from '../../hooks/useOneAtATime';
 import { formatShortDate, withDateFrom } from '../../utils/dates';
 import { parseAmountToPaise } from '../../utils/money';
 import { BottomSheet } from '../basics/BottomSheet';
@@ -49,13 +50,19 @@ export function AmountSheet({
   const [purpose, setPurpose] = useState('');
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  // A fast double tap on Add must not save two teas.
+  const oneAtATime = useOneAtATime();
   const dayText = pickedDay ? formatShortDate(pickedDay.getTime()) : 'Today';
 
   function pickDay() {
     openPicker({ value: pickedDay ?? new Date(), mode: 'date', maximumDate: new Date() }, setPickedDay);
   }
 
-  async function submit() {
+  function submit() {
+    return oneAtATime(save);
+  }
+
+  async function save() {
     const amount = parseAmountToPaise(amountText);
     if (amount.error) {
       setError(amount.error);

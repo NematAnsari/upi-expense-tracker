@@ -1,5 +1,5 @@
 // Automatic backup: once a day a backup file is written into a folder you
-// picked once (for example one that Google Drive keeps in sync). It runs at
+// picked once (for example one that a sync app keeps in sync). It runs at
 // night when Android allows background work (see autoBackupTask.js), and
 // when you open the app if that night was missed. The newest AUTO_BACKUPS_KEPT files stay.
 
@@ -43,7 +43,10 @@ export async function writeAutoBackup(db, folderUri, now = Date.now()) {
   try {
     const folder = new Directory(folderUri);
     const name = autoBackupFileName(now);
-    // The same day again: replace that day's file.
+    // Read everything first: if that fails, the files already there stay as they are.
+    const text = JSON.stringify(await buildBackup(db, now));
+    // The same day again: replace that day's file. (Writing over it could leave old
+    // bytes at the end, since Android does not always shorten a picked folder's file.)
     const others = [];
     for (const item of folder.list()) {
       if (item.name === name) {
@@ -53,7 +56,17 @@ export async function writeAutoBackup(db, folderUri, now = Date.now()) {
       }
     }
     const file = folder.createFile(name, 'application/json');
-    file.write(JSON.stringify(await buildBackup(db, now)));
+    try {
+      await file.write(text);
+    } catch (writeError) {
+      // A half-written file must not count as one of the backups kept.
+      try {
+        file.delete();
+      } catch (deleteError) {
+        console.error(deleteError);
+      }
+      throw writeError;
+    }
 
     const items = [...others, file];
     const remove = autoBackupsToRemove(items.map((item) => item.name));
@@ -75,11 +88,24 @@ export async function writeAutoBackup(db, folderUri, now = Date.now()) {
   }
 }
 
+// The check running now, if any. Opening the app and coming back to it can
+// ask at nearly the same moment, and two runs would write the same file.
+let runningCheck = null;
+
 /**
  * Runs the backup when it is switched on, a folder is chosen and none was
  * made yet today. Returns 'done', 'failed' or 'skipped'. Never throws.
  */
-export async function runAutoBackupIfDue(db, now = Date.now()) {
+export function runAutoBackupIfDue(db, now = Date.now()) {
+  if (!runningCheck) {
+    runningCheck = backUpIfDue(db, now).finally(() => {
+      runningCheck = null;
+    });
+  }
+  return runningCheck;
+}
+
+async function backUpIfDue(db, now) {
   try {
     const settings = await getAutoBackupSettings(db);
     if (!settings.on || !settings.folder || !isAutoBackupDue(settings.lastAt, now)) {

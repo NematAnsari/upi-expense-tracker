@@ -25,17 +25,20 @@ export function bankLine(accounts) {
 }
 
 /**
- * "Working" (green) or "Needs 2 fixes" (amber), from the health card lines
+ * "Working" (green), "Quiet 5 days" (amber: set up, but no bank message for
+ * days) or "Needs 2 fixes" (amber), from the health card lines
  * (detectionSetupLines). null lines: detection is not in this build of the app.
+ * quietDays: from getDaysSinceLastMessage, or null.
  */
-export function detectionLine(lines) {
+export function detectionLine(lines, quietDays = null) {
   if (lines == null) {
     return muted('Not available');
   }
   const fixes = lines.filter((line) => line.status === 'fix').length;
-  return fixes === 0
-    ? { text: 'Working', tone: 'ok' }
-    : { text: `Needs ${plural(fixes, 'fix', 'fixes')}`, tone: 'warn' };
+  if (fixes > 0) {
+    return { text: `Needs ${plural(fixes, 'fix', 'fixes')}`, tone: 'warn' };
+  }
+  return quietDays != null ? { text: `Quiet ${quietDays} days`, tone: 'warn' } : { text: 'Working', tone: 'ok' };
 }
 
 /** "Backup due" (amber, same rule as the Expenses reminder), "Saved today", "Saved 3 days ago" or "Not saved yet". */

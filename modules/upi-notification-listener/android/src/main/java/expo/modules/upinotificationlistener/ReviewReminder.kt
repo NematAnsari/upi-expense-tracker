@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 
@@ -68,7 +69,10 @@ object ReviewReminder {
     @Suppress("DEPRECATION")
     val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL_ID) else Notification.Builder(context)
     val notification = builder
-      .setSmallIcon(context.applicationInfo.icon)
+      // A one-color wallet (res/drawable): Android shows a full-color icon as a white blob.
+      .setSmallIcon(R.drawable.ic_stat_payment_detected)
+      // Forest green, where the phone shows the icon in color.
+      .setColor(Color.parseColor("#1E6B3A"))
       .setContentTitle("Payment detected")
       .setContentText("Tap to review and add it to your transactions.")
       .setContentIntent(contentIntent)

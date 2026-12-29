@@ -12,32 +12,25 @@ import { Amount } from '../basics/Amount';
 import { Card } from '../basics/Card';
 import { chartColors, chartOtherColor, colors, fontSize, opacity, radius, spacing, type } from '../../constants/theme';
 import { tint } from '../../utils/colors';
-import { formatINR, percentOf } from '../../utils/money';
+import { formatINR, percentOf, shareTexts } from '../../utils/money';
 import { plural } from '../../utils/text';
 import { categoryDrawing } from '../icons/CategoryIcon';
 import { Chevron } from '../icons/icons';
 
 const ICON_CIRCLE = 36;
 
-/** "34%", or "<1%" for a sliver, so the numbers read at a glance. */
-export function shortPercent(percent) {
-  return percent > 0 && percent < 1 ? '<1%' : `${Math.round(percent)}%`;
-}
-
 /**
  * The pieces of the Month card's split bar: the five biggest categories in
  * chartColors order, then everything else folded into one grey "Other categories".
  * categories: [{ categoryId, categoryName, totalPaise }] largest first.
- * Returns [{ key, name, totalPaise, percent, color, categoryId }].
+ * Returns [{ key, name, totalPaise, share, color, categoryId }]; the shares add up to 100%.
  */
 export function categorySlices(categories) {
-  const total = categories.reduce((sum, category) => sum + category.totalPaise, 0);
   const top = categories.slice(0, chartColors.length).map((category, index) => ({
     key: String(category.categoryId),
     categoryId: category.categoryId,
     name: category.categoryName,
     totalPaise: category.totalPaise,
-    percent: percentOf(category.totalPaise, total),
     color: chartColors[index],
   }));
   const restPaise = categories.slice(chartColors.length).reduce((sum, category) => sum + category.totalPaise, 0);
@@ -47,11 +40,11 @@ export function categorySlices(categories) {
       categoryId: null,
       name: 'Other categories',
       totalPaise: restPaise,
-      percent: percentOf(restPaise, total),
       color: chartOtherColor,
     });
   }
-  return top;
+  const shares = shareTexts(top.map((slice) => slice.totalPaise));
+  return top.map((slice, index) => ({ ...slice, share: shares[index] }));
 }
 
 // How many categories show before "Show all".
@@ -61,8 +54,7 @@ const FIRST_COUNT = 5;
  *  (🍔)  Food & Dining          ₹4,200.00  ›
  *        ▓▓▓▓▓▓▓░░░░░░░░░   34% · 6 expenses
  */
-function CategoryBar({ category, color, percent, onPress }) {
-  const share = shortPercent(percent);
+function CategoryBar({ category, color, percent, share, onPress }) {
   const count = plural(category.count, 'expense', 'expenses');
   return (
     <Pressable
@@ -99,11 +91,13 @@ function CategoryBar({ category, color, percent, onPress }) {
 
 /**
  * The "Where it went" card. categories: [{ categoryId, categoryName,
- * totalPaise, count }] largest first. totalPaise: the month's spending.
+ * totalPaise, count }] largest first; together they are the month's spending.
  * onOpen(categoryId): show its entries.
  */
-export function CategoryBars({ categories, totalPaise, onOpen }) {
+export function CategoryBars({ categories, onOpen }) {
   const [showAll, setShowAll] = useState(false);
+  const totalPaise = categories.reduce((sum, category) => sum + category.totalPaise, 0);
+  const shares = shareTexts(categories.map((category) => category.totalPaise));
   const canFold = categories.length > FIRST_COUNT;
   const shown = canFold && !showAll ? categories.slice(0, FIRST_COUNT) : categories;
   return (
@@ -114,6 +108,7 @@ export function CategoryBars({ categories, totalPaise, onOpen }) {
             category={category}
             color={chartColors[index] ?? chartOtherColor}
             percent={percentOf(category.totalPaise, totalPaise)}
+            share={shares[index]}
             onPress={onOpen}
           />
         </View>

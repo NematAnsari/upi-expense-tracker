@@ -1,26 +1,23 @@
-// A shop account's statement, like its pages in your diary:
-//   the due amount on top with + ₹40 and Pay, then one folding row per
-//   month, newest first (the newest starts open):
-//   ▾ November 2026                       ₹2,500.00 due
-//       From Oct ₹1,000 · Taken 38 times ₹1,500 · Paid ₹0
-//       4 Nov  XYZ Tea (3)                       −₹120.00 ▾
-//   ▸ October 2026                        ₹1,000.00 due
-// "Edit account" changes the name and amounts, and removes an account with no entries.
+// A shop account's statement, like its pages in your diary (the "Quick add"
+// design): the mint card on top (name and ✎, what is due, how it adds up,
+// + ₹40 and Pay), then every month open, newest first, like a passbook:
+//   NOVEMBER 2026                              ₹2,500.00 due
+//   [From Oct ₹1,000] [Taken · 38 times ₹1,500] [Paid ₹0]
+//   4 Nov  XYZ Tea (3)                         −₹120.00 ▾
+//   OCTOBER 2026                               ₹1,000.00 due
+// ✎ opens the edit card: the name and amounts, and Remove for an account with no entries.
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Button } from '../../components/basics/Button';
 import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
-import { TextLink } from '../../components/basics/TextLink';
 import { ShopAccountForm } from '../../components/sections/ShopAccountForm';
 import { ShopAccountHeader } from '../../components/sections/ShopAccountCards';
 import { ShopMonthSection } from '../../components/sections/ShopMonthSection';
-import Animated from 'react-native-reanimated';
-import { cardEnter } from '../../constants/motion';
-import { colors, layout, radius, shadow, spacing } from '../../constants/theme';
+import { colors, layout, spacing } from '../../constants/theme';
 import { deleteShopAccount, getShopAccount, listShopEntries, updateShopAccount } from '../../db/shopAccounts';
 import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
@@ -45,8 +42,6 @@ export default function ShopStatementScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const accountId = Number(id);
-  // Months you opened or closed (month key -> open); the newest starts open.
-  const [openMonths, setOpenMonths] = useState({});
   // The "Edit account" card: null while closed, else what is typed in it.
   const [editing, setEditing] = useState(null);
   const [editError, setEditError] = useState(null);
@@ -98,7 +93,7 @@ export default function ShopStatementScreen() {
 
   async function saveEdit() {
     const usual = parseOptionalAmount(editing.usualText);
-    const opening = parseOptionalAmount(editing.openingText);
+    const opening = parseOptionalAmount(editing.openingText, { zeroOk: true });
     if (usual.error || opening.error) {
       setEditError(usual.error ?? opening.error);
       return;
@@ -142,12 +137,8 @@ export default function ShopStatementScreen() {
   }
 
   const { account, entries, entriesByMonth } = data;
-  // The header shows this month's numbers (the last month in the statement).
-  const headerAccount = { ...account, month: account.months.at(-1) };
   // Newest month first, like turning back the diary's pages.
   const months = [...account.months].reverse();
-  const newestMonthKey = months[0]?.monthKey;
-  const isOpen = (key) => openMonths[key] ?? key === newestMonthKey;
 
   return (
     <KeyboardAwareScrollView
@@ -156,7 +147,8 @@ export default function ShopStatementScreen() {
       keyboardShouldPersistTaps="handled"
       bottomOffset={spacing.xl}
     >
-      <ShopAccountHeader account={headerAccount} onChanged={reload} />
+      {/* ✎ hides while the edit card is open under it. */}
+      <ShopAccountHeader account={account} onChanged={reload} onEdit={editing ? null : startEdit} />
 
       {editing ? (
         <ShopAccountForm
@@ -172,26 +164,17 @@ export default function ShopStatementScreen() {
             <Button label="Remove this account" variant="danger" onPress={removeAccount} disabled={saving} />
           ) : null}
         </ShopAccountForm>
-      ) : (
-        <View style={styles.editLink}>
-          <TextLink label="Edit account" onPress={startEdit} muted />
-        </View>
-      )}
+      ) : null}
 
-      <Animated.View entering={cardEnter} style={styles.months}>
-        {months.map((month, index) => (
-          <View key={month.monthKey} style={index > 0 && styles.divider}>
-            <ShopMonthSection
-              month={month}
-              entries={entriesByMonth[month.monthKey] ?? NO_ENTRIES}
-              open={isOpen(month.monthKey)}
-              onToggle={() => setOpenMonths((current) => ({ ...current, [month.monthKey]: !isOpen(month.monthKey) }))}
-              onEdit={openEntry}
-              onDelete={deleteWithConfirm}
-            />
-          </View>
-        ))}
-      </Animated.View>
+      {months.map((month) => (
+        <ShopMonthSection
+          key={month.monthKey}
+          month={month}
+          entries={entriesByMonth[month.monthKey] ?? NO_ENTRIES}
+          onEdit={openEntry}
+          onDelete={deleteWithConfirm}
+        />
+      ))}
     </KeyboardAwareScrollView>
   );
 }
@@ -199,8 +182,4 @@ export default function ShopStatementScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: layout.screen,
-  editLink: { alignItems: 'center' },
-  // All months in one white card, divided by thin lines.
-  months: { backgroundColor: colors.surface, borderRadius: radius.card, ...shadow.card, paddingHorizontal: spacing.md },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });

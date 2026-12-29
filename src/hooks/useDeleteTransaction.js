@@ -34,6 +34,7 @@ function confirmDelete(transaction) {
  * Returns deleteWithConfirm(transaction), used by every list and the edit
  * screen: asks first, deletes, then calls onDeleted (usually a reload).
  * A delete that would leave money back too large, or a shop with more paid than taken, is refused.
+ * Resolves to true once deleted, false when refused, canceled or failed.
  */
 export function useDeleteTransaction(onDeleted) {
   const db = useSQLiteContext();
@@ -44,16 +45,18 @@ export function useDeleteTransaction(onDeleted) {
         const reason = await whyNotDelete(db, [transaction.id]);
         if (reason) {
           showProblem('Cannot delete', reason);
-          return;
+          return false;
         }
         if (!(await confirmDelete(transaction))) {
-          return;
+          return false;
         }
         await deleteTransactions(db, [transaction.id]);
         showMessage('Transaction deleted');
         onDeleted?.();
+        return true;
       } catch (error) {
         showError('Could not delete', error);
+        return false;
       }
     },
     [db, onDeleted],

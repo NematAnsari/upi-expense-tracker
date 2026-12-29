@@ -5,8 +5,9 @@
 
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fontSize, radius, spacing, type } from '../../constants/theme';
-import { WEEKDAY_NAMES, weekdayAverages } from '../../domain/dayStats';
+import { weekdayAverages } from '../../domain/dayStats';
 import { tint } from '../../utils/colors';
+import { WEEKDAY_NAMES } from '../../utils/dates';
 import { formatINRShort } from '../../utils/money';
 import { Card } from '../basics/Card';
 import { DAY_KINDS } from './HeatCalendar';

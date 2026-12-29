@@ -1,4 +1,6 @@
-// Friendly names for the apps payment notifications come from.
+// The apps payment notifications come from, with friendly names. Payment
+// detection reads only these: the same list is SOURCE_APPS in
+// PaymentNotificationListenerService.kt, so change both together.
 
 const SMS_APPS = [
   'com.google.android.apps.messaging',
@@ -7,13 +9,30 @@ const SMS_APPS = [
   'com.samsung.android.messaging',
 ];
 
+const AMAZON_APP = 'in.amazon.mShop.android.shopping';
+
 const UPI_APPS = {
   'com.google.android.apps.nbu.paisa.user': 'Google Pay',
   'com.phonepe.app': 'PhonePe',
   'net.one97.paytm': 'Paytm',
   'in.org.npci.upiapp': 'BHIM',
-  'in.amazon.mShop.android.shopping': 'Amazon Pay',
+  [AMAZON_APP]: 'Amazon Pay',
 };
+
+/** True for an app payment detection reads (an SMS app or a UPI app). */
+export function isPaymentSourceApp(packageName) {
+  return isSmsApp(packageName) || Object.hasOwn(UPI_APPS, packageName ?? '');
+}
+
+/** True for an SMS app (bank messages), as opposed to a UPI app. */
+export function isSmsApp(packageName) {
+  return SMS_APPS.includes(packageName);
+}
+
+/** True for the Amazon app (Amazon Pay and order updates). */
+export function isAmazonApp(packageName) {
+  return packageName === AMAZON_APP;
+}
 
 /**
  * The Source an entry gets from a detected payment: the app the notification

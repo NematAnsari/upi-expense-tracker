@@ -1,9 +1,15 @@
 {
   "expo": {
-    "name": "Expense Tracker",
+    "name": "RozPay",
     "slug": "upi-expense-tracker",
     "scheme": "upiexpensetracker",
-    "version": "1.0.0",
+    "version": "1.0.1",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a3d5c4ea-c401-470a-803a-9fe77ccb4066"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -11,9 +17,16 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.personal.upiexpensetracker",
+      "package": "com.personal.rozpay",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "adaptiveIcon": {
-        "backgroundColor": "#0F766E",
+        "backgroundColor": "#1E6B3A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -32,7 +45,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
-          "backgroundColor": "#0F766E"
+          "backgroundColor": "#1E6B3A"
         }
       ],
       "expo-status-bar",
@@ -43,7 +56,8 @@
             "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.** { *; }"
           }
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "extra": {
       "router": {

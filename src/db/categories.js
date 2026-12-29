@@ -1,6 +1,7 @@
 import { LOANS_CATEGORY } from '../constants/categories.js';
 import { isBuiltInCategory } from '../domain/manageCategories.js';
 import { validateCategoryName } from '../domain/validation.js';
+import { withWriteTransaction } from './writeTransaction.js';
 
 /**
  * All categories, A to Z (ignoring case). `lastUsedAt` is when an expense in
@@ -105,7 +106,7 @@ export async function mergeCategory(db, fromId, intoId) {
   if (!into || into.name.toLowerCase() === LOANS_CATEGORY.toLowerCase()) {
     throw new Error('Choose another category to move them to.');
   }
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  await withWriteTransaction(db, async (txn) => {
     await txn.runAsync('UPDATE transactions SET category_id = ? WHERE category_id = ?', [intoId, fromId]);
     await txn.runAsync('UPDATE templates SET category_id = ? WHERE category_id = ?', [intoId, fromId]);
     // budgets.category_id is unique, so the moved limit is dropped when the target has its own.
@@ -127,7 +128,7 @@ export async function mergeCategory(db, fromId, intoId) {
  */
 export async function deleteCategory(db, id) {
   await getChangeableCategory(db, id);
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  await withWriteTransaction(db, async (txn) => {
     const used = await txn.getFirstAsync(
       `SELECT
          EXISTS (SELECT 1 FROM transactions WHERE category_id = ?)

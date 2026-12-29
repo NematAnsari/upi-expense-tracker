@@ -46,7 +46,7 @@ export function AutoBackupCard({ autoBackup, busy, onToggle, onChangeFolder }) {
       </Text>
       {autoBackup.error ? <Text style={styles.error}>{`The last try failed: ${autoBackup.error}`}</Text> : null}
       <Text style={[styles.note, styles.gapTop]}>
-        {`Keeps the newest ${AUTO_BACKUPS_KEPT} daily files in that folder; other files there are never touched. Pick a folder that Google Drive or another app keeps in sync, so a copy also lives off the phone.`}
+        {`Keeps the newest ${AUTO_BACKUPS_KEPT} daily files in that folder; other files there are never touched. Pick a folder that a sync app keeps in sync, so a copy also lives off the phone.`}
       </Text>
     </Card>
   );

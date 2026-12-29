@@ -7,8 +7,9 @@ import { suggestCategoryName } from '../domain/categorize.js';
 import { closestSamePayment, SAME_PAYMENT_WINDOW_MS } from '../domain/doubleEntry.js';
 import { findCategory, pickableCategoryId } from '../domain/transactionForm.js';
 import { findPossibleOriginal } from './detectedCapture.js';
-import { listRememberedNames, rememberName } from './nameMemory.js';
+import { listRememberedNames, rememberName, restoreRememberedName } from './nameMemory.js';
 import { createTransaction } from './transactions.js';
+import { withWriteTransaction } from './writeTransaction.js';
 
 const SELECT_DETECTED = `
   SELECT
@@ -68,11 +69,50 @@ function rememberedTypeFits(loanType, direction) {
   return (loanType === 'lent' && direction === 'debit') || (loanType === 'borrowed' && direction === 'credit');
 }
 
+// Money out of one of your accounts and the same amount into another of yours
+// this close together is most likely a move between your own accounts.
+const OWN_TRANSFER_WINDOW_MS = 30 * 60 * 1000;
+
+/** The closest bank payment that could be the other half of a move (see findOwnTransfer), or null. */
+async function closestOtherHalf(db, row) {
+  return db.getFirstAsync(
+    `SELECT d.id, a.nickname AS accountName, d.direction, d.amount_paise AS amountPaise,
+            d.account_id AS accountId, d.posted_at AS postedAt
+     FROM detected_payments d
+     JOIN accounts a ON a.id = d.account_id
+     WHERE d.id <> ? AND d.status IN ('pending', 'added', 'ignored')
+       AND d.direction <> ? AND d.amount_paise = ? AND d.account_id <> ?
+       AND abs(d.posted_at - ?) <= ?
+     ORDER BY abs(d.posted_at - ?), d.id LIMIT 1`,
+    [row.id, row.direction, row.amountPaise, row.accountId, row.postedAt, OWN_TRANSFER_WINDOW_MS, row.postedAt],
+  );
+}
+
+/**
+ * The other half of a move between your own accounts: a bank payment the other
+ * way (waiting, added or ignored) of the same amount, in another of your
+ * accounts, within OWN_TRANSFER_WINDOW_MS. Returns { id, accountName } or null.
+ * Needs both accounts known, so a payment from an unknown account never matches.
+ * Pairs are one to one: each must be the other's closest match, so three
+ * payments of ₹500 do not all look like moves.
+ */
+async function findOwnTransfer(db, row) {
+  if (row.accountId == null) {
+    return null;
+  }
+  const other = await closestOtherHalf(db, row);
+  if (!other || (await closestOtherHalf(db, other))?.id !== row.id) {
+    return null;
+  }
+  return { id: other.id, accountName: other.accountName };
+}
+
 /**
  * A waiting payment with what its Review card needs: the suggested category,
- * the remembered name and type, and for a possible duplicate the earlier
- * payment it looks like (`original`). `counterparty` is your spelling of the
- * name and `bankName` the bank's.
+ * the remembered name and type, for a possible duplicate the earlier payment
+ * it looks like (`original`), and for a move between your own accounts the
+ * other half (`ownTransfer`). `counterparty` is your spelling of the name and
+ * `bankName` the bank's.
  */
 async function withSuggestions(db, row, categories, remembered) {
   const memory = remembered.get(
@@ -84,10 +124,11 @@ async function withSuggestions(db, row, categories, remembered) {
   const suggestedCategoryId =
     pickableCategoryId(categories, memory?.categoryId) ?? (await suggestCategoryId(db, row, categories));
   const original = row.possibleDuplicate
-    ? await findPossibleOriginal(db, row, row.accountId, row.postedAt, row.id)
+    ? await findPossibleOriginal(db, row, row.accountId, row.postedAt, row.id, row.sourcePackage)
     : null;
   // One warning per card: a possible duplicate keeps its own note.
   const handMatch = row.possibleDuplicate || row.matchDismissed ? null : await findHandSavedMatch(db, row);
+  const ownTransfer = row.possibleDuplicate || handMatch ? null : await findOwnTransfer(db, row);
   return {
     ...row,
     bankName: row.counterparty,
@@ -98,6 +139,7 @@ async function withSuggestions(db, row, categories, remembered) {
     suggestedCategoryName: categories.find((category) => category.id === suggestedCategoryId)?.name ?? null,
     original,
     handMatch,
+    ownTransfer,
   };
 }
 
@@ -125,6 +167,32 @@ export async function listRecentDetected(db, limit = 50) {
   return db.getAllAsync(`${SELECT_DETECTED} ORDER BY d.posted_at DESC LIMIT ?`, [limit]);
 }
 
+/** Marks a bank payment added, linked to its entry, with what Undo needs to put the remembered name back. */
+async function markAdded(txn, detectedId, transactionId, memory) {
+  await txn.runAsync(
+    "UPDATE detected_payments SET status = 'added', transaction_id = ?, memory_before = ? WHERE id = ?",
+    [transactionId, memory ? JSON.stringify(memory) : null, detectedId],
+  );
+}
+
+/**
+ * Back on Review after an Undo: the payment waits again, and the remembered
+ * name goes back to what it was before (row: its detected_payments row).
+ */
+async function markPendingAgain(txn, detectedId, row) {
+  await txn.runAsync(
+    "UPDATE detected_payments SET status = 'pending', transaction_id = NULL, memory_before = NULL WHERE id = ?",
+    [detectedId],
+  );
+  let memory = null;
+  try {
+    memory = row.memoryBefore ? JSON.parse(row.memoryBefore) : null;
+  } catch {
+    memory = null;
+  }
+  await restoreRememberedName(txn, row.counterparty, memory);
+}
+
 /**
  * Saves values as an entry linked to a waiting bank payment (inside a
  * database transaction); what you chose is remembered for the bank's name.
@@ -137,18 +205,15 @@ async function saveLinkedEntry(txn, detectedId, values) {
     throw new Error('This payment was already handled.');
   }
   const transactionId = await createTransaction(txn, values);
-  await rememberName(txn, row.counterparty, values);
-  await txn.runAsync("UPDATE detected_payments SET status = 'added', transaction_id = ? WHERE id = ?", [
-    transactionId,
-    detectedId,
-  ]);
+  const memory = await rememberName(txn, row.counterparty, values);
+  await markAdded(txn, detectedId, transactionId, memory);
   return transactionId;
 }
 
 /** Saves a bank payment as an entry and marks it added. */
 export async function addDetectedAsTransaction(db, detectedId, values) {
   let transactionId = null;
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  await withWriteTransaction(db, async (txn) => {
     transactionId = await saveLinkedEntry(txn, detectedId, { ...values, source: 'notification' });
   });
   return transactionId;
@@ -188,7 +253,7 @@ export async function findWaitingMatch(db, entry) {
  */
 export async function saveAsSamePayment(db, detectedId, values) {
   let transactionId = null;
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  await withWriteTransaction(db, async (txn) => {
     const bank = await txn.getFirstAsync(
       'SELECT reference, account_id AS accountId FROM detected_payments WHERE id = ?',
       [detectedId],
@@ -211,7 +276,8 @@ export async function dismissSamePaymentMatch(db, detectedId) {
 /**
  * An entry you saved by hand that a waiting bank payment may repeat, or null:
  * not a split, not already linked to a bank payment, same amount and direction
- * within a day, the closest in time.
+ * within a day, the closest in time. Items taken at a shop are never one: they
+ * are paid later, so no bank payment is made for them.
  * Returns { id, amountPaise, direction, merchant, purpose, reference, at }.
  */
 export async function findHandSavedMatch(db, payment) {
@@ -219,7 +285,7 @@ export async function findHandSavedMatch(db, payment) {
     `SELECT id, amount_paise AS amountPaise, direction, merchant, purpose, reference, occurred_at AS at
      FROM transactions
      WHERE source = 'manual' AND split_group IS NULL AND amount_paise = ? AND direction = ?
-       AND occurred_at BETWEEN ? AND ?
+       AND shop_entry IS NOT 'purchase' AND occurred_at BETWEEN ? AND ?
        AND id NOT IN (SELECT transaction_id FROM detected_payments WHERE transaction_id IS NOT NULL)`,
     [
       payment.amountPaise,
@@ -239,7 +305,7 @@ export async function findHandSavedMatch(db, payment) {
  */
 export async function linkDetectedToEntry(db, detectedId, transactionId) {
   const filled = { reference: null, accountId: null };
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  await withWriteTransaction(db, async (txn) => {
     const bank = await txn.getFirstAsync(
       'SELECT status, counterparty, reference, account_id AS accountId FROM detected_payments WHERE id = ?',
       [detectedId],
@@ -267,14 +333,15 @@ export async function linkDetectedToEntry(db, detectedId, transactionId) {
       filled.accountId ?? entry.accountId,
       transactionId,
     ]);
-    await rememberName(txn, bank.counterparty, entry);
-    await txn.runAsync("UPDATE detected_payments SET status = 'added', transaction_id = ? WHERE id = ?", [
-      transactionId,
-      detectedId,
-    ]);
+    const memory = await rememberName(txn, bank.counterparty, entry);
+    await markAdded(txn, detectedId, transactionId, memory);
   });
   return filled;
 }
+
+// What an Undo reads about a bank payment.
+const UNDO_ROW = `SELECT status, transaction_id AS transactionId, counterparty, memory_before AS memoryBefore
+  FROM detected_payments WHERE id = ?`;
 
 /**
  * Undoes "Same" on Review: the bank payment goes back on Review and the entry
@@ -282,11 +349,8 @@ export async function linkDetectedToEntry(db, detectedId, transactionId) {
  * linkDetectedToEntry returned).
  */
 export async function undoLinkDetected(db, detectedId, filled) {
-  await db.withExclusiveTransactionAsync(async (txn) => {
-    const row = await txn.getFirstAsync(
-      'SELECT status, transaction_id AS transactionId FROM detected_payments WHERE id = ?',
-      [detectedId],
-    );
+  await withWriteTransaction(db, async (txn) => {
+    const row = await txn.getFirstAsync(UNDO_ROW, [detectedId]);
     if (row?.status !== 'added') {
       throw new Error('This payment can no longer be undone.');
     }
@@ -302,9 +366,7 @@ export async function undoLinkDetected(db, detectedId, filled) {
         filled.accountId,
       ]);
     }
-    await txn.runAsync("UPDATE detected_payments SET status = 'pending', transaction_id = NULL WHERE id = ?", [
-      detectedId,
-    ]);
+    await markPendingAgain(txn, detectedId, row);
   });
 }
 
@@ -332,11 +394,8 @@ export async function addDetectedBatch(db, entries) {
  * throws away an edit.
  */
 export async function undoAddDetected(db, detectedId) {
-  await db.withExclusiveTransactionAsync(async (txn) => {
-    const row = await txn.getFirstAsync(
-      'SELECT status, transaction_id AS transactionId FROM detected_payments WHERE id = ?',
-      [detectedId],
-    );
+  await withWriteTransaction(db, async (txn) => {
+    const row = await txn.getFirstAsync(UNDO_ROW, [detectedId]);
     if (row?.status !== 'added') {
       throw new Error('This payment can no longer be undone.');
     }
@@ -352,9 +411,7 @@ export async function undoAddDetected(db, detectedId) {
       }
       await txn.runAsync("DELETE FROM transactions WHERE id = ? AND source = 'notification'", [row.transactionId]);
     }
-    await txn.runAsync("UPDATE detected_payments SET status = 'pending', transaction_id = NULL WHERE id = ?", [
-      detectedId,
-    ]);
+    await markPendingAgain(txn, detectedId, row);
   });
 }
 

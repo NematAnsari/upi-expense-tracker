@@ -33,12 +33,31 @@ export function isBatteryUnrestricted() {
   return isAvailable && NativeModule.isBatteryUnrestricted ? NativeModule.isBatteryUnrestricted() : true;
 }
 
-export function openPermissionSettings() {
-  NativeModule?.openPermissionSettings();
+/** Calls a native "open this screen" function. False when the screen could not open. */
+function openScreen(name) {
+  if (!isAvailable) {
+    return false;
+  }
+  try {
+    // A newer build answers false when the phone has no such screen; an older one throws.
+    return NativeModule[name]() !== false;
+  } catch (error) {
+    console.warn(`Could not open ${name}`, error);
+    return false;
+  }
 }
 
+/**
+ * Opens Android's Notification access screen. Returns false when this phone has
+ * none (some Android Go phones do not let apps read notifications).
+ */
+export function openPermissionSettings() {
+  return openScreen('openPermissionSettings');
+}
+
+/** Opens this app's info page. Returns false when it could not open. */
 export function openAppSettings() {
-  NativeModule?.openAppSettings();
+  return openScreen('openAppSettings');
 }
 
 /** Whether the "Payment detected" alert is switched on in the app (on by default). */

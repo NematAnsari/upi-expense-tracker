@@ -2,7 +2,6 @@
 // or taken and shop payments are never counted (see IS_SPENDING in sql.js).
 
 import { getDayKey, getDayRange, getMonthKey, getMonthRange, makeMonthKey, shiftMonth } from '../utils/dates.js';
-import { percentOf } from '../utils/money.js';
 import { IS_INCOME, IS_SPENDING, NEEDS_PURPOSE } from './sql.js';
 
 const IN_RANGE = 't.occurred_at >= ? AND t.occurred_at < ?';
@@ -37,9 +36,9 @@ async function getIncomeTotals(db, startMs, endMs) {
   return { totalPaise: row?.totalPaise ?? 0, count: row?.count ?? 0 };
 }
 
-/** Spending per category, largest first, each with its share of the total. */
+/** Spending per category, largest first: [{ categoryId, categoryName, totalPaise, count }]. */
 async function getCategoryTotals(db, startMs, endMs) {
-  const rows = await db.getAllAsync(
+  return db.getAllAsync(
     `SELECT c.id AS categoryId, c.name AS categoryName, SUM(t.amount_paise) AS totalPaise, COUNT(*) AS count
      FROM transactions t
      JOIN categories c ON c.id = t.category_id
@@ -48,8 +47,6 @@ async function getCategoryTotals(db, startMs, endMs) {
      ORDER BY totalPaise DESC, c.name`,
     [startMs, endMs],
   );
-  const overall = rows.reduce((sum, row) => sum + row.totalPaise, 0);
-  return rows.map((row) => ({ ...row, percent: percentOf(row.totalPaise, overall) }));
 }
 
 /** Which of the four day totals an entry adds to, or null (returns, shop payments). */

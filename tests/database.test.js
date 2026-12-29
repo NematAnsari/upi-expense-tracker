@@ -132,8 +132,6 @@ test('monthly report: totals, categories, boundaries, deletes and credits', asyn
   );
   const categorySum = report.categories.reduce((sum, c) => sum + c.totalPaise, 0);
   assert.equal(categorySum, report.totalPaise);
-  const percentSum = report.categories.reduce((sum, c) => sum + c.percent, 0);
-  assert.ok(Math.abs(percentSum - 100) < 1e-9);
 
   assert.equal(report.comparison.previousMonthKey, '2026-09');
   assert.equal(report.comparison.previousTotalPaise, 150000);

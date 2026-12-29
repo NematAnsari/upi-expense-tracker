@@ -47,16 +47,18 @@ const TONE_COLORS = { muted: colors.textMuted, ok: colors.success, warn: colors.
  * (icon)          ›
  * Shop accounts
  * ₹1,200 due
- * line: { text, tone } from domain/moreLines.js.
+ * line: { text, tone } from domain/moreLines.js. disabled: greyed out, taps do nothing.
  */
-export function MoreTile({ icon, title, line, onPress }) {
+export function MoreTile({ icon, title, line, onPress, disabled = false }) {
   const color = TONE_COLORS[line.tone];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${line.text}`}
+      accessibilityState={{ disabled }}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+      disabled={disabled}
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed, disabled && styles.disabled]}
     >
       <View style={styles.tileTop}>
         <View style={styles.iconCircle}>
@@ -83,6 +85,7 @@ const ICON_CIRCLE = 40;
 
 const styles = StyleSheet.create({
   pressed: { opacity: opacity.pressed },
+  disabled: { opacity: opacity.disabled },
   reviewRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   whiteCircle: {
     width: ICON_CIRCLE,

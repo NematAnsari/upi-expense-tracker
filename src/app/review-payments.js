@@ -9,8 +9,9 @@
 
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, SectionList, StyleSheet, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { BottomSheet } from '../components/basics/BottomSheet';
 import { EmptyState, ErrorState, LoadingState } from '../components/basics/ScreenStates';
 import { UndoBar } from '../components/basics/UndoBar';
@@ -40,6 +41,8 @@ import { suggestReturnType } from '../domain/people';
 import { canAddInBatch, loanTypeOf, shopOf, suggestionNote, transactionFor, typeOf } from '../domain/reviewChoices';
 import { ACTIVITIES } from '../domain/transactionForm';
 import { useFocusQuery } from '../hooks/useFocusQuery';
+import { useStableCallback } from '../hooks/useStableCallback';
+import { useToday } from '../hooks/useToday';
 import { useUndoableAction } from '../hooks/useUndoableAction';
 import { syncDetectedPayments } from '../services/detection';
 import { formatINR } from '../utils/money';
@@ -59,8 +62,15 @@ function typeFromKind(kind) {
   return kind === 'shop' ? 'shop' : (ACTIVITIES.find((activity) => activity.key === kind)?.loanType ?? null);
 }
 
+// Money received never offers Shop: the same empty list each time, so cards do not redraw for a new one.
+const NO_SHOPS = [];
+
+// Lets the list scroll the box you are typing in (a person's name on a card) above the keyboard.
+const renderKeyboardAware = (props) => <KeyboardAwareScrollView {...props} bottomOffset={spacing.xl} />;
+
 export default function ReviewPaymentsScreen() {
   const db = useSQLiteContext();
+  const today = useToday();
   const router = useRouter();
   // Picks made on a card before tapping Add: item id -> loan type or 'shop', category id,
   // shop account id, and the person's name typed on the card.
@@ -71,6 +81,8 @@ export default function ReviewPaymentsScreen() {
   const choices = { types: typeChoices, categories: categoryChoices, shops: shopChoices };
   // The payment open in the full card (the ⓘ).
   const [openId, setOpenId] = useState(null);
+  // True while an Add is being checked or saved, so a second tap does nothing.
+  const adding = useRef(false);
 
   const loader = useCallback(async () => {
     await syncDetectedPayments(db);
@@ -84,7 +96,7 @@ export default function ReviewPaymentsScreen() {
     // Possible duplicates hide the choice on their card, so they never get a hidden suggestion.
     const items = pending.map((item) => ({
       ...item,
-      suggestion: item.possibleDuplicate ? null : suggestReturnType(item, balances.people),
+      suggestion: item.possibleDuplicate || item.ownTransfer ? null : suggestReturnType(item, balances.people),
       handNote: item.handMatch ? handSavedNote(item.handMatch, item.postedAt) : null,
     }));
     return { categories, items, shopAccounts, people: balances.people };
@@ -100,15 +112,20 @@ export default function ReviewPaymentsScreen() {
   }
 
   // Every change on a card goes into the same picks the full card and Add all use.
-  const handlePickChange = useCallback((item, pick) => {
-    const keep = (setter, value) =>
-      setter((current) =>
-        item.id in current && current[item.id] === value ? current : { ...current, [item.id]: value },
-      );
-    keep(setTypeChoices, typeFromKind(pick.kind));
-    keep(setCategoryChoices, pick.categoryId);
-    keep(setShopChoices, pick.shopAccountId);
-    keep(setNameChoices, pick.merchant);
+  const handlePickChange = useCallback((item, change) => {
+    const keep = (setter, value) => setter((current) => ({ ...current, [item.id]: value }));
+    if ('kind' in change) {
+      keep(setTypeChoices, typeFromKind(change.kind));
+    }
+    if ('categoryId' in change) {
+      keep(setCategoryChoices, change.categoryId);
+    }
+    if ('shopAccountId' in change) {
+      keep(setShopChoices, change.shopAccountId);
+    }
+    if ('merchant' in change) {
+      keep(setNameChoices, change.merchant);
+    }
   }, []);
 
   /**
@@ -116,6 +133,18 @@ export default function ReviewPaymentsScreen() {
    * Money back cannot be more than what is left, and a shop payment not more than what is due.
    */
   async function addOne(item) {
+    if (adding.current) {
+      return null;
+    }
+    adding.current = true;
+    try {
+      return await checkAndAdd(item);
+    } finally {
+      adding.current = false;
+    }
+  }
+
+  async function checkAndAdd(item) {
     const named = withPickedName(item);
     const values = transactionFor(named, choices, data);
     if (!values.shopEntry && values.categoryId == null) {
@@ -127,7 +156,7 @@ export default function ReviewPaymentsScreen() {
     let tooMuch = null;
     try {
       tooMuch = values.shopEntry
-        ? await checkShopPayment(db, values.shopAccountId, values.amountPaise)
+        ? await checkShopPayment(db, values.shopAccountId, values.amountPaise, { at: values.occurredAt })
         : await checkReturnAmount(db, values);
     } catch (checkError) {
       showError('Something went wrong', checkError);
@@ -136,10 +165,12 @@ export default function ReviewPaymentsScreen() {
     if (tooMuch) {
       return tooMuch;
     }
-    if (item.possibleDuplicate || item.handMatch) {
+    if (item.possibleDuplicate || item.handMatch || item.ownTransfer) {
       const sure = await askChoice(
         'Add this anyway?',
-        'It looks like the same payment as one already in your list. Adding both will count it twice.',
+        item.ownTransfer
+          ? `It looks like money moved between your own accounts, not ${item.direction === 'debit' ? 'spending' : 'income'}.`
+          : 'It looks like the same payment as one already in your list. Adding both will count it twice.',
         [
           { text: 'Cancel', value: false, style: 'cancel' },
           { text: 'Add anyway', value: true },
@@ -180,6 +211,8 @@ export default function ReviewPaymentsScreen() {
       params: {
         detectedId: item.id,
         loanType: loanTypeOf(item, choices, data) ?? '',
+        // The category picked on the card or the full card, if any.
+        categoryId: categoryChoices[item.id] ?? '',
         // The name typed on the card, if any.
         name: withPickedName(item).counterparty ?? '',
       },
@@ -235,7 +268,8 @@ export default function ReviewPaymentsScreen() {
         }
       },
       async () => {
-        for (const id of added) {
+        // Newest first, so remembered names go back step by step to how they were.
+        for (const id of [...added].reverse()) {
           await undoAddDetected(db, id);
         }
       },
@@ -243,6 +277,13 @@ export default function ReviewPaymentsScreen() {
       () => added.length > 0,
     );
   }
+
+  // The same functions and day groups on every render, so a card redraws only when its
+  // own payment changes: typing on one card does not redraw them all.
+  const addFromCard = useStableCallback(addOne);
+  const ignoreFromCard = useStableCallback(handleIgnore);
+  const openDetails = useCallback((item) => setOpenId(item.id), []);
+  const sections = useMemo(() => (data ? groupByDay(data.items, (item) => item.postedAt, today) : []), [data, today]);
 
   if (error) {
     return <ErrorState onRetry={reload} />;
@@ -265,11 +306,12 @@ export default function ReviewPaymentsScreen() {
   return (
     <View style={styles.screen}>
       <SectionList
-        sections={groupByDay(data.items, (item) => item.postedAt)}
+        sections={sections}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.content}
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
+        renderScrollComponent={renderKeyboardAware}
         ListHeaderComponent={
           <View style={styles.header}>
             {data.items.length > 0 ? (
@@ -303,7 +345,7 @@ export default function ReviewPaymentsScreen() {
             item={item}
             categories={data.categories}
             people={data.people}
-            shopAccounts={item.direction === 'debit' ? data.shopAccounts : []}
+            shopAccounts={item.direction === 'debit' ? data.shopAccounts : NO_SHOPS}
             startPick={{
               kind: kindFromType(typeOf(item, choices, data), item.direction),
               categoryId: categoryChoices[item.id] ?? item.suggestedCategoryId ?? null,
@@ -312,9 +354,9 @@ export default function ReviewPaymentsScreen() {
             }}
             onPickChange={handlePickChange}
             busy={busy}
-            onAdd={addOne}
-            onIgnore={handleIgnore}
-            onDetails={() => setOpenId(item.id)}
+            onAdd={addFromCard}
+            onIgnore={ignoreFromCard}
+            onDetails={openDetails}
           />
         )}
         ItemSeparatorComponent={Gap}

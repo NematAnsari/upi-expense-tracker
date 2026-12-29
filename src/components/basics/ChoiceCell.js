@@ -9,14 +9,14 @@ import { OutlineIcon } from '../icons/icons';
  * spokenLabel: what screen readers hear (default: label).
  * accent: green text without the selected background (the "+ New" choice).
  */
-export function ChoiceCell({ label, spokenLabel = label, selected, accent = false, onPress, style, children }) {
+export function ChoiceCell({ label, spokenLabel = label, selected, accent = false, onPress, children }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={spokenLabel}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[styles.cell, style, selected && styles.cellSelected]}
+      style={[styles.cell, selected && styles.cellSelected]}
     >
       {children}
       <Text style={[styles.text, (selected || accent) && styles.textAccent]} numberOfLines={1}>

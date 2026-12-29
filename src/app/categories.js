@@ -1,14 +1,16 @@
-// More > Categories: tap one for Rename, Hide from the pickers, Merge into
-// another category or Delete. Income and Uncategorized are built in and only
-// show a note.
+// More > Categories (the "Mint rows" design): the mint card with how many
+// categories there are and + Add category, the categories A to Z in one white
+// card, and the hidden ones in their own card under it (CategoryManageList).
+// Tap one for Rename, Hide from the pickers, Merge into another category or
+// Delete. Income and Uncategorized are built in and only show a note.
 
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { ErrorState, LoadingState } from '../components/basics/ScreenStates';
 import { CategoryManageList } from '../components/sections/CategoryManageList';
 import { CategoryMenuSheet } from '../components/sections/CategoryMenuSheet';
-import { colors, spacing, type } from '../constants/theme';
+import { colors, layout } from '../constants/theme';
 import {
   createCategory,
   deleteCategory,
@@ -109,10 +111,7 @@ export default function CategoriesScreen() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.muted}>
-        Add a category, or tap one to rename, hide, merge or delete it. Hidden ones stay on their entries.
-      </Text>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <CategoryManageList
         categories={data.manage}
         onOpen={(category) => setOpenCategoryId(category.id)}
@@ -137,6 +136,5 @@ export default function CategoriesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
-  muted: type.muted,
+  content: layout.screen,
 });

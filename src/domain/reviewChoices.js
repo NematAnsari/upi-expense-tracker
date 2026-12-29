@@ -3,10 +3,27 @@
 // data: { categories, shopAccounts }, as loaded for the screen.
 
 import { maxReturnPaise } from './people.js';
+import { findPaymentMethod } from './paymentParser.js';
 import { shopPaymentValues } from './shopAccounts.js';
-import { ACTIVITIES, SHOP_LABEL, activitiesFor, categoryIdForSave } from './transactionForm.js';
+import { SHOP_LABEL, activitiesFor, categoryIdForSave } from './transactionForm.js';
+import { formatTime } from '../utils/dates.js';
 import { formatINR } from '../utils/money.js';
 import { paymentSourceText } from '../utils/sourceApps.js';
+
+/**
+ * A waiting payment in words for TalkBack, so each card's buttons say which
+ * payment they are for: "₹250.00 paid to Raju Tea", or with no name
+ * "₹500.00 received at 3:05 PM".
+ */
+export function spokenPayment({ amountPaise, direction, postedAt }, name) {
+  const paid = direction === 'debit';
+  const amount = formatINR(amountPaise);
+  const who = name?.trim();
+  if (who) {
+    return `${amount} ${paid ? 'paid to' : 'received from'} ${who}`;
+  }
+  return `${amount} ${paid ? 'paid' : 'received'} at ${formatTime(postedAt)}`;
+}
 
 // "What is this?" as a choice bar, with the same words as the add form.
 // `none` stands for a normal expense or income (no loan type).
@@ -18,20 +35,26 @@ export const TYPE_CHOICES = {
   credit: typeChoices('credit'),
 };
 
-/**
- * The kind a waiting payment starts on ("What is it?"): the money back
- * suggestion, else last time's choice for this name, else Expense or Income.
- * A possible duplicate always starts plain. Returns an ACTIVITIES key.
- */
-export function startKind(item) {
-  const loanType = item.suggestion?.loanType ?? (item.possibleDuplicate ? null : (item.rememberedLoanType ?? null));
-  const match = ACTIVITIES.find((activity) => activity.direction === item.direction && activity.loanType === loanType);
-  return match?.key ?? (item.direction === 'credit' ? 'received' : 'paid');
-}
-
 // Paying a shop account (tea taken now, paid later). Offered for money paid,
 // once you have a shop account.
 export const SHOP_CHOICE = { value: 'shop', label: SHOP_LABEL };
+
+/** A waiting payment's mode (UPI, Card, Cash or Other), read from its bank message and the app it came from. */
+export function detectedPaymentMethod(detected) {
+  return findPaymentMethod({ title: detected.title, text: detected.rawText, packageName: detected.sourcePackage });
+}
+
+/**
+ * The note for a move between your own accounts ("Looks like money moved to
+ * your SBI ••5678. If so, tap Ignore."), or null when it is not one.
+ */
+export function ownTransferNote(item) {
+  const other = item.ownTransfer?.accountName;
+  if (!other) {
+    return null;
+  }
+  return `Looks like money moved ${item.direction === 'debit' ? 'to' : 'from'} your ${other}. If so, tap Ignore.`;
+}
 
 /** The entry a bank payment becomes on Add. loanType when you chose Gave, Paid back and so on. */
 export function detectedToTransaction(detected, categoryId, loanType = null) {
@@ -43,7 +66,7 @@ export function detectedToTransaction(detected, categoryId, loanType = null) {
     purpose: null,
     categoryId,
     occurredAt: detected.postedAt,
-    paymentMethod: 'UPI',
+    paymentMethod: detectedPaymentMethod(detected),
     merchant: detected.counterparty,
     reference: detected.reference,
     notes: null,
@@ -108,6 +131,7 @@ export function canAddInBatch(item, choices, data) {
   return (
     !item.possibleDuplicate &&
     !item.handMatch &&
+    !item.ownTransfer &&
     typeOf(item, choices, data) !== 'shop' &&
     values.categoryId != null &&
     (!values.loanType || Boolean(item.counterparty)) &&

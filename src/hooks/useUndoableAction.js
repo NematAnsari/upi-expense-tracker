@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { showError } from '../utils/notify';
 
 /**
@@ -10,12 +10,15 @@ export function useUndoableAction(reload) {
   // { message, undo } for the UndoBar, or null.
   const [undoAction, setUndoAction] = useState(null);
   const hideUndo = useCallback(() => setUndoAction(null), []);
+  // busy only changes on the next render; this stops a second tap before that.
+  const running = useRef(false);
 
   /** hasPartial(): true when the action failed after changing something, so Undo is still offered. */
   async function runWithUndo(action, undo, message, hasPartial) {
-    if (busy) {
+    if (running.current) {
       return;
     }
+    running.current = true;
     setBusy(true);
     try {
       await action();
@@ -27,6 +30,7 @@ export function useUndoableAction(reload) {
         setUndoAction({ message: 'Stopped partway. Undo removes the ones added.', undo });
       }
     } finally {
+      running.current = false;
       setBusy(false);
       reload();
     }

@@ -88,6 +88,21 @@ export function activityTitle({ direction, loanType, merchant, purpose, category
   return purpose || loanLabel(loanType) || categoryName;
 }
 
+/**
+ * A list row's title: money given or taken in plain words ("Gave money to
+ * Amit"), "Payment to XYZ Tea" for a payment to a shop account (so it is not
+ * mistaken for one more tea), else the name, the purpose or the category.
+ */
+export function entryTitle(transaction) {
+  if (transaction.loanType) {
+    return activityTitle(transaction);
+  }
+  if (transaction.shopEntry === 'payment') {
+    return `Payment to ${transaction.merchant}`;
+  }
+  return transaction.merchant || transaction.purpose || transaction.categoryName;
+}
+
 /** How an entry was paid, for list rows: "UPI · BOI ••2222", "Cash", or "Pay later" (taken at a shop, not paid yet). */
 export function paymentText({ paymentMethod, accountName, shopEntry }) {
   if (shopEntry === 'purchase') {

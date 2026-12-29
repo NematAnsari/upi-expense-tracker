@@ -79,8 +79,6 @@ export function HeatCalendar({ days, kind, todayStart, selected, onSelect }) {
           const today = day.startMs === todayStart;
           const picked = day.startMs === selected;
           const share = paise / max;
-          // Dark cells get white text so it stays readable.
-          const dark = !ahead && share > 0.6;
           return (
             <Pressable
               key={day.startMs}
@@ -100,10 +98,11 @@ export function HeatCalendar({ days, kind, todayStart, selected, onSelect }) {
                 ]}
               >
                 <View style={[styles.number, today && styles.today]}>
-                  <Text style={[styles.dayNumber, (dark || today) && styles.onDark]}>{day.day}</Text>
+                  {/* Dark text on every shade (4.65:1 or more even on the darkest); white only on today's green circle. */}
+                  <Text style={[styles.dayNumber, today && styles.onDark]}>{day.day}</Text>
                 </View>
                 {paise > 0 && !ahead ? (
-                  <Text style={[styles.dayAmount, dark && styles.onDark]} numberOfLines={1}>
+                  <Text style={styles.dayAmount} numberOfLines={1}>
                     {compactINR(paise)}
                   </Text>
                 ) : null}

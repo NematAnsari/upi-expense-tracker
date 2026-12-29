@@ -173,3 +173,35 @@ test('category suggestions: keywords, income, unknown', () => {
   assert.equal(suggestCategoryName(null, 'debit'), 'Uncategorized');
   assert.equal(suggestCategoryName('Anyone', 'credit'), 'Income');
 });
+
+test('money that has not moved yet, card bills and OTP codes are not payments (made-up examples)', () => {
+  for (const text of [
+    'Refund of Rs.500.00 for PNR 1234567890 has been initiated and will be credited to your account in 5-7 working days',
+    'Payment of Rs 5000.00 has been received on your TEST Bank Credit Card ending 1234',
+    'OTP for online purchase of Rs. 1234.00 at TEST SHOP thru Test Bank Debit Card ending 1234 is 123456',
+    'Your One-Time Password for purchase of Rs 1234.00 is 123456',
+    '482913 is your OTP for txn of Rs 500.00 at TEST SHOP',
+    'Use OTP: 482913 to pay Rs 250 to TEST SHOP',
+  ]) {
+    assert.equal(parsePaymentNotification({ title: 'Bank', text }), null, text);
+  }
+});
+
+test('a real payment with a "never share your OTP" footer is still read (made-up examples)', () => {
+  const debit = parsePaymentNotification({
+    title: 'Bank',
+    text: 'Rs 500.00 debited from A/c XX1234 to VPA shop@ybl on 01-12-26. Never share your OTP with anyone. -SBI',
+  });
+  assert.equal(debit.direction, 'debit');
+  assert.equal(debit.amountPaise, 50000);
+  const credit = parsePaymentNotification({
+    title: 'Bank',
+    text: 'Rs 750.00 credited to A/c XX1234 from TEST PERSON. Do not share OTP/PIN.',
+  });
+  assert.equal(credit.direction, 'credit');
+  const cardSpend = parsePaymentNotification({
+    title: 'Bank',
+    text: 'Rs 300.00 spent on your TEST Bank Credit Card ending 1234 at TEST SHOP',
+  });
+  assert.equal(cardSpend.direction, 'debit', 'spending on a credit card is still a payment');
+});

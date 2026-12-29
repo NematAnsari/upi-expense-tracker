@@ -71,8 +71,8 @@ test('teas are spending on their day; paying the shop is not counted again', asy
   assert.equal(account.duePaise, 108000);
   assert.equal(account.usualAmountPaise, 4000, 'the last amount is filled in next time');
 
-  assert.match(await checkShopPayment(db, id, 200000, null, NOV_15), /Enter ₹1,080.00 or less/);
-  assert.equal(await checkShopPayment(db, id, 50000, null, NOV_15), null);
+  assert.match(await checkShopPayment(db, id, 200000, { now: NOV_15 }), /Enter ₹1,080.00 or less/);
+  assert.equal(await checkShopPayment(db, id, 50000, { now: NOV_15 }), null);
   await addShopPayment(db, account, {
     amountPaise: 50000,
     accountId: null,
@@ -84,8 +84,10 @@ test('teas are spending on their day; paying the shop is not counted again', asy
   });
   const [summary] = await listShopAccounts(db, NOV_15);
   assert.equal(summary.duePaise, 58000);
-  assert.equal(summary.month.carriedInPaise, 100000);
-  assert.equal(summary.month.paidPaise, 50000);
+  const november = (await getShopAccount(db, id, NOV_15)).months.at(-1);
+  assert.equal(november.carriedInPaise, 100000);
+  assert.equal(november.fromOpening, true);
+  assert.equal(november.paidPaise, 50000);
 
   // Spending: only the two teas. The payment and the opening amount are not spending.
   const report = await getMonthlyReport(db, '2026-11');

@@ -1,5 +1,6 @@
 package expo.modules.upinotificationlistener
 
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -13,6 +14,15 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class UpiNotificationListenerModule : Module() {
   private val context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+
+  /** Opens a settings screen. False when the phone has no screen for it. */
+  private fun startIfPossible(intent: Intent): Boolean =
+    try {
+      context.startActivity(intent)
+      true
+    } catch (error: ActivityNotFoundException) {
+      false
+    }
 
   override fun definition() = ModuleDefinition {
     Name("UpiNotificationListener")
@@ -44,19 +54,22 @@ class UpiNotificationListenerModule : Module() {
       powerManager?.isIgnoringBatteryOptimizations(context.packageName) ?: false
     }
 
-    /** Opens Android's Notification access screen. */
+    /**
+     * Opens Android's Notification access screen. False when this phone has
+     * none (some Android Go phones do not let apps read notifications).
+     */
     Function("openPermissionSettings") {
       val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      context.startActivity(intent)
+      startIfPossible(intent)
     }
 
-    /** Opens this app's info page (battery, notifications, "Allow restricted settings"). */
+    /** Opens this app's info page (battery, notifications, "Allow restricted settings"). False if it cannot. */
     Function("openAppSettings") {
       val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
         .setData(Uri.fromParts("package", context.packageName, null))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      context.startActivity(intent)
+      startIfPossible(intent)
     }
 
     /** Whether "Payment detected" alerts are switched on in the app. */

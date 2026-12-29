@@ -6,6 +6,7 @@ import * as BackgroundTask from 'expo-background-task';
 import * as SQLite from 'expo-sqlite';
 import * as TaskManager from 'expo-task-manager';
 import { DATABASE_NAME, LATEST_VERSION } from '../db/migrations';
+import { BUSY_WAIT_MS } from '../db/writeTransaction';
 import { runAutoBackupIfDue } from './autoBackup';
 
 const TASK_NAME = 'daily-auto-backup';
@@ -17,6 +18,8 @@ TaskManager.defineTask(TASK_NAME, async () => {
   try {
     // Its own connection, so closing it here never touches the one the open app uses.
     db = await SQLite.openDatabaseAsync(DATABASE_NAME, { useNewConnection: true });
+    // Waits when the open app is saving at the same moment, instead of failing.
+    await db.execAsync(`PRAGMA busy_timeout = ${BUSY_WAIT_MS};`);
     // After an app update the database is upgraded when the app is next
     // opened. Until then, leave it alone: the backup runs on that open.
     const version = await db.getFirstAsync('PRAGMA user_version');

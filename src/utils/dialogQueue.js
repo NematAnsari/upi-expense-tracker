@@ -31,16 +31,29 @@ export function setDialogHost(show) {
   };
 }
 
+/** True when two popups ask the same thing with the same buttons. */
+function isSamePopup(a, b) {
+  const buttonTexts = (popup) => (popup.buttons ?? []).map((button) => button.text).join('|');
+  return a.title === b.title && a.message === b.message && buttonTexts(a) === buttonTexts(b);
+}
+
 /**
  * Adds a popup: { title, message, buttons: [{ text, value, style }], tone }.
  * Resolves to the tapped button's value, or null when closed with Back or a tap
  * outside. With no host yet, fallback(popup, resolve) shows it another way.
+ * The same popup already on screen or waiting (a fast double tap) is not
+ * added again: the second one answers null at once, as if canceled, so an
+ * action never runs twice.
  */
 export function enqueueDialog(popup, fallback) {
   return new Promise((resolve) => {
     const item = { ...popup, tone: toneFor(popup), id: nextId++, resolve };
     if (!host) {
       fallback(item, resolve);
+      return;
+    }
+    if (waiting.some((other) => isSamePopup(other, item))) {
+      resolve(null);
       return;
     }
     waiting.push(item);

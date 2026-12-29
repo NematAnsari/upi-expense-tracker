@@ -84,12 +84,12 @@ export function getDayRange(date = new Date()) {
   return { startMs: start.getTime(), endMs: end.getTime() };
 }
 
-const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** "Mon, 3 Nov" */
 export function formatWeekdayDate(ms) {
   const date = new Date(ms);
-  return `${WEEKDAY_NAMES[date.getDay()]}, ${date.getDate()} ${shortMonth(date.getMonth() + 1)}`;
+  return `${WEEKDAY_NAMES[date.getDay()].slice(0, 3)}, ${date.getDate()} ${shortMonth(date.getMonth() + 1)}`;
 }
 
 /** "25 Oct 2026" */

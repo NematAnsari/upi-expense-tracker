@@ -1,20 +1,18 @@
-// Shop accounts: shops where you take now and pay later, like the tea shop
-// you keep a diary with. Each account shows what is due; tap one for its
-// statement. "+ New shop account" starts one, with what is already due from
-// your diary.
+// Shop accounts (the "Quick add" design): shops where you take now and pay
+// later, like the tea shop you keep a diary with. A mint card on top with how
+// many shops, the total due and "+ New shop account" (which opens the form,
+// with what is already due from your diary). Then one card per shop with what
+// is due and + ₹40 and Pay right on the list; tap its name for its statement.
 
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { Amount } from '../../components/basics/Amount';
-import { Button } from '../../components/basics/Button';
-import { Card } from '../../components/basics/Card';
-import { ListRow } from '../../components/basics/ListRow';
 import { ErrorState, LoadingState } from '../../components/basics/ScreenStates';
+import { ShopQuickCard, ShopTotalCard } from '../../components/sections/ShopAccountCards';
 import { ShopAccountForm } from '../../components/sections/ShopAccountForm';
-import { colors, layout, spacing, type } from '../../constants/theme';
+import { colors, layout, spacing } from '../../constants/theme';
 import { createCategory, listCategories } from '../../db/categories';
 import { createShopAccount, listShopAccounts } from '../../db/shopAccounts';
 import { pickableCategories } from '../../domain/transactionForm';
@@ -59,7 +57,7 @@ export default function ShopAccountsScreen() {
       return;
     }
     const usual = parseOptionalAmount(form.usualText);
-    const opening = parseOptionalAmount(form.openingText);
+    const opening = parseOptionalAmount(form.openingText, { zeroOk: true });
     if (!form.name.trim()) {
       setFormError('Enter the shop name.');
       return;
@@ -104,30 +102,8 @@ export default function ShopAccountsScreen() {
       keyboardShouldPersistTaps="handled"
       bottomOffset={spacing.xl}
     >
-      <Text style={styles.note}>Take now, pay later. Paying only lowers what is due.</Text>
-
-      {data.accounts.length > 0 ? (
-        <Card>
-          {data.accounts.map((account, index) => (
-            <View key={account.id} style={index > 0 && styles.divider}>
-              <ListRow
-                title={account.name}
-                subtitle={
-                  account.duePaise > 0 ? (
-                    <Text>
-                      <Amount paise={account.duePaise} direction="debit" size="sm" />
-                      {' due'}
-                    </Text>
-                  ) : (
-                    'Nothing due'
-                  )
-                }
-                onPress={() => router.push({ pathname: '/shops/[id]', params: { id: account.id } })}
-              />
-            </View>
-          ))}
-        </Card>
-      ) : null}
+      {/* The button hides while the form is open under the card. */}
+      <ShopTotalCard accounts={data.accounts} onNew={adding ? null : () => setAdding(true)} />
 
       {adding ? (
         <ShopAccountForm
@@ -141,9 +117,16 @@ export default function ShopAccountsScreen() {
           onCancel={closeAdd}
           onSave={handleAdd}
         />
-      ) : (
-        <Button label="+ New shop account" variant="secondary" onPress={() => setAdding(true)} />
-      )}
+      ) : null}
+
+      {data.accounts.map((account) => (
+        <ShopQuickCard
+          key={account.id}
+          account={account}
+          onOpen={() => router.push({ pathname: '/shops/[id]', params: { id: account.id } })}
+          onChanged={reload}
+        />
+      ))}
     </KeyboardAwareScrollView>
   );
 }
@@ -151,6 +134,4 @@ export default function ShopAccountsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: layout.screen,
-  note: type.muted,
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });

@@ -1,5 +1,5 @@
-// App lock and automatic backup: the rules that do not need a phone.
-// (The lock prompt, the folder picker and the nightly run are checked on a device.)
+// Backups: the rules that do not need a phone.
+// (The folder picker and the nightly run are checked on a device.)
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -9,6 +9,7 @@ import {
   AUTO_BACKUPS_KEPT,
   autoBackupFileName,
   autoBackupsToRemove,
+  backupStatus,
   isAutoBackupDue,
   isAutoBackupFile,
 } from '../src/domain/autoBackupSchedule.js';
@@ -75,4 +76,13 @@ test('automatic backup settings read back as one object', async () => {
   // Turning it off clears the value.
   await setPhoneSetting(db, PHONE_KEYS.autoBackupOn, '');
   assert.equal((await getAutoBackupSettings(db)).on, false);
+});
+
+test('Backup screen headline: backed up, due after 7 days, or no backup yet', () => {
+  const now = at(20, 12);
+  assert.deepEqual(backupStatus(10, at(19, 9), now), { title: 'Your data is backed up', tone: 'ok' });
+  assert.deepEqual(backupStatus(10, at(12, 9), now), { title: 'Backup due', tone: 'due' });
+  assert.deepEqual(backupStatus(10, null, now), { title: 'No backup yet', tone: 'due' });
+  // Nothing to back up yet: no warning.
+  assert.deepEqual(backupStatus(0, null, now), { title: 'No backup yet', tone: 'empty' });
 });

@@ -91,7 +91,7 @@ export function validateCategoryName(rawName) {
     return { error: 'Enter a category name.' };
   }
   if (name.length > MAX_CATEGORY_NAME_LENGTH) {
-    return { error: `Keep it under ${MAX_CATEGORY_NAME_LENGTH} characters.` };
+    return { error: `Use ${MAX_CATEGORY_NAME_LENGTH} characters or fewer.` };
   }
   return { name };
 }

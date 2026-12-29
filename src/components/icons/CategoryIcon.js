@@ -70,19 +70,19 @@ const GENERAL = (c) => (
   </>
 );
 
+/** The drawing of a category's icon, for an <OutlineIcon draw={...} /> (General when unknown). */
+export function categoryDrawing(categoryName) {
+  return ICONS[categoryName] ?? GENERAL;
+}
+
 /**
  * A category icon in a pale circle, with a small badge for paid (red ↗) or
  * received (green ↙) in the bottom-right corner. small: the 28 px size used
  * for choices (category row, Filters), with no badge. color: the icon color
  * (grey by default).
  */
-/** The drawing of a category's icon, for an <OutlineIcon draw={...} /> (General when unknown). */
-export function categoryDrawing(categoryName) {
-  return ICONS[categoryName] ?? GENERAL;
-}
-
 export function CategoryIcon({ categoryName, direction, small = false, color = colors.textMuted }) {
-  const draw = ICONS[categoryName] ?? GENERAL;
+  const draw = categoryDrawing(categoryName);
   const received = direction === 'credit';
   return (
     <View style={[styles.circle, small && styles.circleSmall]}>

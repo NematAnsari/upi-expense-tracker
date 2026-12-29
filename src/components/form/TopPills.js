@@ -52,7 +52,7 @@ function Pill({ draw, text, spokenLabel, onPress }) {
  * Type: typeText is shown; tapping opens a sheet with typeGroups (from typeGroupsFor;
  * empty means the type cannot change, so the pill is plain text). typeValue: the
  * selected ACTIVITIES key; onType(key).
- * Payment mode: method, onMethod(method). Date: occurredAt (ms), onDate(ms); future
+ * Payment mode: method (null: no pill, for an item taken at a shop), onMethod(method). Date: occurredAt (ms), onDate(ms); future
  * days cannot be picked, the time is kept (it is changed in More details).
  */
 export function TopPills({ typeText, typeGroups, typeValue, onType, method, onMethod, occurredAt, onDate }) {
@@ -79,12 +79,14 @@ export function TopPills({ typeText, typeGroups, typeValue, onType, method, onMe
         spokenLabel={canChangeType ? `Type: ${typeText}. Change` : typeText}
         onPress={canChangeType ? () => setSheet('type') : null}
       />
-      <Pill
-        draw={METHOD_ICONS[method] ?? ICONS.more}
-        text={method}
-        spokenLabel={`Payment mode: ${method}. Change`}
-        onPress={() => setSheet('method')}
-      />
+      {method != null ? (
+        <Pill
+          draw={METHOD_ICONS[method] ?? ICONS.more}
+          text={method}
+          spokenLabel={`Payment mode: ${method}. Change`}
+          onPress={() => setSheet('method')}
+        />
+      ) : null}
       <Pill draw={ICONS.date} text={day} spokenLabel={`Date: ${day}. Change`} onPress={pickDate} />
 
       <BottomSheet visible={sheet === 'type'} title="Type" onClose={() => setSheet(null)}>

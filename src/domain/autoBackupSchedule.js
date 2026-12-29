@@ -5,7 +5,7 @@
 import { daysBetween, getDayKey } from '../utils/dates.js';
 
 // A backup older than this many days is due again (the "Backup due" reminders).
-export const BACKUP_EVERY_DAYS = 7;
+const BACKUP_EVERY_DAYS = 7;
 
 /** True when a backup reminder is needed: there is something to back up and no backup in the last week. */
 export function isBackupDue(entryCount, lastBackupAt, now = Date.now()) {
@@ -13,6 +13,21 @@ export function isBackupDue(entryCount, lastBackupAt, now = Date.now()) {
     return false;
   }
   return lastBackupAt == null || daysBetween(lastBackupAt, now) >= BACKUP_EVERY_DAYS;
+}
+
+/**
+ * The headline of the Backup screen's mint card: { title, tone }. tone: 'due'
+ * (amber, same rule as the reminder), 'ok' (green) or 'empty' (nothing saved
+ * yet and nothing to back up).
+ */
+export function backupStatus(entryCount, lastBackupAt, now = Date.now()) {
+  if (isBackupDue(entryCount, lastBackupAt, now)) {
+    return { title: lastBackupAt == null ? 'No backup yet' : 'Backup due', tone: 'due' };
+  }
+  if (lastBackupAt == null) {
+    return { title: 'No backup yet', tone: 'empty' };
+  }
+  return { title: 'Your data is backed up', tone: 'ok' };
 }
 
 const PREFIX = 'expense-auto-backup-';

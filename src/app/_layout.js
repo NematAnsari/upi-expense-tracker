@@ -1,21 +1,25 @@
 // Root layout: wraps every screen. It opens the SQLite database once, runs
 // migrations, and only then renders the app, so screens can always query it.
+// SQLiteProvider runs without Suspense: its open is then not cached, so Try
+// again on the database error screen really opens it again. While it opens,
+// the splash screen is still up.
 
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { Suspense, useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import { useEffect } from 'react';
+import { AppState, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { AppErrorBoundary } from '../components/wrappers/AppErrorBoundary';
 import { DatabaseErrorBoundary } from '../components/wrappers/DatabaseErrorBoundary';
 import { DialogHost } from '../components/basics/DialogHost';
-import { LoadingState } from '../components/basics/ScreenStates';
 import { colors } from '../constants/theme';
 import { getAutoBackupSettings } from '../db/phoneSettings';
 import { DATABASE_NAME, migrateDbIfNeeded } from '../db/migrations';
 import { runAutoBackupIfDue } from '../services/autoBackup';
+import { clearOldShareCopies } from '../services/backupFile';
 import { syncAutoBackupTask } from '../services/autoBackupTask';
 
 // A screen opened straight from a notification or link (Review payments, a
@@ -33,16 +37,28 @@ function HideSplash() {
   return null;
 }
 
-/** When the app opens: schedules the nightly backup if it is on, and catches up a missed one (Android may skip it). */
+/**
+ * When the app opens: schedules the nightly backup if it is on, and catches up a
+ * missed one (Android may skip it). Checks again each time the app comes back to
+ * the front, since it can stay open in the background for days. Also removes
+ * old backup files made for sharing.
+ */
 function AutoBackupOnOpen() {
   const db = useSQLiteContext();
   useEffect(() => {
+    clearOldShareCopies();
     getAutoBackupSettings(db)
       .then((settings) => {
         syncAutoBackupTask(settings.on);
         return runAutoBackupIfDue(db);
       })
       .catch((error) => console.error(error));
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        runAutoBackupIfDue(db);
+      }
+    });
+    return () => subscription.remove();
   }, [db]);
   return null;
 }
@@ -54,11 +70,13 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <KeyboardProvider>
         <DatabaseErrorBoundary>
-          <Suspense fallback={<LoadingState message="Opening your expenses..." />}>
-            <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded} useSuspense>
-              <StatusBar style="dark" />
-              <HideSplash />
-              <AutoBackupOnOpen />
+          {/* An open or migration error is thrown while drawing, so DatabaseErrorBoundary shows it. */}
+          <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
+            <StatusBar style="dark" />
+            <HideSplash />
+            <AutoBackupOnOpen />
+            {/* A screen that crashes shows "Something went wrong" with Try again; the database keeps its own message. */}
+            <AppErrorBoundary>
               <Stack
                 screenOptions={{
                   // Flat header on the mint background, no line under it.
@@ -82,8 +100,8 @@ export default function RootLayout() {
                 <Stack.Screen name="shops/[id]" options={{ title: 'Statement' }} />
                 <Stack.Screen name="categories" options={{ title: 'Categories' }} />
               </Stack>
-            </SQLiteProvider>
-          </Suspense>
+            </AppErrorBoundary>
+          </SQLiteProvider>
         </DatabaseErrorBoundary>
         {/* The app's popups (questions, errors), above every screen; outside the database so they always work. */}
         <DialogHost />

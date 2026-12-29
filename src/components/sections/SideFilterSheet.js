@@ -5,7 +5,8 @@
 // built with the helpers below.
 
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn, Keyframe, ReduceMotion, ZoomIn } from 'react-native-reanimated';
 import { PAYMENT_METHODS } from '../../constants/categories';
 import { colors, fontSize, opacity, radius, shadow, size, spacing, type } from '../../constants/theme';
@@ -275,7 +276,7 @@ export function SideFilterSheet({ visible, onClose, onClear, groups, startGroup,
           accessibilityRole="button"
           accessibilityLabel="Reset all filters"
           onPress={onClear}
-          hitSlop={8}
+          hitSlop={12}
           style={({ pressed }) => pressed && styles.pressed}
         >
           <Text style={styles.reset}>Reset</Text>
@@ -314,9 +315,10 @@ export function SideFilterSheet({ visible, onClose, onClear, groups, startGroup,
           ))}
         </View>
         <Animated.View key={open.key} entering={choicesIn} style={styles.choices}>
-          <ScrollView contentContainerStyle={styles.choicesContent} keyboardShouldPersistTaps="handled">
+          {/* Scrolls a typed box (Min ₹ / Max ₹) into view above the keyboard. */}
+          <KeyboardAwareScrollView contentContainerStyle={styles.choicesContent} keyboardShouldPersistTaps="handled">
             {open.choices}
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </Animated.View>
       </View>
     </StyledSheet>

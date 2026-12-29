@@ -13,6 +13,8 @@ export function RoundIconButton({ draw, spokenLabel, on = false, count = 0, onPr
       accessibilityRole="button"
       accessibilityLabel={spokenLabel}
       onPress={onPress}
+      // 40 wide on screen, 48 to the finger.
+      hitSlop={4}
       style={({ pressed }) => [styles.button, on && styles.buttonOn, pressed && styles.pressed]}
     >
       <OutlineIcon draw={draw} color={on ? colors.primary : colors.text} size={18} strokeWidth={1.9} />

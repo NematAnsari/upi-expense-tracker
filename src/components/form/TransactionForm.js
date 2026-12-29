@@ -13,7 +13,7 @@
 //   └──────────────────────────────┘
 //   [             Save             ]
 
-import { Stack } from 'expo-router';
+import { Stack, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
@@ -30,6 +30,7 @@ import {
   activityFor,
   categoryAfterTypeChange,
   categoryIdForSave,
+  hasFormChanges,
   pickableCategories,
   pickableCategoryId,
 } from '../../domain/transactionForm';
@@ -46,7 +47,7 @@ import { DetailRow, MoreDetails } from './MoreDetails';
 import { PersonLeftLine, PersonPicker } from './PersonPicker';
 import { SuggestionChips } from './SuggestionChips';
 import { TopPills } from './TopPills';
-import { showProblem } from '../../utils/notify';
+import { askChoice, showProblem } from '../../utils/notify';
 
 // The person line's label for money back.
 const RETURN_LABELS = { lent_repaid: 'From', borrowed_repaid: 'To' };
@@ -69,7 +70,7 @@ const ERROR_KEY_FOR_FIELD = { amountText: 'amount', categoryId: 'category' };
  * categories: all categories. accounts: bank accounts ("+ New" adds one).
  * initialValues: the form to start with. submitLabel: the Save button's text.
  * onSubmit(values): saves and navigates away; if it throws, the error is shown and the form is kept.
- * onDelete: shows "Delete entry" (Edit only).
+ * onDelete: shows "Delete entry" (Edit only); resolves to true once deleted.
  * lockPerson: the name and the type cannot be changed (money back opened from a person's page).
  * amountHint: a line under the amount, such as what is left to return.
  * checkBeforeSave(values): database checks and questions; returns field errors or null
@@ -100,10 +101,32 @@ export function TransactionForm({
   const [accountList, setAccountList] = useState(accounts);
   // A payment to a shop account keeps its type: it only lowers what is due there.
   const shopPayment = initialValues.shopEntry === 'payment';
+  // A shop entry's name is the shop, and an item taken has no payment mode (it is paid later):
+  // neither can be changed here, so the entry stays on its shop's page as it is.
+  const shopEntry = Boolean(initialValues.shopEntry);
+  const shopItem = initialValues.shopEntry === 'purchase';
   // How much of the type can change: 'none', 'kind' (only its own side) or 'all'.
   const picker = typePickerFor({ shopEntry: initialValues.shopEntry, lockPerson, lockSide });
   // A ref updates instantly, unlike state, so a fast double tap cannot save twice.
   const savingRef = useRef(false);
+  // True once Save or Delete is going ahead: the screen then closes without asking.
+  const leaving = useRef(false);
+
+  // Back (the button, the gesture or the header arrow) on a changed form asks first.
+  usePreventRemove(hasFormChanges(form, initialValues), ({ repeat }) => {
+    if (leaving.current) {
+      repeat();
+      return;
+    }
+    askChoice('Discard changes?', 'What you entered will not be saved.', [
+      { text: 'Keep editing', value: false, style: 'cancel' },
+      { text: 'Discard', value: true, style: 'destructive' },
+    ]).then((discard) => {
+      if (discard) {
+        repeat();
+      }
+    });
+  });
 
   const received = form.direction === 'credit';
   const loan = form.loanType ? LOAN_TYPES[form.loanType] : null;
@@ -213,16 +236,26 @@ export function TransactionForm({
         setSaving(false);
         return;
       }
+      leaving.current = true;
       await onSubmit(result.values);
       // On success the screen navigates away, so the button stays disabled.
     } catch (error) {
       console.error(error);
+      leaving.current = false;
       savingRef.current = false;
       setSaving(false);
       showProblem(
         'Could not save',
         `${error.message || 'Unknown error.'}\n\nYour entries are still in the form. Please try again.`,
       );
+    }
+  }
+
+  // onDelete asks first and returns true once deleted (the screen then closes).
+  async function handleDelete() {
+    leaving.current = true;
+    if (!(await onDelete())) {
+      leaving.current = false;
     }
   }
 
@@ -289,25 +322,26 @@ export function TransactionForm({
     );
   }
 
-  // Expenses and income: Paid to / Received from is the first row of More details.
-  const nameLine = loan ? null : (
-    <DetailRow icon={ICONS.people} label={personLabel} error={errors.merchant}>
-      <TextInput
-        value={form.merchant}
-        onChangeText={(text) => setField('merchant', text)}
-        placeholder="Shop or person"
-        placeholderTextColor={colors.textMuted}
-        maxLength={80}
-        style={styles.detailInput}
-        accessibilityLabel={personLabel}
-      />
-      <SuggestionChips
-        label="Use name"
-        suggestions={merchantSuggestions}
-        onPick={(suggestion) => pickSuggestion('merchant', suggestion)}
-      />
-    </DetailRow>
-  );
+  // Expenses and income: Paid to / Received from is the first row of More details (not for shop entries).
+  const nameLine =
+    loan || shopEntry ? null : (
+      <DetailRow icon={ICONS.people} label={personLabel} error={errors.merchant}>
+        <TextInput
+          value={form.merchant}
+          onChangeText={(text) => setField('merchant', text)}
+          placeholder="Shop or person"
+          placeholderTextColor={colors.textMuted}
+          maxLength={80}
+          style={styles.detailInput}
+          accessibilityLabel={personLabel}
+        />
+        <SuggestionChips
+          label="Use name"
+          suggestions={merchantSuggestions}
+          onPick={(suggestion) => pickSuggestion('merchant', suggestion)}
+        />
+      </DetailRow>
+    );
 
   const typeErrors = [errors.loanType, errors.paymentMethod, errors.occurredAt].filter(Boolean);
   // Money given and taken is saved under "Loans", and a shop payment keeps its category.
@@ -354,7 +388,7 @@ export function TransactionForm({
             typeGroups={typeGroupsFor(picker, form.direction ?? 'debit')}
             typeValue={activity?.key}
             onType={changeActivity}
-            method={form.paymentMethod}
+            method={shopItem ? null : form.paymentMethod}
             onMethod={(method) => setField('paymentMethod', method)}
             occurredAt={form.occurredAt}
             onDate={(value) => setField('occurredAt', value)}
@@ -411,12 +445,12 @@ export function TransactionForm({
             accounts={accountList}
             onCreateAccount={handleCreateAccount}
             nameLine={nameLine}
-            filledName={!loan && Boolean(form.merchant)}
+            filledName={!loan && !shopEntry && Boolean(form.merchant)}
             forceOpen={!loan && Boolean(errors.merchant)}
           />
         </View>
 
-        {onDelete ? <Button label="Delete entry" variant="danger" onPress={onDelete} disabled={saving} /> : null}
+        {onDelete ? <Button label="Delete entry" variant="danger" onPress={handleDelete} disabled={saving} /> : null}
       </KeyboardAwareScrollView>
 
       {/* Save stays visible at the bottom, however long the form is, and rides on top of the keyboard. */}

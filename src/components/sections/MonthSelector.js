@@ -120,13 +120,18 @@ export function MonthSelector({ monthKey, onChange }) {
   const { year, month } = parseMonthKey(monthKey);
   const atCurrentMonth = isCurrentOrFutureMonth(monthKey);
   const [gridOpen, setGridOpen] = useState(false);
+  // Counts openings, so the grid starts fresh each time (not on a year browsed to last time).
+  const [opened, setOpened] = useState(0);
 
   return (
     <Animated.View entering={cardEnter} style={styles.row}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${formatMonthLabel(monthKey)}. Choose a month`}
-        onPress={() => setGridOpen(true)}
+        onPress={() => {
+          setOpened(opened + 1);
+          setGridOpen(true);
+        }}
         style={({ pressed }) => [styles.monthButton, pressed && styles.pressed]}
       >
         <View style={styles.calendarTile}>
@@ -139,9 +144,9 @@ export function MonthSelector({ monthKey, onChange }) {
           {MONTH_NAMES[month - 1]} ▾
         </Text>
       </Pressable>
-      {/* Keyed by month so the grid opens on the year being shown. */}
+      {/* Keyed by month and opening, so the grid opens on the year being shown. */}
       <MonthGrid
-        key={monthKey}
+        key={`${monthKey}-${opened}`}
         visible={gridOpen}
         monthKey={monthKey}
         onClose={() => setGridOpen(false)}

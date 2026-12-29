@@ -3,16 +3,24 @@
 // never stored.
 
 import { MAX_ACCOUNT_NAME_LENGTH } from '../domain/validation.js';
+import { cleanName, firstLetters } from '../utils/text.js';
 
-/** The nickname trimmed and cut to the limit. Throws when it is empty. */
+/** The nickname tidied (see cleanName) and cut to the limit. Throws when it is empty. */
 function cleanNickname(rawNickname) {
-  const nickname = String(rawNickname ?? '')
-    .trim()
-    .slice(0, MAX_ACCOUNT_NAME_LENGTH);
+  const nickname = firstLetters(cleanName(rawNickname), MAX_ACCOUNT_NAME_LENGTH).trim();
   if (nickname === '') {
     throw new Error('Enter a name for this account.');
   }
   return nickname;
+}
+
+/** True when another account (not exceptId) already has this name, ignoring case. */
+async function isNameTaken(db, nickname, exceptId = null) {
+  const taken = await db.getFirstAsync('SELECT id FROM accounts WHERE lower(nickname) = lower(?) AND id IS NOT ?', [
+    nickname,
+    exceptId,
+  ]);
+  return Boolean(taken);
 }
 
 export async function listAccounts(db) {
@@ -21,7 +29,10 @@ export async function listAccounts(db) {
   );
 }
 
-/** Returns the account's id, creating it with a default nickname like "Kotak ••1234". */
+/**
+ * Returns the account's id, creating it with a default nickname like "Kotak ••1234",
+ * or "Kotak ••1234 (2)" when that name is already used (an account added by hand).
+ */
 export async function findOrCreateAccount(db, { bankName, bankShort, last4 }) {
   if (!last4) {
     return null;
@@ -34,7 +45,11 @@ export async function findOrCreateAccount(db, { bankName, bankShort, last4 }) {
   if (existing) {
     return existing.id;
   }
-  const nickname = `${bankShort ?? 'Account'} ••${last4}`;
+  const base = `${bankShort ?? 'Account'} ••${last4}`;
+  let nickname = base;
+  for (let copy = 2; await isNameTaken(db, nickname); copy += 1) {
+    nickname = `${base} (${copy})`;
+  }
   const result = await db.runAsync(
     'INSERT INTO accounts (bank_name, last4, nickname, created_at) VALUES (?, ?, ?, ?)',
     [bankName ?? null, last4, nickname, Date.now()],
@@ -49,8 +64,7 @@ export async function findOrCreateAccount(db, { bankName, bankShort, last4 }) {
  */
 export async function createAccount(db, rawNickname) {
   const nickname = cleanNickname(rawNickname);
-  const taken = await db.getFirstAsync('SELECT id FROM accounts WHERE lower(nickname) = lower(?)', [nickname]);
-  if (taken) {
+  if (await isNameTaken(db, nickname)) {
     throw new Error('You already have an account with this name.');
   }
   const result = await db.runAsync(
@@ -60,6 +74,11 @@ export async function createAccount(db, rawNickname) {
   return { id: result.lastInsertRowId, bankName: null, last4: null, nickname };
 }
 
+/** Gives an account a new name. Names must not be empty or another account's (ignoring case). */
 export async function renameAccount(db, id, rawNickname) {
-  await db.runAsync('UPDATE accounts SET nickname = ? WHERE id = ?', [cleanNickname(rawNickname), id]);
+  const nickname = cleanNickname(rawNickname);
+  if (await isNameTaken(db, nickname, id)) {
+    throw new Error('You already have an account with this name.');
+  }
+  await db.runAsync('UPDATE accounts SET nickname = ? WHERE id = ?', [nickname, id]);
 }

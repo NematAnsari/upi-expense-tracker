@@ -104,7 +104,7 @@ export function CategoryMenuSheet({ category, targets, onClose, onRename, onSetH
   };
 
   return (
-    <BottomSheet visible title={titles[step]} onClose={onClose} aboveKeyboard={step === 'rename'} style={styles.sheet}>
+    <BottomSheet visible title={titles[step]} onClose={onClose} aboveKeyboard style={styles.sheet}>
       {step === 'menu' && builtIn ? (
         <Text style={styles.note}>Built-in category. The app uses it by name, so it cannot be changed.</Text>
       ) : null}

@@ -26,7 +26,7 @@ function Avatar({ name, on = false }) {
 }
 
 /** The person in `people` with this name, or undefined. */
-export function findOpenPerson(people, name) {
+function findOpenPerson(people, name) {
   return people.find((open) => personKey(open.name) === personKey(name));
 }
 

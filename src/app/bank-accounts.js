@@ -1,40 +1,40 @@
-// Bank Accounts: the accounts found in your bank SMS, plus any you add by hand.
-// Tap one to give it a friendly name; "+ Add account" adds a new one.
+// Bank Accounts (the "Tiles" design): the accounts found in your bank SMS,
+// plus any you add by hand.
+//   The mint card says how many there are, with + Add account (a box to type
+//   the name opens under it). The accounts are tiles, two a row, with a dashed
+//   "Add account" tile last. Tap a tile to rename it in a sheet.
 
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { AccountRow } from '../components/rows/AccountRow';
-import { Button } from '../components/basics/Button';
-import { EmptyState, ErrorState, LoadingState } from '../components/basics/ScreenStates';
+import { ErrorState, LoadingState } from '../components/basics/ScreenStates';
 import { AddNameBox } from '../components/form/AddNameBox';
-import { colors, spacing, type } from '../constants/theme';
+import { BankTiles, BankTotalCard, RenameAccountSheet } from '../components/sections/BankAccountCards';
+import { colors, layout, spacing } from '../constants/theme';
 import { createAccount, listAccounts, renameAccount } from '../db/accounts';
 import { MAX_ACCOUNT_NAME_LENGTH } from '../domain/validation';
 import { useFocusQuery } from '../hooks/useFocusQuery';
 import { showError, showMessage } from '../utils/notify';
-
-// Lets the list scroll the box you are typing in (a nickname or a new account) above the keyboard.
-const renderKeyboardAware = (props) => <KeyboardAwareScrollView {...props} bottomOffset={spacing.xl} />;
-
-function Separator() {
-  return <View style={styles.separator} />;
-}
 
 export default function BankAccountsScreen() {
   const db = useSQLiteContext();
   const loader = useCallback(() => listAccounts(db), [db]);
   const { data: accounts, error, reload } = useFocusQuery(loader);
   const [adding, setAdding] = useState(false);
+  // The account in the rename sheet, or null while it is closed.
+  const [renaming, setRenaming] = useState(null);
 
+  // Resolves true when saved, so the sheet closes; on a problem it stays open.
   async function handleRename(account, nickname) {
     try {
       await renameAccount(db, account.id, nickname);
       showMessage('Account renamed');
       reload();
+      return true;
     } catch (renameError) {
       showError('Could not rename', renameError);
+      return false;
     }
   }
 
@@ -53,10 +53,18 @@ export default function BankAccountsScreen() {
     return <LoadingState />;
   }
 
-  // A plain element (not a component made here), so the text box keeps focus while typing.
-  const header = (
-    <View style={styles.header}>
-      <Text style={styles.note}>Found in bank SMS (last 4 digits only), or add one.</Text>
+  // While the add box is open, the button and the Add tile hide.
+  const startAdding = adding ? null : () => setAdding(true);
+
+  return (
+    <KeyboardAwareScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      bottomOffset={spacing.xl}
+    >
+      <BankTotalCard count={accounts.length} onAdd={startAdding} />
+
       {adding ? (
         <AddNameBox
           placeholder="For example: SBI Salary"
@@ -66,37 +74,22 @@ export default function BankAccountsScreen() {
           onAdd={handleAdd}
           onCancel={() => setAdding(false)}
         />
-      ) : (
-        <Button label="+ Add account" variant="secondary" onPress={() => setAdding(true)} />
-      )}
-    </View>
-  );
+      ) : null}
 
-  return (
-    <FlatList
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      data={accounts}
-      keyExtractor={(account) => String(account.id)}
-      keyboardShouldPersistTaps="handled"
-      renderScrollComponent={renderKeyboardAware}
-      ListHeaderComponent={header}
-      ItemSeparatorComponent={Separator}
-      renderItem={({ item }) => <AccountRow account={item} onSave={handleRename} />}
-      ListEmptyComponent={
-        <EmptyState
-          title="No accounts yet"
-          message="They appear after the first bank SMS is detected, or add one above."
-        />
-      }
-    />
+      <BankTiles accounts={accounts} onRename={setRenaming} onAdd={startAdding} />
+
+      {/* A fresh sheet for each account, so its box starts with that name. */}
+      <RenameAccountSheet
+        key={renaming?.id ?? 'closed'}
+        account={renaming}
+        onSave={handleRename}
+        onClose={() => setRenaming(null)}
+      />
+    </KeyboardAwareScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, paddingBottom: spacing.xl },
-  header: { gap: spacing.md, marginBottom: spacing.md },
-  note: type.muted,
-  separator: { height: spacing.md },
+  content: layout.screen,
 });

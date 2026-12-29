@@ -3,14 +3,14 @@
 // what it was (Spent, Gave, Paid back, Shop...), a note in an amber box when
 // something needs a look, then Ignore and Add on one row.
 
-import { useEffect, useState } from 'react';
+import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { cardEnter } from '../../constants/motion';
 import { colors, fontSize, opacity, radius, shadow, size, spacing, type } from '../../constants/theme';
 import { handSavedNote } from '../../domain/doubleEntry';
 import { isReturnType } from '../../domain/entryTypes';
-import { startKind } from '../../domain/reviewChoices';
+import { ownTransferNote, spokenPayment } from '../../domain/reviewChoices';
 import { openPeopleFor } from '../../domain/people';
 import { ACTIVITIES, SHOP_LABEL, activitiesFor, pickableCategories } from '../../domain/transactionForm';
 import { AnimatedPressable, usePressAnimation } from '../../hooks/usePressAnimation';
@@ -34,7 +34,7 @@ function whenText(ms) {
   return getDayKey(ms) === getDayKey(Date.now()) ? formatTime(ms) : `${formatShortDate(ms)}, ${formatTime(ms)}`;
 }
 
-/** A short note when something needs a look: a possible repeat, or an entry you typed. */
+/** A short note when something needs a look: a possible repeat, an entry you typed, or a move between your accounts. */
 function cardNote(item) {
   if (item.handMatch) {
     return `${handSavedNote(item.handMatch, item.postedAt)}. Tap ⓘ to link it.`;
@@ -42,7 +42,7 @@ function cardNote(item) {
   if (item.possibleDuplicate) {
     return 'May be a repeat of a payment already in your list.';
   }
-  return null;
+  return ownTransferNote(item);
 }
 
 /**
@@ -51,10 +51,12 @@ function cardNote(item) {
  * onAdd(item, pick): saves; returns an error to show, or null.
  * pick: { kind (an ACTIVITIES key or 'shop'), categoryId, merchant, shopAccountId }.
  * onIgnore(item), onDetails(item, pick): the ⓘ sheet. busy: an action is running.
- * startPick: what the card starts with (else the suggestion). shopAccounts: offers
- * Shop for money paid when there are any. onPickChange(item, pick): every change.
+ * startPick: what the card starts with (else Spent or Income). shopAccounts: offers
+ * Shop for money paid when there are any. onPickChange(item, change): each change
+ * you make, as { kind }, { categoryId }, { merchant } or { shopAccountId }.
+ * Redraws only when its own props change (see sameCard).
  */
-export function WaitingPaymentCard({
+export const WaitingPaymentCard = memo(function WaitingPaymentCard({
   item,
   categories,
   people,
@@ -66,7 +68,7 @@ export function WaitingPaymentCard({
   shopAccounts = [],
   onPickChange,
 }) {
-  const [kind, setKind] = useState(() => startPick?.kind ?? startKind(item));
+  const [kind, setKind] = useState(() => startPick?.kind ?? (item.direction === 'credit' ? 'received' : 'paid'));
   const [categoryId, setCategoryId] = useState(startPick?.categoryId ?? item.suggestedCategoryId ?? null);
   const [merchant, setMerchant] = useState(startPick?.merchant ?? item.counterparty ?? '');
   const [shopAccountId, setShopAccountId] = useState(startPick?.shopAccountId ?? shopAccounts[0]?.id ?? null);
@@ -80,6 +82,8 @@ export function WaitingPaymentCard({
   const loanType = ACTIVITIES.find((activity) => activity.key === kind)?.loanType ?? null;
   const person = loanType != null;
   const shop = kind === 'shop';
+  // What TalkBack adds to each button: "Add, ₹250.00 paid to Raju Tea".
+  const spoken = spokenPayment(item, shop ? shopAccount?.name : merchant);
   const shopAccount = shopAccounts.find((one) => one.id === shopAccountId) ?? null;
   const kinds = paid && shopAccounts.length > 0 ? [...KINDS.debit, SHOP_KIND] : KINDS[item.direction];
   const category = categories.find((one) => one.id === categoryId) ?? null;
@@ -90,15 +94,23 @@ export function WaitingPaymentCard({
   const source = sourceAppName(item.sourcePackage) ?? 'Notification';
   const pick = { kind, categoryId, merchant, shopAccountId };
 
-  // The screen keeps what is picked, for Add all.
-  useEffect(() => {
-    onPickChange?.(item, { kind, categoryId, merchant, shopAccountId });
-  }, [onPickChange, item, kind, categoryId, merchant, shopAccountId]);
+  // The screen keeps what you change, for Add all and the full card. Only your changes:
+  // it works out what the card starts with itself, so a reload never brings back an old pick.
+  function change(next) {
+    onPickChange?.(item, next);
+    setError(null);
+  }
 
   function choose(next) {
     setKind(next);
-    setError(null);
+    change({ kind: next });
     setPicking(false);
+    setEditingName(false);
+  }
+
+  function changeName(name) {
+    setMerchant(name);
+    change({ merchant: name });
   }
 
   async function add() {
@@ -164,7 +176,7 @@ export function WaitingPaymentCard({
             onPress={() => onDetails(item, pick)}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="Details and more options"
+            accessibilityLabel={`Details, ${spoken}`}
           >
             <OutlineIcon draw={ICONS.info} size={size.iconLarge} color={colors.textMuted} />
           </Pressable>
@@ -187,8 +199,8 @@ export function WaitingPaymentCard({
                 key={one.id}
                 onPress={() => {
                   setCategoryId(one.id);
+                  change({ categoryId: one.id });
                   setPicking(false);
-                  setError(null);
                 }}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
@@ -213,8 +225,8 @@ export function WaitingPaymentCard({
               selected={one.id === shopAccountId}
               onPress={() => {
                 setShopAccountId(one.id);
+                change({ shopAccountId: one.id });
                 setEditingName(false);
-                setError(null);
               }}
             />
           ))}
@@ -223,16 +235,7 @@ export function WaitingPaymentCard({
 
       {returning ? (
         <View style={styles.people}>
-          <PersonPicker
-            people={openPeople}
-            value={merchant}
-            onChange={(name) => {
-              setMerchant(name);
-              setError(null);
-            }}
-            side={side}
-            variant="block"
-          />
+          <PersonPicker people={openPeople} value={merchant} onChange={changeName} side={side} variant="block" />
           <PersonLeftLine people={openPeople} value={merchant} side={side} />
         </View>
       ) : null}
@@ -241,8 +244,9 @@ export function WaitingPaymentCard({
         <TextField
           value={merchant}
           onChangeText={(text) => {
-            setMerchant(text);
-            setError(null);
+            // Stays open while you type (it shows by itself only while the name is empty).
+            setEditingName(true);
+            changeName(text);
           }}
           placeholder="Person's name"
           maxLength={80}
@@ -265,6 +269,7 @@ export function WaitingPaymentCard({
           onPressOut={ignorePress.onPressOut}
           disabled={busy}
           accessibilityRole="button"
+          accessibilityLabel={`Ignore, ${spoken}`}
           style={[styles.ignore, ignorePress.animatedStyle]}
         >
           <Text style={styles.ignoreText}>Ignore</Text>
@@ -275,6 +280,7 @@ export function WaitingPaymentCard({
           onPressOut={addPress.onPressOut}
           disabled={busy}
           accessibilityRole="button"
+          accessibilityLabel={`Add, ${spoken}`}
           style={[styles.add, addPress.animatedStyle]}
         >
           <OutlineIcon draw={ICONS.tick} color={colors.onPrimary} size={size.icon} />
@@ -282,6 +288,19 @@ export function WaitingPaymentCard({
         </AnimatedPressable>
       </View>
     </Animated.View>
+  );
+}, sameCard);
+
+/**
+ * True when a card can skip redrawing: every prop is the same, except startPick,
+ * which only sets where the card starts (the screen makes a new one on each
+ * render). Typing on one card then does not redraw the others.
+ */
+function sameCard(before, after) {
+  const keys = Object.keys(after);
+  return (
+    keys.length === Object.keys(before).length &&
+    keys.every((key) => key === 'startPick' || Object.is(before[key], after[key]))
   );
 }
 

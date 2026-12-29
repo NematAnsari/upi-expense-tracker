@@ -20,8 +20,8 @@ export function openPicker(options, onPick) {
   });
 }
 
-/** A small grey pill showing a date or time; tap it to change. empty: green text, for "Add date". */
-export function DatePill({ text, spokenLabel, onPress, empty = false }) {
+/** A small grey pill showing a date or time; tap it to change. */
+export function DatePill({ text, spokenLabel, onPress }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -30,7 +30,7 @@ export function DatePill({ text, spokenLabel, onPress, empty = false }) {
       hitSlop={6}
       style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
     >
-      <Text style={[styles.text, empty && styles.empty]}>{text}</Text>
+      <Text style={styles.text}>{text}</Text>
     </Pressable>
   );
 }
@@ -46,5 +46,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   text: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
-  empty: { color: colors.primary },
 });

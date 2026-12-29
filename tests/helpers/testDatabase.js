@@ -31,7 +31,11 @@ export function wrapDatabase(raw) {
         .all(...toParams(params))
         .map(plain);
     },
+    // On a phone this runs on a second connection, where foreign keys are off
+    // (they are turned on per connection). Turning them off here does the same,
+    // so tests catch a save that forgets withWriteTransaction.
     async withExclusiveTransactionAsync(task) {
+      raw.exec('PRAGMA foreign_keys = OFF');
       raw.exec('BEGIN EXCLUSIVE');
       try {
         await task(db);
@@ -39,6 +43,8 @@ export function wrapDatabase(raw) {
       } catch (error) {
         raw.exec('ROLLBACK');
         throw error;
+      } finally {
+        raw.exec('PRAGMA foreign_keys = ON');
       }
     },
   };

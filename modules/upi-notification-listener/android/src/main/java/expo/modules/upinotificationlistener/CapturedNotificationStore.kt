@@ -3,6 +3,7 @@ package expo.modules.upinotificationlistener
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 import java.util.UUID
 
 /**
@@ -48,11 +49,62 @@ object CapturedNotificationStore {
     return trimmed
   }
 
+  private val SHORT_CODE = Regex("^[0-9a-f]{32}\$")
+
+  /**
+   * A short one-way code for a fingerprint (the first half of its SHA-256), so
+   * the seen list can tell messages apart without holding their text.
+   */
+  private fun shortCode(fingerprint: String): String =
+    MessageDigest.getInstance("SHA-256")
+      .digest(fingerprint.toByteArray(Charsets.UTF_8))
+      .take(16)
+      .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
+  /**
+   * The seen list: { f: short code, at: when last seen }. Older versions kept the
+   * whole fingerprint, message text included; those entries become codes here,
+   * once, so messages seen before still count as seen.
+   */
+  private fun readSeen(context: Context): JSONArray {
+    val stored = readArray(context, KEY_SEEN)
+    val seen = JSONArray()
+    var changed = false
+    for (index in 0 until stored.length()) {
+      val entry = stored.opt(index)
+      val code = if (entry is JSONObject) entry.optString("f") else entry?.toString().orEmpty()
+      if (entry is JSONObject && SHORT_CODE.matches(code)) {
+        seen.put(entry)
+      } else {
+        val at = (entry as? JSONObject)?.optLong("at", 0L) ?: 0L
+        seen.put(JSONObject().put("f", shortCode(code)).put("at", at))
+        changed = true
+      }
+    }
+    if (changed) {
+      writeArray(context, KEY_SEEN, seen)
+    }
+    return seen
+  }
+
+  /** Where `code` is in the seen list, or -1. */
+  private fun indexOfSeen(seen: JSONArray, code: String): Int {
+    for (index in 0 until seen.length()) {
+      if ((seen.opt(index) as? JSONObject)?.optString("f") == code) {
+        return index
+      }
+    }
+    return -1
+  }
+
   /**
    * Adds a message unless it was seen before. A conversation notification (for
    * example Google Messages) keeps showing older messages, so "seen" is
    * remembered even after the app has picked an item up from the queue.
-   * `fingerprint` identifies one message (see PaymentNotificationListenerService).
+   * `fingerprint` identifies one message (see PaymentNotificationListenerService);
+   * only its short code is remembered.
+   * With `repeatWindowMs`, a message counts as seen only if it was last seen
+   * within that time; without it, once seen is seen for good.
    * Returns true if something new was stored.
    */
   fun add(
@@ -62,14 +114,29 @@ object CapturedNotificationStore {
     notificationKey: String,
     title: String,
     text: String,
-    postedAt: Long
+    postedAt: Long,
+    repeatWindowMs: Long? = null
   ): Boolean {
     synchronized(lock) {
-      val seen = readArray(context, KEY_SEEN)
-      for (index in 0 until seen.length()) {
-        if (seen.optString(index) == fingerprint) {
+      val now = System.currentTimeMillis()
+      val code = shortCode(fingerprint)
+      val seen = readSeen(context)
+      val seenAt = indexOfSeen(seen, code)
+      if (seenAt >= 0) {
+        if (repeatWindowMs == null) {
           return false
         }
+        val entry = seen.opt(seenAt)
+        val lastSeen = (entry as? JSONObject)?.optLong("at", 0L) ?: 0L
+        seen.remove(seenAt)
+        if (now - lastSeen < repeatWindowMs) {
+          // Still being shown: remember it as seen now (moved to the newest end, so
+          // it is not trimmed), and the wait starts again.
+          seen.put(JSONObject().put("f", code).put("at", now))
+          writeArray(context, KEY_SEEN, keepNewest(seen, MAX_SEEN))
+          return false
+        }
+        // Not seen for that long: the same text again is a new payment (added below).
       }
 
       val items = readArray(context, KEY_ITEMS)
@@ -81,9 +148,9 @@ object CapturedNotificationStore {
           .put("title", title)
           .put("text", text)
           .put("postedAt", postedAt)
-          .put("capturedAt", System.currentTimeMillis())
+          .put("capturedAt", now)
       )
-      seen.put(fingerprint)
+      seen.put(JSONObject().put("f", code).put("at", now))
 
       writeArray(context, KEY_ITEMS, keepNewest(items, MAX_ITEMS))
       writeArray(context, KEY_SEEN, keepNewest(seen, MAX_SEEN))

@@ -10,7 +10,7 @@ import { colors, fontSize, radius, spacing, type } from '../../constants/theme';
 import { formatMonthLabel } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
 import { plural } from '../../utils/text';
-import { categorySlices, shortPercent } from './CategoryBars';
+import { categorySlices } from './CategoryBars';
 import { MINT_CARD, MINT_LINE } from './HeroCard';
 import { monthName } from './YearReport';
 
@@ -80,7 +80,7 @@ export function MonthStoryCard({ report }) {
           accessible
           accessibilityLabel={`Most on ${slices
             .slice(0, 3)
-            .map((slice) => `${slice.name} ${shortPercent(slice.percent)}`)
+            .map((slice) => `${slice.name} ${slice.share}`)
             .join(', ')}`}
         >
           {/* One bar, one piece per category, sized by its share. */}
@@ -94,7 +94,7 @@ export function MonthStoryCard({ report }) {
               <View key={slice.key} style={styles.legendItem}>
                 <View style={[styles.dot, { backgroundColor: slice.color }]} />
                 <Text style={styles.legendText} numberOfLines={1}>
-                  {`${slice.name} ${shortPercent(slice.percent)}`}
+                  {`${slice.name} ${slice.share}`}
                 </Text>
               </View>
             ))}

@@ -4,8 +4,6 @@
 
 import { formatShortMonth, getMonthKey } from '../utils/dates.js';
 
-export const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
 /** The days that have started by todayStart (every day of a past month). */
 const daysSoFar = (days, todayStart) => days.filter((day) => day.startMs <= todayStart);
 

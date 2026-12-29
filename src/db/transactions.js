@@ -2,6 +2,7 @@
 // taken, shop items and payments).
 
 import { NEEDS_PURPOSE, NOT_SHOP_PAYMENT, placeholders } from './sql.js';
+import { withWriteTransaction } from './writeTransaction.js';
 
 export const SELECT_TRANSACTION = `
   SELECT
@@ -178,12 +179,18 @@ export async function createTransaction(db, values) {
   return result.lastInsertRowId;
 }
 
-/** Saves changes to an entry. Its shop link is kept as it is. */
+/**
+ * Saves changes to an entry. Its shop link is kept as it is, and so are a shop
+ * entry's name (the shop's) and an item taken's payment mode (paid later), which
+ * the form does not offer to change.
+ */
 export async function updateTransaction(db, id, values) {
   const result = await db.runAsync(
     `UPDATE transactions SET
-      amount_paise = ?, direction = ?, purpose = ?, category_id = ?, occurred_at = ?, payment_method = ?,
-      merchant = ?, reference = ?, notes = ?, source_text = ?, account_id = ?, loan_type = ?, due_at = ?,
+      amount_paise = ?, direction = ?, purpose = ?, category_id = ?, occurred_at = ?,
+      payment_method = CASE WHEN shop_entry = 'purchase' THEN payment_method ELSE ? END,
+      merchant = CASE WHEN shop_account_id IS NULL THEN ? ELSE merchant END,
+      reference = ?, notes = ?, source_text = ?, account_id = ?, loan_type = ?, due_at = ?,
       updated_at = ?
      WHERE id = ?`,
     [
@@ -218,7 +225,7 @@ export async function deleteTransactions(db, ids) {
     return;
   }
   const list = placeholders(ids.length);
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  await withWriteTransaction(db, async (txn) => {
     await txn.runAsync(
       `UPDATE detected_payments SET status = 'pending', transaction_id = NULL
        WHERE status = 'added' AND transaction_id IN (${list})`,

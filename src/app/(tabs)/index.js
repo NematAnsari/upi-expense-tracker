@@ -37,6 +37,7 @@ import { groupRepeats } from '../../domain/repeats';
 import { pickableCategories } from '../../domain/transactionForm';
 import { useDeleteTransaction } from '../../hooks/useDeleteTransaction';
 import { useFocusQuery } from '../../hooks/useFocusQuery';
+import { useToday } from '../../hooks/useToday';
 import { getDaysSinceLastMessage, syncDetectedPayments } from '../../services/detection';
 import { formatMonthLabel, getMonthKey, getMonthRange } from '../../utils/dates';
 import { formatINR, formatINRShort } from '../../utils/money';
@@ -63,6 +64,7 @@ const SORTS = [
 
 export default function ExpensesScreen() {
   const db = useSQLiteContext();
+  const today = useToday();
   const router = useRouter();
   const [monthKey, setMonthKey] = useState(getMonthKey);
   const [tab, setTab] = useState('all');
@@ -156,14 +158,15 @@ export default function ExpensesScreen() {
       ? grouped.length > 0
         ? [{ title: null, data: [...grouped].sort((a, b) => b.totalPaise - a.totalPaise) }]
         : []
-      : groupByDay(grouped, (group) => group.items[0].occurredAt);
+      : groupByDay(grouped, (group) => group.items[0].occurredAt, today);
   const shownCountText = plural(shownEntries.length, 'entry', 'entries');
   const canSearch = filteredEntries.length >= SEARCH_FROM || Boolean(search.trim());
   const showSearch = canSearch && (searchOpen || Boolean(search.trim()));
   const sheetCount = filterCount + (sort === 'latest' ? 0 : 1);
 
   const monthName = formatMonthLabel(monthKey);
-  const entryCount = data ? data.monthTotals.count + data.receivedTotals.count : 0;
+  // The entries the list shows: shop items are on each shop's statement, not here.
+  const entryCount = data ? data.entries.length : 0;
 
   function renderEmpty() {
     if (!data) {

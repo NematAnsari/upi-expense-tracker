@@ -159,7 +159,7 @@ export default function ReportsScreen() {
               message={`Spending for ${formatMonthLabel(report.monthKey)} shows here once you add an expense.`}
             />
           ) : (
-            <CategoryBars categories={report.categories} totalPaise={report.totalPaise} onOpen={openCategory} />
+            <CategoryBars categories={report.categories} onOpen={openCategory} />
           )}
         </View>
 

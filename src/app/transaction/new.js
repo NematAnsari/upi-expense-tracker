@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ErrorState, LoadingState } from '../../components/basics/ScreenStates';
+import { EmptyState, ErrorState, LoadingState } from '../../components/basics/ScreenStates';
 import { TransactionForm } from '../../components/form/TransactionForm';
 import { INCOME } from '../../constants/categories';
 import { listAccounts } from '../../db/accounts';
@@ -18,6 +18,7 @@ import { getLastPaymentMethod } from '../../db/suggestions';
 import { createTransaction } from '../../db/transactions';
 import { samePaymentQuestion } from '../../domain/doubleEntry';
 import { isValidLoanType, LOAN_TYPES, takesDueDate } from '../../domain/entryTypes';
+import { detectedPaymentMethod } from '../../domain/reviewChoices';
 import { emptyTransactionForm } from '../../domain/transactionForm';
 import { formatINR, paiseToInputString } from '../../utils/money';
 import { askChoice, showMessage } from '../../utils/notify';
@@ -31,14 +32,18 @@ function savedMessage(values) {
   return values.direction === 'credit' ? 'Income saved' : 'Expense saved';
 }
 
+// Opened from Review for a payment that was added or ignored meanwhile.
+const ALREADY_HANDLED = 'This payment was already added or ignored.';
+
 export default function NewTransactionScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   // detectedId: opened with "Edit" from Review Payments (loanType: what was chosen on the card,
-  // name: the name typed on the card, used instead of the one in the bank message).
+  // categoryId: the category picked there, name: the name typed on the card, used instead of
+  // the one in the bank message).
   // loanType, person, amountPaise: opened from the Given & Taken tab or a person page.
   // direction: 'credit' opens the form for income (Home's "Add income").
-  const { detectedId, loanType, name, person, amountPaise, direction } = useLocalSearchParams();
+  const { detectedId, loanType, categoryId, name, person, amountPaise, direction } = useLocalSearchParams();
   const [state, setState] = useState({ data: null, error: null });
   const [attempt, setAttempt] = useState(0);
   // The answer to "Is this the same payment?" asked just before saving:
@@ -59,7 +64,7 @@ export default function NewTransactionScreen() {
     if (detectedId) {
       const detected = await getPendingDetected(db, Number(detectedId), categories);
       if (!detected) {
-        throw new Error('This payment was already added or ignored.');
+        throw new Error(ALREADY_HANDLED);
       }
       initialValues = {
         ...initialValues,
@@ -67,9 +72,10 @@ export default function NewTransactionScreen() {
         direction: detected.direction,
         loanType: isValidLoanType(loanType || null, detected.direction) ? loanType || null : null,
         accountId: detected.accountId,
-        categoryId: detected.suggestedCategoryId,
+        categoryId:
+          categories.find((category) => category.id === Number(categoryId))?.id ?? detected.suggestedCategoryId,
         occurredAt: detected.postedAt,
-        paymentMethod: 'UPI',
+        paymentMethod: detectedPaymentMethod(detected),
         merchant: name || detected.counterparty || '',
         reference: detected.reference ?? '',
         sourceText: paymentSourceText(detected.sourcePackage, detected.accountBank),
@@ -93,7 +99,7 @@ export default function NewTransactionScreen() {
       }
     }
     return { categories, accounts, knownPeople, initialValues };
-  }, [db, detectedId, loanType, name, person, amountPaise, direction]);
+  }, [db, detectedId, loanType, categoryId, name, person, amountPaise, direction]);
 
   useEffect(() => {
     let active = true;
@@ -170,6 +176,17 @@ export default function NewTransactionScreen() {
     return null;
   }
 
+  if (state.error?.message === ALREADY_HANDLED) {
+    // Trying again would fail the same way.
+    return (
+      <EmptyState
+        title="Already handled"
+        message={ALREADY_HANDLED}
+        actionLabel="Go back"
+        onAction={() => router.back()}
+      />
+    );
+  }
   if (state.error) {
     return <ErrorState message={state.error.message} onRetry={retry} />;
   }

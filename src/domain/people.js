@@ -27,9 +27,9 @@ export function netChange(entry) {
   return NET_SIGN[entry.loanType] * entry.amountPaise;
 }
 
-/** Oldest first; by id when two entries share a time. */
+/** Oldest first; by id when two entries share a time (a new entry has id Infinity: last). */
 function oldestFirst(a, b) {
-  return a.occurredAt - b.occurredAt || a.id - b.id;
+  return a.occurredAt - b.occurredAt || (a.id ?? 0) - (b.id ?? 0);
 }
 
 /** { status: 'toReceive' | 'toReturn' | 'settled', amountPaise } from a net amount. */
@@ -100,6 +100,52 @@ export function findReturnProblem(entries) {
     net += netChange(entry);
   }
   return null;
+}
+
+/**
+ * How much money back was more than was open at its time, added up over a
+ * person's entries in time order. 0 when everything is fine. Used to refuse
+ * only changes that make old, already wrong data worse.
+ */
+export function returnExcessPaise(entries) {
+  let net = 0;
+  let excess = 0;
+  for (const entry of [...entries].sort(oldestFirst)) {
+    const availablePaise = maxReturnPaise(entry.loanType, net);
+    if (availablePaise !== null) {
+      excess += Math.max(entry.amountPaise - availablePaise, 0);
+    }
+    net += netChange(entry);
+  }
+  return excess;
+}
+
+/**
+ * The most that can come back as `loanType` (lent_repaid or
+ * borrowed_repaid) on `at` (ms) without it, or any later money back of the
+ * same kind, being more than was open at its time. Like the shop rule:
+ * ₹1,000 given on 20 Dec, nothing can come back on 10 Dec.
+ * entries: the person's other entries [{ id, loanType, amountPaise, occurredAt }].
+ * id: where the new entry sorts among entries at the same time (Infinity for a new one).
+ * at null: after everything, which is the all-time open amount.
+ */
+export function mostReturnableOn(entries, loanType, at, id = Infinity) {
+  // lent_repaid lowers what they have to return (net above 0); borrowed_repaid the other side.
+  const side = loanType === 'lent_repaid' ? 1 : -1;
+  const newEntry = { occurredAt: at ?? Infinity, id };
+  let net = 0;
+  let limit = null;
+  for (const entry of [...entries].sort(oldestFirst)) {
+    if (limit === null && oldestFirst(entry, newEntry) > 0) {
+      limit = maxReturnPaise(loanType, net);
+    }
+    net += netChange(entry);
+    // A later money back of the same kind still needs its amount open after this one.
+    if (limit !== null && entry.loanType === loanType) {
+      limit = Math.min(limit, Math.max(side * net, 0));
+    }
+  }
+  return limit ?? maxReturnPaise(loanType, net);
 }
 
 /** The net amount after each entry: { [entry id]: netPaise }. */

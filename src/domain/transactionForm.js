@@ -4,6 +4,12 @@
 import { DEFAULT_PAYMENT_METHOD, INCOME, LOANS_CATEGORY, PAYMENT_METHODS } from '../constants/categories.js';
 import { defaultNameOf } from './manageCategories.js';
 
+/** True when the form is different from how it opened, so leaving it asks first. */
+export function hasFormChanges(form, initialValues) {
+  const keys = new Set([...Object.keys(initialValues), ...Object.keys(form)]);
+  return [...keys].some((key) => !Object.is(form[key], initialValues[key]));
+}
+
 export function emptyTransactionForm(lastPaymentMethod) {
   return {
     amountText: '',

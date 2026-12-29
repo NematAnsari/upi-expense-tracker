@@ -5,7 +5,8 @@ export const colors = {
   background: '#EEF3EE',
   surface: '#FFFFFF',
   text: '#14211A',
-  textMuted: '#6B7A70',
+  // Captions and hints: 4.86:1 on the mint background, 4.65:1 on primarySoft (4.5:1 is the minimum for small text).
+  textMuted: '#5E6D63',
   border: '#DCE5DD',
 
   // Brand color (forest green) for buttons, links and selections.

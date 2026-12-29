@@ -36,7 +36,10 @@ export default function EditTransactionScreen() {
   // The entry's own old amount is left out, so it can be edited within what is left.
   async function checkBeforeSave(values) {
     if (data.transaction.shopEntry === 'payment' && data.transaction.shopAccountId != null) {
-      const tooMuch = await checkShopPayment(db, data.transaction.shopAccountId, values.amountPaise, transactionId);
+      const tooMuch = await checkShopPayment(db, data.transaction.shopAccountId, values.amountPaise, {
+        at: values.occurredAt,
+        excludeId: transactionId,
+      });
       return tooMuch ? { amount: tooMuch } : null;
     }
     const tooMuch = await checkReturnAmount(db, values, transactionId);

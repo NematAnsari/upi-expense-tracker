@@ -18,7 +18,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fontSize, radius, size, spacing, type } from '../../constants/theme';
 import { LOAN_TYPES } from '../../domain/entryTypes';
-import { SHOP_CHOICE, TYPE_CHOICES } from '../../domain/reviewChoices';
+import { SHOP_CHOICE, TYPE_CHOICES, detectedPaymentMethod, ownTransferNote } from '../../domain/reviewChoices';
 import { pickableCategories } from '../../domain/transactionForm';
 import { formatTime } from '../../utils/dates';
 import { formatINR } from '../../utils/money';
@@ -62,6 +62,7 @@ export function DetectedPaymentCard({
 
   const received = item.direction === 'credit';
   const duplicate = Boolean(item.possibleDuplicate);
+  const transferNote = ownTransferNote(item);
   const shop = loanType === 'shop' ? shopAccount : null;
   const loan = loanType && !shop ? LOAN_TYPES[loanType] : null;
   const choices = [
@@ -87,15 +88,18 @@ export function DetectedPaymentCard({
     item.bankName && item.counterparty && item.bankName.trim().toLowerCase() !== item.counterparty.trim().toLowerCase();
   const source = sourceAppName(item.sourcePackage) ?? 'Notification';
   // The payment as an entry, so the ticket follows the picks ("Paid to Amazon", the category icon).
+  const merchant = shop?.name ?? item.counterparty;
+  const categoryName = loan || shop ? null : category?.name;
   const entry = {
     amountPaise: item.amountPaise,
     direction: item.direction,
-    merchant: shop?.name ?? item.counterparty,
-    purpose: null,
+    merchant,
+    // The title when there is no name, type or category to show.
+    purpose: merchant || loan || categoryName ? null : received ? 'Money received' : 'Payment made',
     loanType: loan ? loanType : null,
-    categoryName: loan || shop ? null : category?.name,
+    categoryName,
     occurredAt: item.postedAt,
-    paymentMethod: 'UPI',
+    paymentMethod: detectedPaymentMethod(item),
     accountName: item.accountName,
   };
 
@@ -111,6 +115,13 @@ export function DetectedPaymentCard({
         <View style={styles.warnBox}>
           <OutlineIcon draw={ICONS.warning} color={colors.warning} size={size.icon} strokeWidth={2} />
           <Text style={styles.warnText}>{describeOriginal(item.original)}</Text>
+        </View>
+      ) : null}
+
+      {transferNote ? (
+        <View style={styles.warnBox}>
+          <OutlineIcon draw={ICONS.warning} color={colors.warning} size={size.icon} strokeWidth={2} />
+          <Text style={styles.warnText}>{transferNote}</Text>
         </View>
       ) : null}
 

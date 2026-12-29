@@ -1,23 +1,37 @@
-// Backup & restore: save all your data to a file you keep off the phone
-// (Google Drive, WhatsApp to yourself, email), and bring it back on this or a
-// new phone. Restoring replaces what is on the phone, so it asks first.
-// Automatic backup writes a file every day into a folder you pick once.
+// Backup & restore (the "Tiles" design): save all your data to a file you keep
+// off the phone (Google Drive, WhatsApp to yourself, email), and bring it back
+// on this or a new phone. Restoring replaces what is on the phone, so it asks first.
+//   The mint card says how safe your data is; Save backup and Restore are two
+//   tiles; an amber "Restored the wrong file?" card with Undo shows only after
+//   a restore; Automatic backup writes a file every day into a folder you pick once.
 
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/basics/Button';
-import { Card } from '../components/basics/Card';
 import { ErrorState, LoadingState } from '../components/basics/ScreenStates';
+import { ICONS } from '../components/icons/icons';
 import { AutoBackupCard } from '../components/sections/AutoBackupCard';
-import { colors, layout, spacing, type } from '../constants/theme';
-import { checkBackup, countTransactions, getLastBackupAt, restoreBackup } from '../db/backup';
+import { BackupStatusCard } from '../components/sections/BackupStatusCard';
+import { MoreTile } from '../components/sections/MoreTiles';
+import { colors, layout, radius, spacing, type } from '../constants/theme';
+import { checkBackup, countTransactions, getLastBackupAt, markBackupSaved, restoreBackup } from '../db/backup';
 import { PHONE_KEYS, getAutoBackupSettings, setPhoneSetting } from '../db/phoneSettings';
 import { useFocusQuery } from '../hooks/useFocusQuery';
+import { useOneAtATime } from '../hooks/useOneAtATime';
 import { pickBackupFolder, writeAutoBackup } from '../services/autoBackup';
 import { syncAutoBackupTask } from '../services/autoBackupTask';
-import { clearSafetyCopy, pickBackup, readSafetyCopy, saveSafetyCopy, shareBackup } from '../services/backupFile';
-import { formatOrdinalDate, formatTime } from '../utils/dates';
+import {
+  clearSafetyCopy,
+  dropPreparedSafetyCopy,
+  keepSafetyCopy,
+  pickBackup,
+  prepareSafetyCopy,
+  readSafetyCopy,
+  readSafetySummary,
+  shareBackup,
+} from '../services/backupFile';
+import { formatOrdinalDate } from '../utils/dates';
 import { askChoice, showError, showMessage, showProblem } from '../utils/notify';
 import { plural } from '../utils/text';
 
@@ -30,30 +44,43 @@ export default function BackupScreen() {
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const blocked = busy || saving;
+  // busy and saving only change on the next render: this stops a fast second tap.
+  const oneAtATime = useOneAtATime();
 
   const loader = useCallback(async () => {
-    const [entries, lastBackupAt, safetyCopy, autoBackup] = await Promise.all([
+    const [entries, lastBackupAt, undoCopy, autoBackup] = await Promise.all([
       countTransactions(db),
       getLastBackupAt(db),
-      // What was on the phone before the last restore, if a restore was done.
-      readSafetyCopy(),
+      // How many entries were on the phone before the last restore, if a restore was done.
+      readSafetySummary(),
       getAutoBackupSettings(db),
     ]);
-    return { entries, lastBackupAt, safetyCopy, autoBackup };
+    return { entries, lastBackupAt, undoCopy, autoBackup };
   }, [db]);
   const { data, error, reload } = useFocusQuery(loader);
 
-  async function handleSave() {
-    setSaving(true);
-    try {
-      const entries = await shareBackup(db);
-      showMessage(`Backup ready: ${entriesText(entries)}`);
-    } catch (saveError) {
-      showError('Could not save the backup', saveError);
-    } finally {
-      setSaving(false);
-      reload();
-    }
+  // Android does not say whether the file was saved or the share sheet just closed,
+  // so it asks: only Yes counts as a backup (the reminders go by it).
+  function handleSave() {
+    return oneAtATime(async () => {
+      setSaving(true);
+      try {
+        const entries = await shareBackup(db);
+        const saved = await askChoice('Did you save the backup?', '', [
+          { text: 'Not yet', value: null, style: 'cancel' },
+          { text: 'Yes, saved', value: 'saved' },
+        ]);
+        if (saved) {
+          await markBackupSaved(db);
+          showMessage(`Backup ready: ${entriesText(entries)}`);
+        }
+      } catch (saveError) {
+        showError('Could not save the backup', saveError);
+      } finally {
+        setSaving(false);
+        reload();
+      }
+    });
   }
 
   /** Runs one restore (`replaceData` resolves to its summary) and tells how it went. */
@@ -72,22 +99,36 @@ export default function BackupScreen() {
 
   function restoreFrom(backup) {
     return runRestore(async () => {
-      // Keep what is here now, so a restore from the wrong file can be undone.
-      await saveSafetyCopy(db);
-      return restoreBackup(db, backup);
+      // What is here now, saved before anything changes, so a restore from the wrong file
+      // can be undone. If it cannot be saved, the restore does not start. It replaces the
+      // last copy only once this restore worked: a failed one changes nothing.
+      await prepareSafetyCopy(db);
+      let summary;
+      try {
+        summary = await restoreBackup(db, backup);
+      } catch (restoreError) {
+        dropPreparedSafetyCopy();
+        throw restoreError;
+      }
+      await keepSafetyCopy();
+      return summary;
     });
   }
 
-  function undoRestore() {
+  function undoRestore(copy) {
     return runRestore(async () => {
-      const summary = await restoreBackup(db, data.safetyCopy);
+      const summary = await restoreBackup(db, copy);
       // The copy is used up once it is back.
       clearSafetyCopy();
       return summary;
     });
   }
 
-  async function handleRestore() {
+  function handleRestore() {
+    return oneAtATime(pickAndRestore);
+  }
+
+  async function pickAndRestore() {
     let backup = null;
     try {
       backup = await pickBackup();
@@ -115,7 +156,7 @@ export default function BackupScreen() {
       ],
     );
     if (choice) {
-      restoreFrom(backup);
+      await restoreFrom(backup);
     }
   }
 
@@ -179,8 +220,14 @@ export default function BackupScreen() {
     }
   }
 
-  async function handleUndoRestore() {
-    const checked = checkBackup(data.safetyCopy);
+  function handleUndoRestore() {
+    return oneAtATime(askAndUndo);
+  }
+
+  async function askAndUndo() {
+    // Read in full only now: the screen itself needs just the number of entries.
+    const copy = await readSafetyCopy();
+    const checked = checkBackup(copy);
     if (checked.error) {
       showProblem('Cannot undo the restore', checked.error);
       return;
@@ -194,7 +241,7 @@ export default function BackupScreen() {
       ],
     );
     if (choice) {
-      undoRestore();
+      await undoRestore(copy);
     }
   }
 
@@ -207,17 +254,39 @@ export default function BackupScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Card title="Save a backup">
-        <Text style={styles.text}>
-          {`One file with all ${entriesText(data.entries)}, categories and accounts. Keep it off the phone: Google Drive, WhatsApp or email.`}
-        </Text>
-        <Text style={styles.muted}>
-          {data.lastBackupAt
-            ? `Last backup: ${formatOrdinalDate(data.lastBackupAt)}, ${formatTime(data.lastBackupAt)}. Safe only once it is off the phone.`
-            : 'No backup saved yet.'}
-        </Text>
-        <Button label="Save backup file" onPress={handleSave} loading={saving} disabled={busy} />
-      </Card>
+      <BackupStatusCard entries={data.entries} lastBackupAt={data.lastBackupAt} />
+
+      {/* Each tile waits while the other one, or an automatic backup change, is running. */}
+      <View style={styles.tiles}>
+        <MoreTile
+          icon={ICONS.download}
+          title="Save backup"
+          line={{ text: saving ? 'Saving...' : 'Share one file', tone: 'muted' }}
+          onPress={handleSave}
+          disabled={blocked}
+        />
+        <MoreTile
+          icon={ICONS.back}
+          title="Restore"
+          line={{ text: busy ? 'Please wait...' : 'From a file', tone: 'muted' }}
+          onPress={handleRestore}
+          disabled={blocked}
+        />
+      </View>
+      <Text style={styles.muted}>
+        Save makes one file with everything: keep it off the phone (Google Drive, WhatsApp or email). Restore replaces
+        everything on this phone with what is in the file.
+      </Text>
+
+      {data.undoCopy ? (
+        <View style={styles.undoCard}>
+          <Text style={styles.undoTitle}>Restored the wrong file?</Text>
+          <Text style={styles.muted}>
+            {`A copy from before your last restore is kept on this phone (${entriesText(data.undoCopy.entries)}).`}
+          </Text>
+          <Button label="Undo last restore" variant="secondary" onPress={handleUndoRestore} disabled={blocked} />
+        </View>
+      ) : null}
 
       <AutoBackupCard
         autoBackup={data.autoBackup}
@@ -225,22 +294,6 @@ export default function BackupScreen() {
         onToggle={toggleAutoBackup}
         onChangeFolder={changeFolder}
       />
-
-      <Card title="Restore from a backup">
-        <Text style={styles.text}>
-          Choose a backup file to bring your data back, for example on a new phone. Everything on this phone is replaced
-          by what is in the file.
-        </Text>
-        <Button label="Choose backup file" variant="secondary" onPress={handleRestore} disabled={blocked} />
-        {data.safetyCopy ? (
-          <View style={styles.undo}>
-            <Text style={styles.muted}>
-              {`A copy from before your last restore is kept on this phone (${entriesText(data.safetyCopy.tables?.transactions?.length ?? 0)}).`}
-            </Text>
-            <Button label="Undo last restore" variant="secondary" onPress={handleUndoRestore} disabled={blocked} />
-          </View>
-        ) : null}
-      </Card>
 
       <Text style={styles.muted}>The file has no password. Keep it somewhere private.</Text>
     </ScrollView>
@@ -250,7 +303,9 @@ export default function BackupScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: layout.screen,
-  text: { ...type.body, marginBottom: spacing.md },
-  undo: { marginTop: spacing.lg },
-  muted: { ...type.muted, marginBottom: spacing.md },
+  tiles: { flexDirection: 'row', gap: spacing.md },
+  muted: type.muted,
+  // Soft amber: only after a restore, to undo it.
+  undoCard: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.warningSoft },
+  undoTitle: type.rowTitle,
 });

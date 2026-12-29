@@ -1,28 +1,25 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { colors, fontSize, radius, size, spacing } from '../../constants/theme';
 import { AnimatedPressable, usePressAnimation } from '../../hooks/usePressAnimation';
 
 /**
- * A small rounded button used for choices and filters.
- * `accessory` is shown after the label (e.g. an <Amount />).
+ * A small rounded button used for choices and filters. spokenLabel: what
+ * screen readers hear instead of the label (for a label with "✕" in it).
  */
-export function Chip({ label, selected = false, onPress, onLongPress, accessory }) {
+export function Chip({ label, spokenLabel, selected = false, onPress }) {
   const { animatedStyle, onPressIn, onPressOut } = usePressAnimation();
   return (
     <AnimatedPressable
       accessibilityRole="button"
+      accessibilityLabel={spokenLabel}
       accessibilityState={{ selected }}
       onPress={onPress}
-      onLongPress={onLongPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       hitSlop={4}
       style={[styles.chip, selected && styles.selected, animatedStyle]}
     >
-      <View style={styles.content}>
-        <Text style={[styles.text, selected && styles.selectedText]}>{label}</Text>
-        {accessory}
-      </View>
+      <Text style={[styles.text, selected && styles.selectedText]}>{label}</Text>
     </AnimatedPressable>
   );
 }
@@ -42,7 +39,6 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     backgroundColor: colors.primary,
   },
-  content: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   text: { fontSize: fontSize.sm, color: colors.text },
   selectedText: { color: colors.onPrimary, fontWeight: '600' },
 });

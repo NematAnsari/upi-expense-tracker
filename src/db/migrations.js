@@ -1,7 +1,51 @@
-import { DEFAULT_CATEGORIES } from '../constants/categories.js';
-import { paymentSourceText } from '../utils/sourceApps.js';
+// repairBrokenLinks is shared with restore (version 11 runs it): a change to it must
+// keep doing what version 11 needs, emptying or deleting rows that point at a missing row.
+import { BUSY_WAIT_MS, repairBrokenLinks } from './writeTransaction.js';
 
 export const DATABASE_NAME = 'expenses.db';
+
+// The steps below must do the same on every phone, whenever it upgrades, so they
+// do not use app code that may change later: what they need is copied here.
+
+// The categories version 1 creates (DEFAULT_CATEGORIES in constants/categories.js on 2026-12-29).
+const V1_CATEGORIES = [
+  'Food & Dining',
+  'Groceries',
+  'Petrol & Transport',
+  'Shopping',
+  'Bills & Utilities',
+  'Rent',
+  'Health',
+  'Entertainment',
+  'Travel',
+  'Education',
+  'Personal Care',
+  'Transfers',
+  'Other',
+];
+
+// The Source version 8 fills in for entries added from a bank payment, "SMS · Kotak
+// Mahindra Bank" or "Google Pay" (paymentSourceText in utils/sourceApps.js on 2026-12-29).
+const V8_SMS_APPS = [
+  'com.google.android.apps.messaging',
+  'com.android.mms',
+  'com.oneplus.mms',
+  'com.samsung.android.messaging',
+];
+const V8_UPI_APPS = {
+  'com.google.android.apps.nbu.paisa.user': 'Google Pay',
+  'com.phonepe.app': 'PhonePe',
+  'net.one97.paytm': 'Paytm',
+  'in.org.npci.upiapp': 'BHIM',
+  'in.amazon.mShop.android.shopping': 'Amazon Pay',
+};
+function v8SourceText(packageName, bankName) {
+  let app = 'Notification';
+  if (packageName) {
+    app = V8_SMS_APPS.includes(packageName) ? 'SMS' : (V8_UPI_APPS[packageName] ?? 'App notification');
+  }
+  return [app, bankName].filter(Boolean).join(' · ');
+}
 
 // Each entry upgrades the schema by one version. SQLite remembers the current
 // version in `PRAGMA user_version`, so existing data is kept on upgrade.
@@ -44,7 +88,7 @@ export const MIGRATIONS = [
     `);
 
     const now = Date.now();
-    for (const [index, name] of DEFAULT_CATEGORIES.entries()) {
+    for (const [index, name] of V1_CATEGORIES.entries()) {
       await db.runAsync('INSERT INTO categories (name, is_default, sort_order, created_at) VALUES (?, 1, ?, ?)', [
         name,
         index,
@@ -211,7 +255,7 @@ export const MIGRATIONS = [
     );
     for (const row of rows) {
       await db.runAsync('UPDATE transactions SET source_text = ? WHERE id = ?', [
-        paymentSourceText(row.packageName, row.bankName),
+        v8SourceText(row.packageName, row.bankName),
         row.id,
       ]);
     }
@@ -263,17 +307,64 @@ export const MIGRATIONS = [
       ALTER TABLE detected_payments ADD COLUMN match_dismissed INTEGER NOT NULL DEFAULT 0;
     `);
   },
+
+  // Version 11: Undo of an added bank payment also puts back the remembered
+  // name it changed (memory_before), and rows older versions left pointing at
+  // a deleted row are fixed (foreign keys were off in transactions).
+  async (db) => {
+    await db.execAsync('ALTER TABLE detected_payments ADD COLUMN memory_before TEXT;');
+    await repairBrokenLinks(db);
+  },
+
+  // Version 12: the database counts every change to entries and bank payments
+  // (changes, raised by triggers, whichever screen made it), so the re-check of
+  // waiting payments runs only when something changed since the last one (checked).
+  async (db) => {
+    await db.execAsync(`
+      CREATE TABLE recheck_state (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        changes INTEGER NOT NULL,
+        checked INTEGER NOT NULL
+      );
+      INSERT INTO recheck_state (id, changes, checked) VALUES (1, 1, 0);
+      CREATE TRIGGER transactions_added AFTER INSERT ON transactions
+        BEGIN UPDATE recheck_state SET changes = changes + 1; END;
+      CREATE TRIGGER transactions_changed AFTER UPDATE ON transactions
+        BEGIN UPDATE recheck_state SET changes = changes + 1; END;
+      CREATE TRIGGER transactions_removed AFTER DELETE ON transactions
+        BEGIN UPDATE recheck_state SET changes = changes + 1; END;
+      CREATE TRIGGER detected_payments_added AFTER INSERT ON detected_payments
+        BEGIN UPDATE recheck_state SET changes = changes + 1; END;
+      CREATE TRIGGER detected_payments_changed AFTER UPDATE ON detected_payments
+        BEGIN UPDATE recheck_state SET changes = changes + 1; END;
+      CREATE TRIGGER detected_payments_removed AFTER DELETE ON detected_payments
+        BEGIN UPDATE recheck_state SET changes = changes + 1; END;
+    `);
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS.length;
 
+/**
+ * The error code when the database was saved by a newer version of the app
+ * (an update that was rolled back, or an older build installed over a newer
+ * one). This code does not know its tables, so it does not open it.
+ */
+export const NEWER_DATABASE = 'DATABASE_FROM_NEWER_APP';
+
 /** Runs once when the app opens the database (see SQLiteProvider onInit). */
 export async function migrateDbIfNeeded(db) {
   // Foreign key checks are off by default in SQLite and apply per connection.
-  await db.execAsync('PRAGMA foreign_keys = ON;');
+  // The busy wait too: without it, a write that meets another one fails at once.
+  await db.execAsync(`PRAGMA foreign_keys = ON; PRAGMA busy_timeout = ${BUSY_WAIT_MS};`);
 
   const row = await db.getFirstAsync('PRAGMA user_version');
   let version = row?.user_version ?? 0;
+  if (version > LATEST_VERSION) {
+    const error = new Error(`The database is version ${version}; this app knows up to ${LATEST_VERSION}.`);
+    error.code = NEWER_DATABASE;
+    throw error;
+  }
 
   if (version === 0) {
     // Write-ahead logging: faster writes and safer against crashes. Must run outside a transaction.

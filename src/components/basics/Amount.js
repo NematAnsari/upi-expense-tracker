@@ -9,10 +9,10 @@ import { formatINR } from '../../utils/money';
  * showSign adds "−" or "+" in front (useful in mixed lists).
  * size: 'sm' | 'md' | 'lg' | 'xl' | 'xxl'
  */
-export function Amount({ paise, direction = 'debit', showSign = false, size = 'md', bold = true }) {
+export function Amount({ paise, direction = 'debit', showSign = false, size = 'md' }) {
   const sign = showSign ? (direction === 'credit' ? '+' : '−') : '';
   return (
-    <Text style={[styles.amount, { color: amountColor(direction), fontSize: fontSize[size] }, bold && styles.bold]}>
+    <Text style={[styles.amount, { color: amountColor(direction), fontSize: fontSize[size] }]}>
       {sign}
       {formatINR(paise)}
     </Text>
@@ -20,6 +20,5 @@ export function Amount({ paise, direction = 'debit', showSign = false, size = 'm
 }
 
 const styles = StyleSheet.create({
-  amount: { fontVariant: ['tabular-nums'] },
-  bold: { fontWeight: '700' },
+  amount: { fontVariant: ['tabular-nums'], fontWeight: '700' },
 });
