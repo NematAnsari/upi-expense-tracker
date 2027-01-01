@@ -4,20 +4,23 @@
 // again on the database error screen really opens it again. While it opens,
 // the splash screen is still up.
 
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { useReducedMotion } from 'react-native-reanimated';
 import { AppErrorBoundary } from '../components/wrappers/AppErrorBoundary';
 import { DatabaseErrorBoundary } from '../components/wrappers/DatabaseErrorBoundary';
+import { SplashIntro } from '../components/wrappers/SplashIntro';
 import { DialogHost } from '../components/basics/DialogHost';
 import { colors } from '../constants/theme';
 import { getAutoBackupSettings } from '../db/phoneSettings';
 import { DATABASE_NAME, migrateDbIfNeeded } from '../db/migrations';
+import { playsSplashIntro } from '../domain/splashIntro';
 import { runAutoBackupIfDue } from '../services/autoBackup';
 import { clearOldShareCopies } from '../services/backupFile';
 import { syncAutoBackupTask } from '../services/autoBackupTask';
@@ -35,6 +38,20 @@ function HideSplash() {
     SplashScreen.hide();
   }, []);
   return null;
+}
+
+/**
+ * The splash animation ("Draw") over the first screen, once the database is open.
+ * Decided once, for the screen the app opened on: left out when a link opened
+ * another screen (the "Payment detected" alert opens Review straight away) and
+ * with the phone's "Remove animations" on.
+ */
+function SplashIntroOnOpen() {
+  const pathname = usePathname();
+  const reduceMotion = useReducedMotion();
+  const [playing, setPlaying] = useState(() => playsSplashIntro(pathname, reduceMotion));
+  const done = useCallback(() => setPlaying(false), []);
+  return playing ? <SplashIntro onDone={done} /> : null;
 }
 
 /**
@@ -101,6 +118,8 @@ export default function RootLayout() {
                 <Stack.Screen name="categories" options={{ title: 'Categories' }} />
               </Stack>
             </AppErrorBoundary>
+            {/* Last, so it covers every screen while it plays. */}
+            <SplashIntroOnOpen />
           </SQLiteProvider>
         </DatabaseErrorBoundary>
         {/* The app's popups (questions, errors), above every screen; outside the database so they always work. */}

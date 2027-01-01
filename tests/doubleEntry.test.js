@@ -101,9 +101,11 @@ test('wording: the question on Save and the Review note', () => {
     handSavedNote({ amountPaise: 50000, merchant: 'Raju Tea', at: entryAt }, posted),
     'You may have added this already: ₹500.00, Raju Tea, 2:58 PM',
   );
+  // The date shows its year once it is from a past year (this test ran in 2027 too).
+  const day = new Date().getFullYear() === 2026 ? '26 Oct' : '26 Oct 2026';
   assert.equal(
     handSavedNote({ amountPaise: 50000, merchant: null, purpose: 'Tea', at: entryAt - 24 * HOUR }, posted),
-    'You may have added this already: ₹500.00, Tea, 26 Oct, 2:58 PM',
+    `You may have added this already: ₹500.00, Tea, ${day}, 2:58 PM`,
   );
 });
 
